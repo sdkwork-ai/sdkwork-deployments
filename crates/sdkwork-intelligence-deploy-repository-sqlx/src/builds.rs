@@ -565,6 +565,7 @@ impl DeployRepository {
         let package_uuid = new_uuid();
         let drive_ref = serde_json::json!({
             "nodeId": request.drive_node_id,
+            "nodeVersionId": request.drive_node_version_id,
             "spaceId": request.drive_space_id,
         });
         let architectures = request.architectures.clone().unwrap_or_default();
@@ -865,6 +866,16 @@ fn map_package_row(row: &PgRow) -> Result<PackageResponse, DeployServiceError> {
                 .and_then(|value| value.as_str())
                 .map(str::to_owned)
         });
+    let drive_node_version_id = row
+        .try_get::<Option<serde_json::Value>, _>("drive_ref_json")
+        .ok()
+        .flatten()
+        .and_then(|value| {
+            value
+                .get("nodeVersionId")
+                .and_then(|value| value.as_str())
+                .map(str::to_owned)
+        });
     Ok(PackageResponse {
         id: row.try_get("uuid").unwrap_or_default(),
         app_id: row.try_get("app_uuid").unwrap_or_default(),
@@ -876,6 +887,7 @@ fn map_package_row(row: &PgRow) -> Result<PackageResponse, DeployServiceError> {
         checksum_sha256: row.try_get("checksum_sha256").unwrap_or_default(),
         manifest_sha256: row.try_get("manifest_sha256").unwrap_or_default(),
         drive_node_id,
+        drive_node_version_id,
         signing_identity_id: row.try_get("signing_uuid").ok(),
         min_platform_version: row.try_get("min_platform_version").ok(),
         architectures: row

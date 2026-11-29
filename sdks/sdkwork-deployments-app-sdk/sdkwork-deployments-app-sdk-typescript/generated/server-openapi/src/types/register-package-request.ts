@@ -9,6 +9,8 @@ export interface RegisterPackageRequest {
   checksumSha256: string;
   manifestSha256: string;
   driveNodeId: string;
+  /** Immutable Drive logical node-version identifier for downstream content verification. This reference does not grant read access. */
+  driveNodeVersionId?: string;
   driveSpaceId?: string;
   signingIdentityId?: string;
   minPlatformVersion?: string;

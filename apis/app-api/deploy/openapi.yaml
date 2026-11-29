@@ -12339,6 +12339,11 @@ components:
         driveNodeId:
           type: string
           maxLength: 128
+        driveNodeVersionId:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: Immutable Drive logical node-version identifier for downstream content verification. This reference does not grant read access.
         driveSpaceId:
           type: string
           maxLength: 128
@@ -12405,6 +12410,10 @@ components:
           type: string
         driveNodeId:
           type: string
+        driveNodeVersionId:
+          type: string
+          minLength: 1
+          maxLength: 64
         signingIdentityId:
           type: string
           format: uuid

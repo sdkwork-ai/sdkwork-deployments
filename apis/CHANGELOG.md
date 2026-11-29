@@ -1,5 +1,14 @@
 # Deploy API Changelog
 
+## 2026-11-29 — Package immutable Drive version reference (additive)
+
+Package registration and retrieval now carry optional `driveNodeVersionId` in
+addition to `driveNodeId`. Deployments persists the value in its existing Drive
+reference JSON and continues to deserialize older package rows without it.
+This identifies immutable content for downstream execution, but it does not
+grant access to that content. A VM-audience Drive grant and the authenticated
+Compute-to-Deployments observation contract remain separate integration work.
+
 This file records breaking and compatibility-relevant changes to the Deploy
 app-api and backend-api authorities. Deploy is pre-launch (`releaseState:
 not_published` in both SDK manifests), so a breaking change is landed directly

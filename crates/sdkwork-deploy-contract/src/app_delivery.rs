@@ -1535,6 +1535,8 @@ pub struct RegisterPackageRequest {
     pub manifest_sha256: String,
     #[serde(rename = "driveNodeId")]
     pub drive_node_id: String,
+    #[serde(rename = "driveNodeVersionId", default)]
+    pub drive_node_version_id: Option<String>,
     #[serde(rename = "driveSpaceId", default)]
     pub drive_space_id: Option<String>,
     #[serde(rename = "signingIdentityId", default)]
@@ -1572,6 +1574,12 @@ pub struct PackageResponse {
     pub manifest_sha256: String,
     #[serde(rename = "driveNodeId", skip_serializing_if = "Option::is_none")]
     pub drive_node_id: Option<String>,
+    #[serde(
+        rename = "driveNodeVersionId",
+        skip_serializing_if = "Option::is_none",
+        default
+    )]
+    pub drive_node_version_id: Option<String>,
     #[serde(rename = "signingIdentityId", skip_serializing_if = "Option::is_none")]
     pub signing_identity_id: Option<String>,
     #[serde(rename = "minPlatformVersion", skip_serializing_if = "Option::is_none")]
@@ -1593,6 +1601,61 @@ pub struct PackagePage {
     pub total: i64,
     pub page: i32,
     pub page_size: i32,
+}
+
+#[cfg(test)]
+mod package_drive_reference_tests {
+    use super::{PackageResponse, RegisterPackageRequest};
+    use serde_json::json;
+
+    #[test]
+    fn package_response_reads_legacy_rows_without_a_node_version() {
+        let package: PackageResponse = serde_json::from_value(json!({
+            "id": "package-1",
+            "appId": "app-1",
+            "platformTargetId": "target-1",
+            "buildId": "build-1",
+            "packageFormat": "TAR_GZ",
+            "semanticVersion": "1.0.0",
+            "packageSizeBytes": 10,
+            "checksumSha256": "a",
+            "manifestSha256": "b",
+            "packageStatus": "VALIDATED",
+            "createdAt": "2026-11-29T00:00:00Z",
+            "updatedAt": "2026-11-29T00:00:00Z",
+            "version": "1"
+        }))
+        .expect("legacy package response remains readable");
+
+        assert_eq!(package.drive_node_version_id, None);
+    }
+
+    #[test]
+    fn package_registration_accepts_an_immutable_drive_node_version() {
+        let mut value = json!({
+            "platformTargetId": "target-1",
+            "buildId": "build-1",
+            "packageFormat": "TAR_GZ",
+            "semanticVersion": "1.0.0",
+            "packageSizeBytes": 10,
+            "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "manifestSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "driveNodeId": "node-1",
+            "driveNodeVersionId": "node-version-1"
+        });
+        let request: RegisterPackageRequest = serde_json::from_value(value.clone())
+            .expect("package registration accepts the immutable version identity");
+
+        assert_eq!(
+            request.drive_node_version_id.as_deref(),
+            Some("node-version-1")
+        );
+
+        value.as_object_mut().unwrap().remove("driveNodeVersionId");
+        let legacy_request: RegisterPackageRequest =
+            serde_json::from_value(value).expect("legacy package registration remains readable");
+        assert_eq!(legacy_request.drive_node_version_id, None);
+    }
 }
 
 // ---------------------------------------------------------------------------

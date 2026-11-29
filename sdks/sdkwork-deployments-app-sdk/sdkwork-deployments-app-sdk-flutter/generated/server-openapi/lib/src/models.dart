@@ -7767,6 +7767,7 @@ class RegisterPackageRequest {
   final String checksumSha256;
   final String manifestSha256;
   final String driveNodeId;
+  final String? driveNodeVersionId;
   final String? driveSpaceId;
   final String? signingIdentityId;
   final String? minPlatformVersion;
@@ -7784,6 +7785,7 @@ class RegisterPackageRequest {
     required this.checksumSha256,
     required this.manifestSha256,
     required this.driveNodeId,
+    this.driveNodeVersionId,
     this.driveSpaceId,
     this.signingIdentityId,
     this.minPlatformVersion,
@@ -7851,6 +7853,7 @@ class RegisterPackageRequest {
         }
         return value;
       })(),
+      driveNodeVersionId: json['driveNodeVersionId']?.toString(),
       driveSpaceId: json['driveSpaceId']?.toString(),
       signingIdentityId: json['signingIdentityId']?.toString(),
       minPlatformVersion: json['minPlatformVersion']?.toString(),
@@ -7880,6 +7883,7 @@ class RegisterPackageRequest {
       'checksumSha256': checksumSha256,
       'manifestSha256': manifestSha256,
       'driveNodeId': driveNodeId,
+      'driveNodeVersionId': driveNodeVersionId,
       'driveSpaceId': driveSpaceId,
       'signingIdentityId': signingIdentityId,
       'minPlatformVersion': minPlatformVersion,
@@ -7902,6 +7906,7 @@ class PackageResponse {
   final String checksumSha256;
   final String manifestSha256;
   final String? driveNodeId;
+  final String? driveNodeVersionId;
   final String? signingIdentityId;
   final String? minPlatformVersion;
   final List<String>? architectures;
@@ -7921,6 +7926,7 @@ class PackageResponse {
     required this.checksumSha256,
     required this.manifestSha256,
     this.driveNodeId,
+    this.driveNodeVersionId,
     this.signingIdentityId,
     this.minPlatformVersion,
     this.architectures,
@@ -7996,6 +8002,7 @@ class PackageResponse {
         return value;
       })(),
       driveNodeId: json['driveNodeId']?.toString(),
+      driveNodeVersionId: json['driveNodeVersionId']?.toString(),
       signingIdentityId: json['signingIdentityId']?.toString(),
       minPlatformVersion: json['minPlatformVersion']?.toString(),
       architectures: (() {
@@ -8051,6 +8058,7 @@ class PackageResponse {
       'checksumSha256': checksumSha256,
       'manifestSha256': manifestSha256,
       'driveNodeId': driveNodeId,
+      'driveNodeVersionId': driveNodeVersionId,
       'signingIdentityId': signingIdentityId,
       'minPlatformVersion': minPlatformVersion,
       'architectures': architectures?.map((item) => item).toList(),
