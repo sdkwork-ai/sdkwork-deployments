@@ -230,8 +230,17 @@ node <sdkwork-specs>/tools/check-api-response-envelope.mjs --workspace .
 - **The WeChat payment OAuth consumer is wired (2026-11-30).** IAM's signed-in H5 cashier OAuth
   resolves the environment's `official_account` link for the runtime anchor (`deploy_app.id`), loads
   that resource account's own OAuth client, and pins app + environment in the OAuth cookies so the
-  callback exchanges the code against the same account. The publishing path and full login OAuth
-  still resolve accounts elsewhere; those remain separate changes with their own evidence.
-- **The anonymous cashier link is still tenant-wide.** Its capability token carries no deploy
-  application id, so no binding can be selected without changing `sdkwork-utils-rust` claims and the
-  order/payment minting calls.
+  callback exchanges the code against the same account. The full H5 login OAuth path now resolves
+  the same binding for both its authorization URL and its code exchange.
+- **The official-account login policy lives on the binding (2026-11-30).** For an
+  `official_account` row, `metadata.loginAuthorization` carries the application-level entry switch,
+  the `base`/`userinfo` web scope, the phone/email account-association rule, and the
+  auto-registration switch. IAM reads it by runtime app + environment, so two applications binding
+  the same official account can expose different login behavior. The tenant policy remains the outer
+  gate. The Deploy contract validates the shape on write; a binding without the key keeps the tenant
+  policy.
+- **The anonymous cashier link is payment-account scoped when unambiguous.** Its capability token
+  carries no deploy application id, so it cannot select a resource link; instead IAM resolves the
+  tenant's single active WeChat Pay account's `metadata.appId` and pins it into the OAuth cookie, so
+  the openid matches the JSAPI merchant AppID. With two or more active WeChat Pay accounts it still
+  falls back to the tenant-wide binding until the token or payment-account routing is scoped.

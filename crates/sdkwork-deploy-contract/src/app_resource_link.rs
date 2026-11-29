@@ -354,6 +354,7 @@ impl UpsertAppResourceLinkRequest {
                 "metadata must be a JSON object",
             ));
         }
+        validate_official_account_login_authorization(self.resource_kind, &metadata)?;
 
         Ok(NormalizedAppResourceLink {
             environment: self.environment.as_str(),
@@ -365,6 +366,95 @@ impl UpsertAppResourceLinkRequest {
             metadata,
         })
     }
+}
+
+/// Validates the optional official-account login policy stored beside a
+/// binding.
+///
+/// The App Center is the only writer, but the Deploy API is the contract
+/// boundary: an invalid scope or association channel must be refused here
+/// instead of being stored and only discovered when a login is attempted. The
+/// policy is optional, so bindings written before the setting existed continue
+/// to normalize unchanged.
+fn validate_official_account_login_authorization(
+    kind: AppResourceKind,
+    metadata: &Value,
+) -> DeployServiceResult<()> {
+    let Some(login) = metadata.get("loginAuthorization") else {
+        return Ok(());
+    };
+    if kind != AppResourceKind::OfficialAccount {
+        return Err(DeployServiceError::validation(
+            "loginAuthorization applies only to an official_account binding",
+        ));
+    }
+    if login.is_null() {
+        return Ok(());
+    }
+    let Some(login) = login.as_object() else {
+        return Err(DeployServiceError::validation(
+            "loginAuthorization must be a JSON object",
+        ));
+    };
+    if let Some(enabled) = login.get("enabled") {
+        if !enabled.is_boolean() {
+            return Err(DeployServiceError::validation(
+                "loginAuthorization.enabled must be a boolean",
+            ));
+        }
+    }
+    if let Some(scope) = login.get("scope") {
+        let valid = scope
+            .as_str()
+            .is_some_and(|value| matches!(value, "base" | "userinfo"));
+        if !valid {
+            return Err(DeployServiceError::validation(
+                "loginAuthorization.scope must be `base` or `userinfo`",
+            ));
+        }
+    }
+    if let Some(auto_registration) = login.get("autoRegistrationEnabled") {
+        if !auto_registration.is_boolean() {
+            return Err(DeployServiceError::validation(
+                "loginAuthorization.autoRegistrationEnabled must be a boolean",
+            ));
+        }
+    }
+    let Some(association) = login.get("accountAssociation") else {
+        return Ok(());
+    };
+    if association.is_null() {
+        return Ok(());
+    }
+    let Some(association) = association.as_object() else {
+        return Err(DeployServiceError::validation(
+            "loginAuthorization.accountAssociation must be a JSON object",
+        ));
+    };
+    if let Some(channel) = association.get("channel") {
+        let valid = channel
+            .as_str()
+            .is_some_and(|value| matches!(value, "phone" | "email"));
+        if !valid {
+            return Err(DeployServiceError::validation(
+                "loginAuthorization.accountAssociation.channel must be `phone` or `email`",
+            ));
+        }
+    }
+    for field in [
+        "enabled",
+        "autoLinkVerifiedContact",
+        "requireContactBinding",
+    ] {
+        if let Some(value) = association.get(field) {
+            if !value.is_boolean() {
+                return Err(DeployServiceError::validation(format!(
+                    "loginAuthorization.accountAssociation.{field} must be a boolean"
+                )));
+            }
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -574,6 +664,82 @@ mod normalize_tests {
 
     /// A binding payload serializes with the camelCase names the SDK exposes, so
     /// the generated TypeScript models match the Rust DTO field by field.
+    #[test]
+    fn an_official_account_accepts_a_valid_login_authorization_policy() {
+        let mut request = request(
+            AppResourceKind::OfficialAccount,
+            "wx1234567890",
+            Some("wechat"),
+            false,
+        );
+        request.metadata = json!({
+            "accountId": "account-1",
+            "loginAuthorization": {
+                "enabled": true,
+                "scope": "userinfo",
+                "accountAssociation": {
+                    "enabled": true,
+                    "channel": "email",
+                    "autoLinkVerifiedContact": false,
+                    "requireContactBinding": true
+                },
+                "autoRegistrationEnabled": false
+            }
+        });
+        assert!(request.normalize().is_ok());
+    }
+
+    #[test]
+    fn an_unknown_login_scope_is_refused() {
+        let mut request = request(
+            AppResourceKind::OfficialAccount,
+            "wx1234567890",
+            Some("wechat"),
+            false,
+        );
+        request.metadata = json!({
+            "loginAuthorization": { "enabled": true, "scope": "snsapi_login" }
+        });
+        let error = request.normalize().expect_err("invalid scope must fail");
+        assert_eq!(error.kind(), crate::DeployServiceErrorKind::Validation);
+    }
+
+    #[test]
+    fn an_invalid_association_channel_is_refused() {
+        let mut request = request(
+            AppResourceKind::OfficialAccount,
+            "wx1234567890",
+            Some("wechat"),
+            false,
+        );
+        request.metadata = json!({
+            "loginAuthorization": {
+                "accountAssociation": { "channel": "wechat" }
+            }
+        });
+        let error = request
+            .normalize()
+            .expect_err("invalid association channel must fail");
+        assert_eq!(error.kind(), crate::DeployServiceErrorKind::Validation);
+    }
+
+    #[test]
+    fn login_authorization_is_rejected_on_a_non_official_account_binding() {
+        let mut request = request(
+            AppResourceKind::MiniProgram,
+            "wx1234567890",
+            Some("wechat"),
+            false,
+        );
+        request.metadata = json!({
+            "loginAuthorization": { "enabled": true, "scope": "base" }
+        });
+        let error = request
+            .normalize()
+            .expect_err("mini programs use wx.login, not web authorization");
+        assert_eq!(error.kind(), crate::DeployServiceErrorKind::Validation);
+    }
+
     #[test]
     fn the_binding_serializes_with_the_wire_names() {
         let response = AppResourceLinkResponse {
