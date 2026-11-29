@@ -227,6 +227,11 @@ node <sdkwork-specs>/tools/check-api-response-envelope.mjs --workspace .
   should mint an app-scoped cashier token before relying on anonymous JSAPI payment; the
   signed-in cashier path is app-scoped. This spans `sdkwork-utils-rust` (claims), the order/payment
   minting calls, and IAM, so it is tracked as its own change.
-- **No runtime consumer reads bindings yet.** The table is the authority as of this change, but the
-  publishing path still resolves accounts elsewhere; wiring it is a separate change with its own
-  evidence.
+- **The WeChat payment OAuth consumer is wired (2026-11-30).** IAM's signed-in H5 cashier OAuth
+  resolves the environment's `official_account` link for the runtime anchor (`deploy_app.id`), loads
+  that resource account's own OAuth client, and pins app + environment in the OAuth cookies so the
+  callback exchanges the code against the same account. The publishing path and full login OAuth
+  still resolve accounts elsewhere; those remain separate changes with their own evidence.
+- **The anonymous cashier link is still tenant-wide.** Its capability token carries no deploy
+  application id, so no binding can be selected without changing `sdkwork-utils-rust` claims and the
+  order/payment minting calls.
