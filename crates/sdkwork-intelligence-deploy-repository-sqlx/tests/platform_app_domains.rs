@@ -359,6 +359,7 @@ async fn app_domain_suffix_overrides_round_trip_through_the_write_port() {
                 name: None,
                 description: None,
                 app_type: None,
+                app_kind: None,
                 runtime_config: None,
                 metadata: None,
                 app_status: None,

@@ -63,6 +63,12 @@ pub struct DeployAppRequestContext {
     /// binds data access (see [`DeployCredentialKind`]).
     #[serde(default)]
     pub credential_kind: DeployCredentialKind,
+    /// True only when the Web Framework verified a service-account principal.
+    /// Machine app scope remains enforced for ordinary operations. Dedicated
+    /// service integrations may use this bit together with their narrow
+    /// permission for cross-app tenant-scoped owner commands.
+    #[serde(default, skip_serializing)]
+    pub service_principal: bool,
     /// Permission codes the caller's credential actually carries.
     ///
     /// The route manifest's required permission gates the surface; the approval
@@ -1815,6 +1821,36 @@ pub trait DeployAppApi: Send + Sync {
     ) -> DeployServiceResult<AppDeploymentResponse> {
         Err(crate::DeployServiceError::Internal(
             "retrieve_app_deployment API is not implemented".to_owned(),
+        ))
+    }
+
+    /// Resolves an existing dispatchable Deployments application deployment
+    /// and asks the required runtime issuer to bind its immutable artifact to
+    /// the original Compute caller and operation.
+    async fn dispatch_vm_deployment(
+        &self,
+        _context: &DeployAppRequestContext,
+        _app_id: &str,
+        _deployment_id: &str,
+        _request: &VmDeploymentDispatchRequest,
+    ) -> DeployServiceResult<VmDeploymentDispatchResponse> {
+        Err(crate::DeployServiceError::Internal(
+            "VM deployment dispatch is not implemented".to_owned(),
+        ))
+    }
+
+    /// Records an idempotent, monotonically ordered execution observation for
+    /// the previously bound Compute operation and advances Deployments-owned
+    /// application deployment state.
+    async fn report_vm_deployment_observation(
+        &self,
+        _context: &DeployAppRequestContext,
+        _app_id: &str,
+        _deployment_id: &str,
+        _request: &VmDeploymentObservationRequest,
+    ) -> DeployServiceResult<VmDeploymentObservationResponse> {
+        Err(crate::DeployServiceError::Internal(
+            "VM deployment observation is not implemented".to_owned(),
         ))
     }
 

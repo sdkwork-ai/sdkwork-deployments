@@ -1444,6 +1444,52 @@ impl DeployRepositoryPort for DeployRepository {
             .await
     }
 
+    async fn resolve_vm_deployment_dispatch(
+        &self,
+        tenant_id: i64,
+        app_id: &str,
+        deployment_id: &str,
+    ) -> DeployServiceResult<
+        sdkwork_intelligence_deploy_service::repository::VmDeploymentDispatchCandidate,
+    > {
+        self.resolve_vm_deployment_dispatch_repo(tenant_id, app_id, deployment_id)
+            .await
+    }
+
+    async fn bind_vm_deployment_dispatch(
+        &self,
+        tenant_id: i64,
+        app_id: &str,
+        deployment_id: &str,
+        request: &sdkwork_deploy_contract::VmDeploymentDispatchRequest,
+    ) -> DeployServiceResult<AppDeploymentResponse> {
+        self.bind_vm_deployment_dispatch_repo(tenant_id, app_id, deployment_id, request)
+            .await
+    }
+
+    async fn vm_deployment_observation_state(
+        &self,
+        tenant_id: i64,
+        app_id: &str,
+        deployment_id: &str,
+    ) -> DeployServiceResult<
+        sdkwork_intelligence_deploy_service::repository::VmDeploymentObservationState,
+    > {
+        self.vm_deployment_observation_state_repo(tenant_id, app_id, deployment_id)
+            .await
+    }
+
+    async fn report_vm_deployment_observation(
+        &self,
+        tenant_id: i64,
+        app_id: &str,
+        deployment_id: &str,
+        request: &sdkwork_deploy_contract::VmDeploymentObservationRequest,
+    ) -> DeployServiceResult<AppDeploymentResponse> {
+        self.report_vm_deployment_observation_repo(tenant_id, app_id, deployment_id, request)
+            .await
+    }
+
     async fn list_review_pending_deployments(
         &self,
         tenant_id: i64,

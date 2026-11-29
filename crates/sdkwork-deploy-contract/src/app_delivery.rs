@@ -1533,6 +1533,8 @@ pub struct RegisterPackageRequest {
     pub checksum_sha256: String,
     #[serde(rename = "manifestSha256")]
     pub manifest_sha256: String,
+    #[serde(rename = "runtimeReference", default)]
+    pub runtime_reference: Option<String>,
     #[serde(rename = "driveNodeId")]
     pub drive_node_id: String,
     #[serde(rename = "driveNodeVersionId", default)]
@@ -1572,6 +1574,8 @@ pub struct PackageResponse {
     pub checksum_sha256: String,
     #[serde(rename = "manifestSha256")]
     pub manifest_sha256: String,
+    #[serde(rename = "runtimeReference", skip_serializing_if = "Option::is_none")]
+    pub runtime_reference: Option<String>,
     #[serde(rename = "driveNodeId", skip_serializing_if = "Option::is_none")]
     pub drive_node_id: Option<String>,
     #[serde(
@@ -1859,6 +1863,236 @@ pub struct AppDeploymentPage {
     pub total: i64,
     pub page: i32,
     pub page_size: i32,
+}
+
+/// Runtime profile selected by the immutable Deployments target/package pair.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum VmRuntimeProfile {
+    /// OCI image running as a Compute-owned Linux container.
+    LinuxOciContainerV1,
+    /// Digest-pinned static-site archive installed in a Linux Guest.
+    LinuxStaticSiteV1,
+}
+
+impl VmRuntimeProfile {
+    /// Stable wire spelling used by the VM dispatch contract.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::LinuxOciContainerV1 => "linux_oci_container_v1",
+            Self::LinuxStaticSiteV1 => "linux_static_site_v1",
+        }
+    }
+}
+
+/// Original Compute caller and operation identity carried into VM dispatch.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct VmDeploymentDispatchRequest {
+    pub subject_id: String,
+    pub project_id: Option<String>,
+    pub task_id: String,
+    pub compute_operation_id: String,
+    pub compute_idempotency_key: String,
+    pub workload_operation_id: String,
+    pub workload_idempotency_key: String,
+    #[serde(with = "sdkwork_utils_rust::serde_int64")]
+    pub fencing_generation: i64,
+    #[serde(with = "sdkwork_utils_rust::serde_int64")]
+    pub deadline_unix_ms: i64,
+    pub runtime_profile: VmRuntimeProfile,
+}
+
+/// Immutable Deployments package target included in a VM dispatch response.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VmDeploymentArtifactTarget {
+    pub app_id: String,
+    pub platform_target_id: String,
+    pub deployment_id: String,
+    pub release_id: String,
+    pub package_id: String,
+    pub package_format: String,
+    pub runtime_profile: VmRuntimeProfile,
+    pub drive_node_id: String,
+    pub drive_node_version_id: String,
+    pub drive_space_id: Option<String>,
+    pub digest_sha256: String,
+    pub manifest_sha256: String,
+    pub runtime_reference: Option<String>,
+    #[serde(with = "sdkwork_utils_rust::serde_int64")]
+    pub content_length_bytes: i64,
+}
+
+/// Claims signed by the configured VM artifact-delegation issuer.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VmArtifactReadDelegationClaims {
+    pub tenant_id: String,
+    pub subject_id: String,
+    pub project_id: Option<String>,
+    pub app_id: String,
+    pub platform_target_id: String,
+    pub deployment_id: String,
+    pub release_id: String,
+    pub package_id: String,
+    pub drive_node_id: String,
+    pub drive_node_version_id: String,
+    pub format: String,
+    pub runtime_reference: Option<String>,
+    pub digest_sha256: String,
+    pub manifest_sha256: Option<String>,
+    pub operation_id: String,
+    pub audience: String,
+    #[serde(with = "sdkwork_utils_rust::serde_int64")]
+    pub issued_at_unix_ms: i64,
+    #[serde(with = "sdkwork_utils_rust::serde_int64")]
+    pub expires_at_unix_ms: i64,
+    pub replay_id: String,
+    #[serde(with = "sdkwork_utils_rust::serde_int64")]
+    pub content_length_bytes: i64,
+}
+
+/// Audience-bound artifact read authorization returned only after an injected
+/// issuer signs the immutable package and Compute operation claims.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VmArtifactReadDelegation {
+    pub issuer: String,
+    pub tenant_id: String,
+    pub subject_id: String,
+    pub project_id: Option<String>,
+    pub app_id: String,
+    pub platform_target_id: String,
+    pub deployment_id: String,
+    pub release_id: String,
+    pub package_id: String,
+    pub drive_node_id: String,
+    pub drive_node_version_id: String,
+    pub format: String,
+    pub runtime_reference: Option<String>,
+    pub digest_sha256: String,
+    pub manifest_sha256: Option<String>,
+    pub operation_id: String,
+    pub audience: String,
+    #[serde(with = "sdkwork_utils_rust::serde_int64")]
+    pub issued_at_unix_ms: i64,
+    #[serde(with = "sdkwork_utils_rust::serde_int64")]
+    pub expires_at_unix_ms: i64,
+    pub replay_id: String,
+    #[serde(with = "sdkwork_utils_rust::serde_int64")]
+    pub content_length_bytes: i64,
+    pub signed_token: String,
+}
+
+impl std::fmt::Debug for VmArtifactReadDelegation {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("VmArtifactReadDelegation")
+            .field("issuer", &self.issuer)
+            .field("tenant_id", &self.tenant_id)
+            .field("subject_id", &self.subject_id)
+            .field("project_id", &self.project_id)
+            .field("app_id", &self.app_id)
+            .field("platform_target_id", &self.platform_target_id)
+            .field("deployment_id", &self.deployment_id)
+            .field("release_id", &self.release_id)
+            .field("package_id", &self.package_id)
+            .field("drive_node_id", &self.drive_node_id)
+            .field("drive_node_version_id", &self.drive_node_version_id)
+            .field("format", &self.format)
+            .field("runtime_reference", &self.runtime_reference)
+            .field("digest_sha256", &self.digest_sha256)
+            .field("manifest_sha256", &self.manifest_sha256)
+            .field("operation_id", &self.operation_id)
+            .field("audience", &self.audience)
+            .field("issued_at_unix_ms", &self.issued_at_unix_ms)
+            .field("expires_at_unix_ms", &self.expires_at_unix_ms)
+            .field("replay_id", &self.replay_id)
+            .field("content_length_bytes", &self.content_length_bytes)
+            .field("signed_token", &"[REDACTED]")
+            .finish()
+    }
+}
+
+/// Accepted dispatch target plus its short-lived artifact authorization.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VmDeploymentDispatchResponse {
+    pub accepted: bool,
+    pub tenant_id: String,
+    pub subject_id: String,
+    pub project_id: Option<String>,
+    pub task_id: String,
+    pub compute_operation_id: String,
+    pub compute_idempotency_key: String,
+    pub workload_operation_id: String,
+    pub workload_idempotency_key: String,
+    #[serde(with = "sdkwork_utils_rust::serde_int64")]
+    pub fencing_generation: i64,
+    #[serde(with = "sdkwork_utils_rust::serde_int64")]
+    pub deadline_unix_ms: i64,
+    pub target: VmDeploymentArtifactTarget,
+    pub artifact_delegation: VmArtifactReadDelegation,
+}
+
+/// Terminal or health observation reported by the VM executor.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum VmDeploymentObservationStatus {
+    Active,
+    Degraded,
+    Failed,
+    RolledBack,
+}
+
+impl VmDeploymentObservationStatus {
+    /// Deployments application-deployment state derived from this observation.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Active => "active",
+            Self::Degraded => "degraded",
+            Self::Failed => "failed",
+            Self::RolledBack => "rolled_back",
+        }
+    }
+}
+
+/// Fenced Compute identity and one idempotent VM execution observation.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct VmDeploymentObservationRequest {
+    pub subject_id: String,
+    pub project_id: Option<String>,
+    pub task_id: String,
+    pub compute_operation_id: String,
+    pub compute_idempotency_key: String,
+    pub workload_operation_id: String,
+    pub workload_idempotency_key: String,
+    #[serde(with = "sdkwork_utils_rust::serde_int64")]
+    pub fencing_generation: i64,
+    #[serde(with = "sdkwork_utils_rust::serde_int64")]
+    pub sequence: i64,
+    pub observation_idempotency_key: String,
+    pub status: VmDeploymentObservationStatus,
+    pub execution_ref: String,
+    pub result_digest_sha256: String,
+    pub observed_at: String,
+}
+
+/// Deployments-owned rollout status returned after applying a VM observation.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VmDeploymentObservationResponse {
+    pub accepted: bool,
+    pub deployment: AppDeploymentResponse,
+    #[serde(with = "sdkwork_utils_rust::serde_int64")]
+    pub sequence: i64,
+    pub execution_ref: String,
+    pub result_digest_sha256: String,
+    pub observed_at: String,
 }
 
 // ---------------------------------------------------------------------------

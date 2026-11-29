@@ -666,6 +666,23 @@ CREATE TABLE IF NOT EXISTS deploy_deployment (
     started_at                  TIMESTAMPTZ  NULL,
     completed_at                TIMESTAMPTZ  NULL,
     metadata                    JSONB        NOT NULL DEFAULT '{}',
+    vm_subject_id               VARCHAR(256) NULL,
+    vm_project_id               VARCHAR(256) NULL,
+    vm_task_id                  VARCHAR(256) NULL,
+    vm_compute_operation_id     VARCHAR(256) NULL,
+    vm_compute_idempotency_key  VARCHAR(128) NULL,
+    vm_workload_operation_id    VARCHAR(256) NULL,
+    vm_workload_idempotency_key VARCHAR(128) NULL,
+    vm_runtime_profile          VARCHAR(64)  NULL,
+    vm_fencing_generation       BIGINT       NULL,
+    vm_deadline_unix_ms         BIGINT       NULL,
+    vm_dispatch_bound_at        TIMESTAMPTZ  NULL,
+    vm_observation_sequence     BIGINT       NULL,
+    vm_observation_idempotency_key VARCHAR(256) NULL,
+    vm_observation_status       VARCHAR(32)  NULL,
+    vm_execution_ref            VARCHAR(256) NULL,
+    vm_result_digest_sha256     VARCHAR(64)  NULL,
+    vm_observed_at              TIMESTAMPTZ  NULL,
     created_by                  BIGINT       NULL,
     created_at                  TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
     updated_at                  TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
@@ -698,6 +715,14 @@ CREATE INDEX IF NOT EXISTS idx_deploy_deployment_tenant_status
 CREATE INDEX IF NOT EXISTS idx_deploy_deployment_status_active
     ON deploy_deployment (deployment_status)
     WHERE deployment_status IN ('PENDING', 'SUBMITTING', 'PENDING_REVIEW', 'IN_REVIEW', 'ROLLING');
+
+CREATE UNIQUE INDEX IF NOT EXISTS uk_deploy_deployment_vm_operation
+    ON deploy_deployment (tenant_id, vm_task_id, vm_compute_operation_id, vm_workload_operation_id)
+    WHERE vm_compute_operation_id IS NOT NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS uk_deploy_deployment_vm_observation_key
+    ON deploy_deployment (tenant_id, vm_observation_idempotency_key)
+    WHERE vm_observation_idempotency_key IS NOT NULL;
 
 -- source: migrations/006_create_deploy_env_variable.sql
 -- Migration: 006_create_deploy_env_variable

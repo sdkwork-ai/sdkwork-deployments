@@ -87,6 +87,7 @@ fn probe_context() -> DeployAppRequestContext {
         // body) instead of short-circuiting into a default one.
         app_id: None,
         credential_kind: sdkwork_deploy_contract::DeployCredentialKind::Application,
+        service_principal: false,
         auth_token: None,
         access_token: None,
         permissions: Vec::new(),

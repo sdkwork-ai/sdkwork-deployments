@@ -149,6 +149,10 @@ pub const APP_CHANNEL_PROMOTIONS: &str = "/app/v3/api/apps/{appId}/channels/{cha
 pub const APP_CHANNEL_ROLLOUTS: &str = "/app/v3/api/apps/{appId}/channels/{channelId}/rollouts";
 pub const APP_DEPLOYMENTS: &str = "/app/v3/api/apps/{appId}/deployments";
 pub const APP_DEPLOYMENT: &str = "/app/v3/api/apps/{appId}/deployments/{deploymentId}";
+pub const APP_DEPLOYMENT_VM_DISPATCH: &str =
+    "/app/v3/api/apps/{appId}/deployments/{deploymentId}/vm-dispatch";
+pub const APP_DEPLOYMENT_VM_OBSERVATIONS: &str =
+    "/app/v3/api/apps/{appId}/deployments/{deploymentId}/vm-observations";
 pub const SIGNING_IDENTITIES: &str = "/app/v3/api/signing_identities";
 pub const SIGNING_IDENTITY: &str = "/app/v3/api/signing_identities/{signingIdentityId}";
 pub const USAGE_EVENTS: &str = "/app/v3/api/usage_events";

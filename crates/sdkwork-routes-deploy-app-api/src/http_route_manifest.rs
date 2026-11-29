@@ -760,6 +760,22 @@ const HTTP_ROUTES: &[HttpRoute] = &[
     )
     .with_required_permission("deploy.deployments.read"),
     HttpRoute::dual_token(
+        HttpMethod::Post,
+        "/app/v3/api/apps/{appId}/deployments/{deploymentId}/vm-dispatch",
+        "deployment",
+        "deployments.vmDispatch.create",
+    )
+    .with_required_permission("deploy.vm.dispatch")
+    .with_idempotent(true),
+    HttpRoute::dual_token(
+        HttpMethod::Post,
+        "/app/v3/api/apps/{appId}/deployments/{deploymentId}/vm-observations",
+        "deployment",
+        "deployments.vmObservations.create",
+    )
+    .with_required_permission("deploy.vm.observe")
+    .with_idempotent(true),
+    HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/signing_identities",
         "signing",

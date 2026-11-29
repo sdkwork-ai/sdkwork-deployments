@@ -9263,6 +9263,297 @@
         "x-sdkwork-permission": "deploy.deployments.read"
       }
     },
+    "/app/v3/api/apps/{appId}/deployments/{deploymentId}/vm-dispatch": {
+      "parameters": [
+        {
+          "name": "appId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "deploymentId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "deployments.vmDispatch.create",
+        "summary": "Resolve and authorize one VM deployment target",
+        "tags": [
+          "deployment"
+        ],
+        "security": [
+          {
+            "AuthToken": [],
+            "AccessToken": []
+          }
+        ],
+        "x-sdkwork-auth-mode": "dual-token",
+        "x-sdkwork-owner": "sdkwork-deploy",
+        "x-sdkwork-api-authority": "sdkwork-deploy-app-api",
+        "x-sdkwork-request-context": "WebRequestContext",
+        "x-sdkwork-permission": "deploy.vm.dispatch",
+        "x-sdkwork-idempotent": true,
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKeyParam"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VmDeploymentDispatchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Existing dispatch binding and immutable target returned idempotently",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SdkWorkApiResponse"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "required": [
+                            "item"
+                          ],
+                          "properties": {
+                            "item": {
+                              "$ref": "#/components/schemas/VmDeploymentDispatchResponse"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未认证",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Service principal or workload permission denied",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Deployment not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Deployment is not dispatchable or already bound to another operation",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Deployment target and runtime profile are incompatible",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "x-sdkwork-api-surface": "app-api"
+      }
+    },
+    "/app/v3/api/apps/{appId}/deployments/{deploymentId}/vm-observations": {
+      "parameters": [
+        {
+          "name": "appId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "deploymentId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "deployments.vmObservations.create",
+        "summary": "Record a fenced VM deployment execution observation",
+        "tags": [
+          "deployment"
+        ],
+        "security": [
+          {
+            "AuthToken": [],
+            "AccessToken": []
+          }
+        ],
+        "x-sdkwork-auth-mode": "dual-token",
+        "x-sdkwork-owner": "sdkwork-deploy",
+        "x-sdkwork-api-authority": "sdkwork-deploy-app-api",
+        "x-sdkwork-request-context": "WebRequestContext",
+        "x-sdkwork-permission": "deploy.vm.observe",
+        "x-sdkwork-idempotent": true,
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VmDeploymentObservationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Observation accepted or exactly replayed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SdkWorkApiResponse"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "required": [
+                            "item"
+                          ],
+                          "properties": {
+                            "item": {
+                              "$ref": "#/components/schemas/VmDeploymentObservationResponse"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未认证",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Service principal or dispatch binding mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Deployment not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale sequence or conflicting idempotent replay",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid observation",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "x-sdkwork-api-surface": "app-api"
+      }
+    },
     "/app/v3/api/signing_identities": {
       "get": {
         "operationId": "signingIdentities.list",
@@ -18934,6 +19225,11 @@
             "type": "string",
             "pattern": "^[a-f0-9]{64}$"
           },
+          "runtimeReference": {
+            "type": "string",
+            "maxLength": 1024,
+            "pattern": "^.+@sha256:[a-f0-9]{64}$"
+          },
           "driveNodeId": {
             "type": "string",
             "maxLength": 128
@@ -19027,6 +19323,11 @@
           },
           "manifestSha256": {
             "type": "string"
+          },
+          "runtimeReference": {
+            "type": "string",
+            "maxLength": 1024,
+            "pattern": "^.+@sha256:[a-f0-9]{64}$"
           },
           "driveNodeId": {
             "type": "string"
@@ -19747,6 +20048,475 @@
           },
           "version": {
             "type": "string"
+          }
+        }
+      },
+      "VmRuntimeProfile": {
+        "type": "string",
+        "enum": [
+          "linux_oci_container_v1",
+          "linux_static_site_v1"
+        ]
+      },
+      "VmDeploymentDispatchRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "subjectId",
+          "taskId",
+          "operationId",
+          "idempotencyKey",
+          "fencingGeneration",
+          "deadlineUnixMs",
+          "runtimeProfile"
+        ],
+        "properties": {
+          "subjectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "projectId": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "taskId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "operationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "fencingGeneration": {
+            "type": "string",
+            "format": "int64",
+            "pattern": "^[0-9]+$",
+            "x-sdkwork-int64-string": true
+          },
+          "deadlineUnixMs": {
+            "type": "string",
+            "format": "int64",
+            "pattern": "^[0-9]+$",
+            "x-sdkwork-int64-string": true
+          },
+          "runtimeProfile": {
+            "$ref": "#/components/schemas/VmRuntimeProfile"
+          }
+        }
+      },
+      "VmDeploymentArtifactTarget": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "appId",
+          "platformTargetId",
+          "deploymentId",
+          "releaseId",
+          "packageId",
+          "packageFormat",
+          "runtimeProfile",
+          "driveNodeId",
+          "driveNodeVersionId",
+          "digestSha256",
+          "manifestSha256",
+          "contentLengthBytes"
+        ],
+        "properties": {
+          "appId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "platformTargetId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "deploymentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "releaseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "packageId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "packageFormat": {
+            "type": "string",
+            "enum": [
+              "OCI_IMAGE",
+              "TAR_GZ"
+            ]
+          },
+          "runtimeProfile": {
+            "$ref": "#/components/schemas/VmRuntimeProfile"
+          },
+          "driveNodeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "driveNodeVersionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "driveSpaceId": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "digestSha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "manifestSha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "runtimeReference": {
+            "type": "string",
+            "maxLength": 1024,
+            "pattern": "^.+@sha256:[a-f0-9]{64}$"
+          },
+          "contentLengthBytes": {
+            "type": "string",
+            "format": "int64",
+            "pattern": "^[0-9]+$",
+            "x-sdkwork-int64-string": true
+          }
+        }
+      },
+      "VmArtifactReadDelegation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "issuer",
+          "tenantId",
+          "subjectId",
+          "appId",
+          "platformTargetId",
+          "deploymentId",
+          "releaseId",
+          "packageId",
+          "driveNodeId",
+          "driveNodeVersionId",
+          "format",
+          "digestSha256",
+          "operationId",
+          "audience",
+          "issuedAtUnixMs",
+          "expiresAtUnixMs",
+          "replayId",
+          "contentLengthBytes",
+          "signedToken"
+        ],
+        "properties": {
+          "issuer": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "tenantId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "subjectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "projectId": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "appId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "platformTargetId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "deploymentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "releaseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "packageId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "driveNodeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "driveNodeVersionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "OCI_IMAGE",
+              "TAR_GZ"
+            ]
+          },
+          "runtimeReference": {
+            "type": "string",
+            "maxLength": 1024,
+            "pattern": "^.+@sha256:[a-f0-9]{64}$"
+          },
+          "digestSha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "manifestSha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "operationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "audience": {
+            "type": "string",
+            "const": "sdkwork-vm"
+          },
+          "issuedAtUnixMs": {
+            "type": "string",
+            "format": "int64",
+            "pattern": "^[0-9]+$",
+            "x-sdkwork-int64-string": true
+          },
+          "expiresAtUnixMs": {
+            "type": "string",
+            "format": "int64",
+            "pattern": "^[0-9]+$",
+            "x-sdkwork-int64-string": true
+          },
+          "replayId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "contentLengthBytes": {
+            "type": "string",
+            "format": "int64",
+            "pattern": "^[0-9]+$",
+            "x-sdkwork-int64-string": true
+          },
+          "signedToken": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16384
+          }
+        }
+      },
+      "VmDeploymentDispatchResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "accepted",
+          "tenantId",
+          "subjectId",
+          "taskId",
+          "operationId",
+          "idempotencyKey",
+          "fencingGeneration",
+          "deadlineUnixMs",
+          "target",
+          "artifactDelegation"
+        ],
+        "properties": {
+          "accepted": {
+            "type": "boolean",
+            "const": true
+          },
+          "tenantId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "subjectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "projectId": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "taskId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "operationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "fencingGeneration": {
+            "type": "string",
+            "format": "int64",
+            "pattern": "^[0-9]+$",
+            "x-sdkwork-int64-string": true
+          },
+          "deadlineUnixMs": {
+            "type": "string",
+            "format": "int64",
+            "pattern": "^[0-9]+$",
+            "x-sdkwork-int64-string": true
+          },
+          "target": {
+            "$ref": "#/components/schemas/VmDeploymentArtifactTarget"
+          },
+          "artifactDelegation": {
+            "$ref": "#/components/schemas/VmArtifactReadDelegation"
+          }
+        }
+      },
+      "VmDeploymentObservationStatus": {
+        "type": "string",
+        "enum": [
+          "active",
+          "degraded",
+          "failed",
+          "rolled_back"
+        ]
+      },
+      "VmDeploymentObservationRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "subjectId",
+          "taskId",
+          "operationId",
+          "idempotencyKey",
+          "fencingGeneration",
+          "sequence",
+          "observationIdempotencyKey",
+          "status",
+          "executionRef",
+          "resultDigestSha256",
+          "observedAt"
+        ],
+        "properties": {
+          "subjectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "projectId": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "taskId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "operationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "fencingGeneration": {
+            "type": "string",
+            "format": "int64",
+            "pattern": "^[0-9]+$",
+            "x-sdkwork-int64-string": true
+          },
+          "sequence": {
+            "type": "string",
+            "format": "int64",
+            "pattern": "^[1-9][0-9]*$",
+            "x-sdkwork-int64-string": true
+          },
+          "observationIdempotencyKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "status": {
+            "$ref": "#/components/schemas/VmDeploymentObservationStatus"
+          },
+          "executionRef": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "resultDigestSha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "observedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "VmDeploymentObservationResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "accepted",
+          "deployment",
+          "sequence",
+          "executionRef",
+          "resultDigestSha256",
+          "observedAt"
+        ],
+        "properties": {
+          "accepted": {
+            "type": "boolean",
+            "const": true
+          },
+          "deployment": {
+            "$ref": "#/components/schemas/AppDeploymentResponse"
+          },
+          "sequence": {
+            "type": "string",
+            "format": "int64",
+            "pattern": "^[1-9][0-9]*$",
+            "x-sdkwork-int64-string": true
+          },
+          "executionRef": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "resultDigestSha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "observedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },

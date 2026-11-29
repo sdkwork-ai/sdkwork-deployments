@@ -269,6 +269,7 @@ fn app_context() -> DeployAppRequestContext {
         session_id: Some("pebble-e2e".to_owned()),
         app_id: None,
         credential_kind: sdkwork_deploy_contract::DeployCredentialKind::Application,
+        service_principal: false,
         auth_token: None,
         access_token: None,
         permissions: Vec::new(),

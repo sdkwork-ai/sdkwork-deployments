@@ -24,7 +24,7 @@ use sdkwork_deploy_contract::{
     TransitionChannelReleaseRequest, UpdateAppDatabaseProfileRequest, UpdateAppEnvironmentRequest,
     UpdateAppReleaseStatusRequest, UpdateAppRemixRequest, UpdateAppRequest, UpdateAppSourceRequest,
     UpdateAppSourceSpecRequest, UpdateBuildStateRequest, UpsertAppResourceLinkRequest,
-    UsageEventQuery,
+    UsageEventQuery, VmDeploymentDispatchRequest, VmDeploymentObservationRequest,
 };
 use sdkwork_routes_deploy_common::{
     app_kind_filter, envelope, finish_api_json, finish_created_api_json, finish_no_content,
@@ -121,6 +121,14 @@ pub fn build_app_delivery_router() -> Router<AppState> {
             get(list_app_deployments).post(create_app_deployment),
         )
         .route(paths::APP_DEPLOYMENT, get(retrieve_app_deployment))
+        .route(
+            paths::APP_DEPLOYMENT_VM_DISPATCH,
+            post(dispatch_vm_deployment),
+        )
+        .route(
+            paths::APP_DEPLOYMENT_VM_OBSERVATIONS,
+            post(report_vm_deployment_observation),
+        )
         .route(
             paths::SIGNING_IDENTITIES,
             get(list_signing_identities).post(create_signing_identity),
@@ -1543,6 +1551,48 @@ async fn retrieve_app_deployment(
             let result = state
                 .api
                 .retrieve_app_deployment(&context, &app_id, &deployment_id)
+                .await?;
+            ok_json(envelope::resource(result))
+        }
+        .await,
+    )
+}
+
+async fn dispatch_vm_deployment(
+    ctx: WebRequestContext,
+    State(state): State<AppState>,
+    context: Option<Extension<DeployAppRequestContext>>,
+    Path((app_id, deployment_id)): Path<(String, String)>,
+    Json(request): Json<VmDeploymentDispatchRequest>,
+) -> Response {
+    finish_api_json(
+        &ctx,
+        async {
+            let context = require_app_context(context)?;
+            let result = state
+                .api
+                .dispatch_vm_deployment(&context, &app_id, &deployment_id, &request)
+                .await?;
+            ok_json(envelope::resource(result))
+        }
+        .await,
+    )
+}
+
+async fn report_vm_deployment_observation(
+    ctx: WebRequestContext,
+    State(state): State<AppState>,
+    context: Option<Extension<DeployAppRequestContext>>,
+    Path((app_id, deployment_id)): Path<(String, String)>,
+    Json(request): Json<VmDeploymentObservationRequest>,
+) -> Response {
+    finish_api_json(
+        &ctx,
+        async {
+            let context = require_app_context(context)?;
+            let result = state
+                .api
+                .report_vm_deployment_observation(&context, &app_id, &deployment_id, &request)
                 .await?;
             ok_json(envelope::resource(result))
         }

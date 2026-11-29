@@ -2,6 +2,7 @@
 //! of app-kind/platform rules, semantic versions, package formats and size
 //! ceilings, then delegation to the repository port.
 
+use async_trait::async_trait;
 use sdkwork_deploy_contract::{
     AppDatabaseMigrationPage, AppDatabaseMigrationResponse, AppDatabaseProfilePage,
     AppDatabaseProfileResponse, AppDomainPage, AppEnvironmentPage, AppEnvironmentResponse, AppKind,
@@ -12,30 +13,33 @@ use sdkwork_deploy_contract::{
     CreateAppReleaseRequest, CreateAppRequest, CreateBuildRequest, CreateBuildTemplateRequest,
     CreatePlatformTargetRequest, CreateSigningIdentityRequest, CreateSourceRepositoryRequest,
     DeployAppRequestContext, DeployServiceError, DeployServiceResult, DeploymentStatus,
+    ENTITLEMENT_DIMENSION_ACTIVE_APPS, ENTITLEMENT_DIMENSION_BUILD_CONCURRENCY,
+    ENTITLEMENT_DIMENSION_DEPLOYMENT_COUNT, ENTITLEMENT_DIMENSION_PACKAGE_STORAGE_BYTES,
+    ENTITLEMENT_DIMENSION_PLATFORM_TARGETS, ENTITLEMENT_DIMENSION_RELEASE_COUNT,
     EnvironmentPromotionPage, EnvironmentPromotionResponse, ListAppsQuery, PackagePage,
     PackageResponse, PlatformTargetPage, PlatformTargetResponse, PromoteChannelRequest,
     PromoteEnvironmentRequest, RegisterPackageRequest, ReleaseStatus, SigningIdentityPage,
     SigningIdentityResponse, SourceRepositoryPage, SourceRepositoryResponse,
-    UpdateAppDatabaseProfileRequest, UpdateAppEnvironmentRequest, UpdateAppRequest,
-    UpdateBuildStateRequest, UsageEventPage, UsageEventQuery, ENTITLEMENT_DIMENSION_ACTIVE_APPS,
-    ENTITLEMENT_DIMENSION_BUILD_CONCURRENCY, ENTITLEMENT_DIMENSION_DEPLOYMENT_COUNT,
-    ENTITLEMENT_DIMENSION_PACKAGE_STORAGE_BYTES, ENTITLEMENT_DIMENSION_PLATFORM_TARGETS,
-    ENTITLEMENT_DIMENSION_RELEASE_COUNT, USAGE_DIMENSION_BUILD_MINUTES,
-    USAGE_DIMENSION_DEPLOYMENT_COUNT, USAGE_DIMENSION_PACKAGE_STORAGE_BYTES,
+    USAGE_DIMENSION_BUILD_MINUTES, USAGE_DIMENSION_DEPLOYMENT_COUNT,
+    USAGE_DIMENSION_PACKAGE_STORAGE_BYTES, UpdateAppDatabaseProfileRequest,
+    UpdateAppEnvironmentRequest, UpdateAppRequest, UpdateBuildStateRequest, UsageEventPage,
+    UsageEventQuery, VmArtifactReadDelegation, VmArtifactReadDelegationClaims,
+    VmDeploymentArtifactTarget, VmDeploymentDispatchRequest, VmDeploymentDispatchResponse,
+    VmDeploymentObservationRequest, VmDeploymentObservationResponse, VmRuntimeProfile,
 };
 use sdkwork_deploy_core::{
-    required_identity_field, validate_app_kind_platform, validate_catalog_name,
-    validate_database_engine, validate_migration_name, validate_migration_strategy,
-    validate_migration_version, validate_package_format_for_platform, validate_package_size,
-    validate_platform_identity, validate_profile_key, validate_profile_status, validate_sha256_hex,
-    RequiredIdentityField, SemanticVersion,
+    RequiredIdentityField, SemanticVersion, required_identity_field, validate_app_kind_platform,
+    validate_catalog_name, validate_database_engine, validate_migration_name,
+    validate_migration_strategy, validate_migration_version, validate_package_format_for_platform,
+    validate_package_size, validate_platform_identity, validate_profile_key,
+    validate_profile_status, validate_sha256_hex,
 };
 use sdkwork_deploy_identity_provisioning_port::{
     DeployApplicationProvisioningCommand, ProvisioningOutcome,
 };
 
-use crate::repository::{InsertAuditLogCommand, InsertUsageEventCommand};
 use crate::DeployService;
+use crate::repository::{InsertAuditLogCommand, InsertUsageEventCommand};
 
 const CHANNEL_KEYS: &[&str] = &["stable", "beta", "alpha", "qa"];
 const REPO_PROVIDERS: &[&str] = &["GITHUB", "GITEE", "GITLAB", "SELF_HOSTED"];
@@ -44,6 +48,24 @@ const CLONE_MODES: &[&str] = &["FULL", "SHALLOW"];
 const IDENTITY_STATUS_PENDING: &str = "pending_identity";
 const IDENTITY_STATUS_ACTIVE: &str = "active";
 const IDENTITY_STATUS_FAILED: &str = "failed";
+
+/// Injected production signer for short-lived VM artifact-read delegations.
+///
+/// Deployments deliberately owns no private signing key or token algorithm.
+/// Hosts must provide an issuer backed by the platform key-management and key
+/// rotation contract before VM dispatch can be enabled.
+#[async_trait]
+pub trait VmArtifactDelegationIssuer: Send + Sync {
+    /// Signs one already-authorized immutable package/operation claim.
+    ///
+    /// Implementations must reserve `replay_id` durably and return the same
+    /// delegation for an exact replay. Reusing a replay id with different claims
+    /// must fail with a conflict.
+    async fn issue(
+        &self,
+        claims: VmArtifactReadDelegationClaims,
+    ) -> DeployServiceResult<VmArtifactReadDelegation>;
+}
 
 /// What one provisioning attempt is allowed to do, decided from the status the
 /// row already reports.
@@ -204,6 +226,182 @@ impl DeployService {
                 target_uuid: Some(target_uuid.to_owned()),
             })
             .await
+    }
+
+    /// Binds one dispatchable App deployment to a Compute operation and issues
+    /// the short-lived artifact read delegation needed by VM.
+    pub async fn dispatch_vm_deployment(
+        &self,
+        context: &DeployAppRequestContext,
+        app_id: &str,
+        deployment_id: &str,
+        request: &VmDeploymentDispatchRequest,
+    ) -> DeployServiceResult<VmDeploymentDispatchResponse> {
+        let tenant_id = Self::tenant_id(context)?;
+        if !context.service_principal
+            || context.credential_kind != sdkwork_deploy_contract::DeployCredentialKind::Application
+            || !context.has_permission("deploy.vm.dispatch")
+        {
+            return Err(DeployServiceError::forbidden(
+                "VM dispatch requires an authorized Deployments service credential",
+            ));
+        }
+        validate_vm_dispatch_request(request)?;
+        let candidate = self
+            .repository
+            .resolve_vm_deployment_dispatch(tenant_id, app_id, deployment_id)
+            .await?;
+        let binding = candidate.dispatch_binding.as_ref();
+        if let Some(binding) = binding {
+            validate_existing_dispatch_binding(binding, request)?;
+        }
+        let Some(issuer) = self.vm_artifact_delegation_issuer.as_ref() else {
+            return Err(DeployServiceError::forbidden(
+                "VM artifact delegation issuer is not configured",
+            ));
+        };
+        let target = vm_dispatch_target(&candidate, request.runtime_profile)?;
+        self.repository
+            .bind_vm_deployment_dispatch(tenant_id, app_id, deployment_id, request)
+            .await?;
+        self.audit_app_action(context, "deployment.vmDispatch", deployment_id)
+            .await?;
+        let now = chrono::Utc::now().timestamp_millis();
+        let claims = VmArtifactReadDelegationClaims {
+            tenant_id: tenant_id.to_string(),
+            subject_id: request.subject_id.clone(),
+            project_id: request.project_id.clone(),
+            app_id: target.app_id.clone(),
+            platform_target_id: target.platform_target_id.clone(),
+            deployment_id: target.deployment_id.clone(),
+            release_id: target.release_id.clone(),
+            package_id: target.package_id.clone(),
+            drive_node_id: target.drive_node_id.clone(),
+            drive_node_version_id: target.drive_node_version_id.clone(),
+            format: target.package_format.clone(),
+            runtime_reference: target.runtime_reference.clone(),
+            digest_sha256: target.digest_sha256.clone(),
+            manifest_sha256: Some(target.manifest_sha256.clone()),
+            operation_id: request.workload_operation_id.clone(),
+            audience: "sdkwork-vm".to_owned(),
+            issued_at_unix_ms: now,
+            expires_at_unix_ms: request.deadline_unix_ms.min(now.saturating_add(300_000)),
+            replay_id: format!("{}:{}", deployment_id, request.workload_operation_id),
+            content_length_bytes: target.content_length_bytes,
+        };
+        let delegation = issuer.issue(claims).await?;
+        Ok(VmDeploymentDispatchResponse {
+            accepted: true,
+            tenant_id: tenant_id.to_string(),
+            subject_id: request.subject_id.clone(),
+            project_id: request.project_id.clone(),
+            task_id: request.task_id.clone(),
+            compute_operation_id: request.compute_operation_id.clone(),
+            compute_idempotency_key: request.compute_idempotency_key.clone(),
+            workload_operation_id: request.workload_operation_id.clone(),
+            workload_idempotency_key: request.workload_idempotency_key.clone(),
+            fencing_generation: request.fencing_generation,
+            deadline_unix_ms: request.deadline_unix_ms,
+            target,
+            artifact_delegation: delegation,
+        })
+    }
+
+    /// Applies one idempotent, fenced VM execution observation to the
+    /// Deployments-owned deployment row.
+    pub async fn report_vm_deployment_observation(
+        &self,
+        context: &DeployAppRequestContext,
+        app_id: &str,
+        deployment_id: &str,
+        request: &VmDeploymentObservationRequest,
+    ) -> DeployServiceResult<VmDeploymentObservationResponse> {
+        let tenant_id = Self::tenant_id(context)?;
+        if !context.service_principal
+            || context.credential_kind != sdkwork_deploy_contract::DeployCredentialKind::Application
+            || !context.has_permission("deploy.vm.observe")
+        {
+            return Err(DeployServiceError::forbidden(
+                "VM observation requires an authorized Deployments service credential",
+            ));
+        }
+        validate_vm_observation_request(request)?;
+        let state = self
+            .repository
+            .vm_deployment_observation_state(tenant_id, app_id, deployment_id)
+            .await?;
+        if state.binding.subject_id != request.subject_id
+            || state.binding.project_id != request.project_id
+            || state.binding.task_id != request.task_id
+            || state.binding.compute_operation_id != request.compute_operation_id
+            || state.binding.compute_idempotency_key != request.compute_idempotency_key
+            || state.binding.workload_operation_id != request.workload_operation_id
+            || state.binding.workload_idempotency_key != request.workload_idempotency_key
+            || state.binding.fencing_generation != request.fencing_generation
+        {
+            return Err(DeployServiceError::forbidden(
+                "VM observation does not match the bound Compute operation",
+            ));
+        }
+        if state
+            .sequence
+            .is_some_and(|sequence| request.sequence < sequence)
+        {
+            return Err(DeployServiceError::conflict(
+                "VM observation sequence is stale",
+            ));
+        }
+        if state.sequence == Some(request.sequence) {
+            let exact_replay = state.observation_idempotency_key.as_deref()
+                == Some(request.observation_idempotency_key.as_str())
+                && state.status.as_deref() == Some(request.status.as_str())
+                && state.execution_ref.as_deref() == Some(request.execution_ref.as_str())
+                && state.result_digest_sha256.as_deref()
+                    == Some(request.result_digest_sha256.as_str())
+                && state
+                    .observed_at
+                    .as_deref()
+                    .and_then(|value| chrono::DateTime::parse_from_rfc3339(value).ok())
+                    == chrono::DateTime::parse_from_rfc3339(&request.observed_at).ok();
+            if !exact_replay {
+                return Err(DeployServiceError::conflict(
+                    "VM observation sequence was already used by a different result",
+                ));
+            }
+            let deployment = self
+                .repository
+                .retrieve_app_deployment(tenant_id, app_id, deployment_id)
+                .await?;
+            return Ok(VmDeploymentObservationResponse {
+                accepted: true,
+                deployment,
+                sequence: request.sequence,
+                execution_ref: request.execution_ref.clone(),
+                result_digest_sha256: request.result_digest_sha256.clone(),
+                observed_at: request.observed_at.clone(),
+            });
+        }
+        if state.observation_idempotency_key.as_deref()
+            == Some(request.observation_idempotency_key.as_str())
+        {
+            return Err(DeployServiceError::conflict(
+                "VM observation idempotency key was already used",
+            ));
+        }
+        let deployment = self
+            .repository
+            .report_vm_deployment_observation(tenant_id, app_id, deployment_id, request)
+            .await?;
+        self.audit_app_action(context, "deployment.vmObservation", deployment_id)
+            .await?;
+        Ok(VmDeploymentObservationResponse {
+            accepted: true,
+            deployment,
+            sequence: request.sequence,
+            execution_ref: request.execution_ref.clone(),
+            result_digest_sha256: request.result_digest_sha256.clone(),
+            observed_at: request.observed_at.clone(),
+        })
     }
 
     /// Emits a usage fact without blocking the primary operation: metering
@@ -893,6 +1091,16 @@ impl DeployService {
             .await?;
         validate_sha256(&request.checksum_sha256, "checksumSha256")?;
         validate_sha256(&request.manifest_sha256, "manifestSha256")?;
+        if request.package_format == sdkwork_deploy_contract::PackageFormat::OciImage
+            && !request
+                .runtime_reference
+                .as_deref()
+                .is_some_and(valid_oci_runtime_reference)
+        {
+            return Err(DeployServiceError::validation(
+                "OCI_IMAGE packages require a digest-pinned runtimeReference",
+            ));
+        }
         SemanticVersion::parse(&request.semantic_version)
             .map_err(|error| DeployServiceError::validation(format!("semanticVersion: {error}")))?;
 
@@ -1509,8 +1717,8 @@ impl DeployService {
             .await
     }
 } // ---------------------------------------------------------------------------
-  // Validation helpers
-  // ---------------------------------------------------------------------------
+// Validation helpers
+// ---------------------------------------------------------------------------
 
 fn validate_environment_key(key: &str) -> DeployServiceResult<()> {
     if key.is_empty() || key.len() > 32 {
@@ -1527,6 +1735,143 @@ fn validate_environment_key(key: &str) -> DeployServiceResult<()> {
         ));
     }
     Ok(())
+}
+
+fn validate_vm_dispatch_request(request: &VmDeploymentDispatchRequest) -> DeployServiceResult<()> {
+    if request.subject_id.trim().is_empty()
+        || request.subject_id.len() > 256
+        || request
+            .project_id
+            .as_deref()
+            .is_some_and(|value| value.len() > 256)
+        || request.task_id.trim().is_empty()
+        || request.compute_operation_id.trim().is_empty()
+        || request.compute_idempotency_key.trim().is_empty()
+        || request.workload_operation_id.trim().is_empty()
+        || request.workload_idempotency_key.trim().is_empty()
+        || request.fencing_generation < 0
+        || request.deadline_unix_ms <= chrono::Utc::now().timestamp_millis()
+    {
+        return Err(DeployServiceError::validation(
+            "VM dispatch identity and deadline are invalid",
+        ));
+    }
+    Ok(())
+}
+
+fn validate_existing_dispatch_binding(
+    binding: &crate::repository::VmDeploymentDispatchBinding,
+    request: &VmDeploymentDispatchRequest,
+) -> DeployServiceResult<()> {
+    if binding.subject_id != request.subject_id
+        || binding.project_id != request.project_id
+        || binding.task_id != request.task_id
+        || binding.compute_operation_id != request.compute_operation_id
+        || binding.compute_idempotency_key != request.compute_idempotency_key
+        || binding.workload_operation_id != request.workload_operation_id
+        || binding.workload_idempotency_key != request.workload_idempotency_key
+        || binding.fencing_generation != request.fencing_generation
+        || binding.deadline_unix_ms != request.deadline_unix_ms
+        || binding.runtime_profile != request.runtime_profile.as_str()
+    {
+        return Err(DeployServiceError::conflict(
+            "deployment is already bound to a different Compute operation",
+        ));
+    }
+    Ok(())
+}
+
+fn vm_dispatch_target(
+    candidate: &crate::repository::VmDeploymentDispatchCandidate,
+    requested_profile: VmRuntimeProfile,
+) -> DeployServiceResult<VmDeploymentArtifactTarget> {
+    if !matches!(candidate.deployment_status.as_str(), "PENDING")
+        || !matches!(candidate.release_status.as_str(), "ACTIVE")
+        || !matches!(candidate.package_status.as_str(), "VALIDATED" | "READY")
+    {
+        return Err(DeployServiceError::conflict(
+            "deployment, release, and package must be dispatchable",
+        ));
+    }
+    let (expected_format, expected_kind, expected_target) = match requested_profile {
+        VmRuntimeProfile::LinuxOciContainerV1 => ("OCI_IMAGE", "CONTAINER_ROLLOUT", "CONTAINER"),
+        VmRuntimeProfile::LinuxStaticSiteV1 => ("TAR_GZ", "ARTIFACT_RELEASE", "WEB_NODE"),
+    };
+    if candidate.package_format != expected_format
+        || candidate.deployment_kind != expected_kind
+        || candidate.deployment_target != expected_target
+    {
+        return Err(DeployServiceError::validation(
+            "deployment target and VM runtime profile are incompatible",
+        ));
+    }
+    let drive_node_id = candidate
+        .drive_node_id
+        .clone()
+        .ok_or_else(|| DeployServiceError::conflict("package has no Drive node identity"))?;
+    let drive_node_version_id = candidate.drive_node_version_id.clone().ok_or_else(|| {
+        DeployServiceError::conflict("package has no immutable Drive node version")
+    })?;
+    if requested_profile == VmRuntimeProfile::LinuxOciContainerV1
+        && candidate.runtime_reference.is_none()
+    {
+        return Err(DeployServiceError::conflict(
+            "OCI package has no immutable runtime reference",
+        ));
+    }
+    Ok(VmDeploymentArtifactTarget {
+        app_id: candidate.app_id.clone(),
+        platform_target_id: candidate.platform_target_id.clone(),
+        deployment_id: candidate.deployment_id.clone(),
+        release_id: candidate.release_id.clone(),
+        package_id: candidate.package_id.clone(),
+        package_format: candidate.package_format.clone(),
+        runtime_profile: requested_profile,
+        drive_node_id,
+        drive_node_version_id,
+        drive_space_id: candidate.drive_space_id.clone(),
+        digest_sha256: candidate.checksum_sha256.clone(),
+        manifest_sha256: candidate.manifest_sha256.clone(),
+        runtime_reference: candidate.runtime_reference.clone(),
+        content_length_bytes: candidate.package_size_bytes,
+    })
+}
+
+fn validate_vm_observation_request(
+    request: &VmDeploymentObservationRequest,
+) -> DeployServiceResult<()> {
+    if request.subject_id.trim().is_empty()
+        || request.task_id.trim().is_empty()
+        || request.compute_operation_id.trim().is_empty()
+        || request.compute_idempotency_key.trim().is_empty()
+        || request.workload_operation_id.trim().is_empty()
+        || request.workload_idempotency_key.trim().is_empty()
+        || request.observation_idempotency_key.trim().is_empty()
+        || request.sequence <= 0
+        || request.fencing_generation < 0
+        || request.execution_ref.trim().is_empty()
+        || request.result_digest_sha256.len() != 64
+        || !request
+            .result_digest_sha256
+            .bytes()
+            .all(|byte| byte.is_ascii_hexdigit())
+        || chrono::DateTime::parse_from_rfc3339(&request.observed_at).is_err()
+    {
+        return Err(DeployServiceError::validation(
+            "VM observation identity, digest, sequence, or timestamp is invalid",
+        ));
+    }
+    Ok(())
+}
+
+fn valid_oci_runtime_reference(value: &str) -> bool {
+    let Some((reference, digest)) = value.rsplit_once("@sha256:") else {
+        return false;
+    };
+    !reference.trim().is_empty()
+        && reference.len() <= 1024
+        && digest.len() == 64
+        && digest.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
 fn is_bounded_slug(slug: &str) -> bool {
@@ -1705,14 +2050,16 @@ mod kind_correction_tests {
         assert!(
             validate_app_kind_correction("API_SERVICE", "DRAFT", 0, 0, AppKind::FlutterApp).is_ok()
         );
-        assert!(validate_app_kind_correction(
-            "WECHAT_MINIPROGRAM",
-            "DRAFT",
-            0,
-            0,
-            AppKind::HarmonyosApp
-        )
-        .is_ok());
+        assert!(
+            validate_app_kind_correction(
+                "WECHAT_MINIPROGRAM",
+                "DRAFT",
+                0,
+                0,
+                AppKind::HarmonyosApp
+            )
+            .is_ok()
+        );
         // Idempotent: naming the stored kind is not a correction.
         assert!(
             validate_app_kind_correction("FLUTTER_APP", "ACTIVE", 3, 2, AppKind::FlutterApp)
@@ -1747,8 +2094,8 @@ mod kind_correction_tests {
 #[cfg(test)]
 mod identity_provisioning_tests {
     use super::{
-        identity_application_type, identity_provisioning_action, identity_status_after_attempt,
-        normalize_identity_status, IdentityProvisioningAction, IdentityProvisioningAttempt,
+        IdentityProvisioningAction, IdentityProvisioningAttempt, identity_application_type,
+        identity_provisioning_action, identity_status_after_attempt, normalize_identity_status,
     };
 
     #[test]
@@ -1908,16 +2255,20 @@ mod app_scope_row_tests {
     /// do (decimal claim versus uuid address).
     #[test]
     fn machine_credential_matches_its_anchor_or_uuid() {
-        assert!(assert_app_reachable(
-            &context(DeployCredentialKind::Application, &APP_ANCHOR.to_string()),
-            &app()
-        )
-        .is_ok());
-        assert!(assert_app_reachable(
-            &context(DeployCredentialKind::Application, APP_UUID),
-            &app()
-        )
-        .is_ok());
+        assert!(
+            assert_app_reachable(
+                &context(DeployCredentialKind::Application, &APP_ANCHOR.to_string()),
+                &app()
+            )
+            .is_ok()
+        );
+        assert!(
+            assert_app_reachable(
+                &context(DeployCredentialKind::Application, APP_UUID),
+                &app()
+            )
+            .is_ok()
+        );
     }
 
     /// A machine credential of another application is refused at the row, before
@@ -1938,10 +2289,12 @@ mod app_scope_row_tests {
     /// console application, and the tenant/owner gate decides reach.
     #[test]
     fn user_session_is_decided_by_the_owner_gate() {
-        assert!(assert_app_reachable(
-            &context(DeployCredentialKind::UserSession, OTHER_ANCHOR),
-            &app()
-        )
-        .is_ok());
+        assert!(
+            assert_app_reachable(
+                &context(DeployCredentialKind::UserSession, OTHER_ANCHOR),
+                &app()
+            )
+            .is_ok()
+        );
     }
 }

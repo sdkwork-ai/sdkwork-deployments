@@ -264,6 +264,10 @@ pub struct DeployService {
     /// Direct-mode (`self_managed`) upload execution. Fail-closed until the
     /// worker sandbox roots are configured.
     pub(crate) channel_ci_runner: Arc<dyn crate::channel_ci_runner::ChannelCiRunner>,
+    /// Required signer for VM artifact-read delegations. Absent means VM
+    /// dispatch is unavailable and fails closed.
+    pub(crate) vm_artifact_delegation_issuer:
+        Option<Arc<dyn crate::app_delivery::VmArtifactDelegationIssuer>>,
 }
 
 impl DeployService {
@@ -297,6 +301,7 @@ impl DeployService {
                 crate::channel_release::UnavailableChannelReleaseProvider,
             ),
             channel_ci_runner: Arc::new(crate::channel_ci_runner::UnconfiguredChannelCiRunner),
+            vm_artifact_delegation_issuer: None,
         }
     }
 
@@ -350,6 +355,7 @@ impl DeployService {
                 crate::channel_release::UnavailableChannelReleaseProvider,
             ),
             channel_ci_runner: Arc::new(crate::channel_ci_runner::UnconfiguredChannelCiRunner),
+            vm_artifact_delegation_issuer: None,
         }
     }
 
@@ -371,6 +377,15 @@ impl DeployService {
         provider: Arc<dyn crate::channel_release::ChannelReleaseProvider>,
     ) -> Self {
         self.channel_release_provider = provider;
+        self
+    }
+
+    /// Installs the production key-management-backed VM artifact issuer.
+    pub fn with_vm_artifact_delegation_issuer(
+        mut self,
+        issuer: Arc<dyn crate::app_delivery::VmArtifactDelegationIssuer>,
+    ) -> Self {
+        self.vm_artifact_delegation_issuer = Some(issuer);
         self
     }
 

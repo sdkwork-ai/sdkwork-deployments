@@ -2,7 +2,6 @@
 
 use async_trait::async_trait;
 use sdkwork_deploy_certificate_material::SealedCertificateFile;
-use sdkwork_deploy_contract::DeployServiceResult;
 use sdkwork_deploy_contract::{
     AcmeAccountPage, AcmeAccountResponse, AppDatabaseMigrationPage, AppDatabaseMigrationResponse,
     AppDatabaseProfilePage, AppDatabaseProfileResponse, AppDeploymentPage, AppDeploymentResponse,
@@ -21,16 +20,16 @@ use sdkwork_deploy_contract::{
     CreateDomainHostnameRequest, CreateDomainZoneRequest, CreateEnvVariableRequest,
     CreateHealthCheckRequest, CreateNginxConfigRequest, CreateNodeClusterRequest,
     CreatePlatformTargetRequest, CreateScaffoldCategoryRequest, CreateServerRequest,
-    CreateSigningIdentityRequest, CreateSourceRepositoryRequest, DeployUploadSessionResponse,
-    DeploymentStatus, DomainDnsRecordPage, DomainDnsRecordResponse, DomainHostnamePage,
-    DomainHostnameResponse, DomainZonePage, DomainZoneResponse, EntitlementProjectionPage,
-    EnvVariablePage, EnvVariableResponse, EnvironmentPromotionPage, EnvironmentPromotionResponse,
-    HealthCheckPage, HealthCheckResponse, ListApplicationScaffoldsAdminQuery,
-    ListApplicationScaffoldsQuery, ListAppsQuery, ListDomainZonesQuery,
-    ListMarketplaceScaffoldsQuery, ListNginxConfigsQuery, NginxConfigPage, NginxConfigResponse,
-    NginxReloadResponse, NginxStatusResponse, NginxValidateResponse, NodeClusterPage,
-    NodeClusterResponse, OwnershipReach, PackagePage, PackageResponse, PlatformTargetPage,
-    PlatformTargetResponse, PromoteChannelRequest, PromoteEnvironmentRequest,
+    CreateSigningIdentityRequest, CreateSourceRepositoryRequest, DeployServiceError,
+    DeployServiceResult, DeployUploadSessionResponse, DeploymentStatus, DomainDnsRecordPage,
+    DomainDnsRecordResponse, DomainHostnamePage, DomainHostnameResponse, DomainZonePage,
+    DomainZoneResponse, EntitlementProjectionPage, EnvVariablePage, EnvVariableResponse,
+    EnvironmentPromotionPage, EnvironmentPromotionResponse, HealthCheckPage, HealthCheckResponse,
+    ListApplicationScaffoldsAdminQuery, ListApplicationScaffoldsQuery, ListAppsQuery,
+    ListDomainZonesQuery, ListMarketplaceScaffoldsQuery, ListNginxConfigsQuery, NginxConfigPage,
+    NginxConfigResponse, NginxReloadResponse, NginxStatusResponse, NginxValidateResponse,
+    NodeClusterPage, NodeClusterResponse, OwnershipReach, PackagePage, PackageResponse,
+    PlatformTargetPage, PlatformTargetResponse, PromoteChannelRequest, PromoteEnvironmentRequest,
     ProvisionAppDomainsResult, RegisterPackageRequest, ReleaseStatus,
     RequestCertificateOrderRequest, ResolvedDeployServer, RetentionRunResponse, RunnerHealthPage,
     ScaffoldCategoryPage, ScaffoldCategoryResponse, ServerPage, ServerResponse,
@@ -40,7 +39,8 @@ use sdkwork_deploy_contract::{
     UpdateApplicationScaffoldAdminRequest, UpdateApplicationScaffoldRequest,
     UpdateBuildStateRequest, UpdateDomainZoneRequest, UpdateNginxConfigRequest,
     UpdateNodeClusterRequest, UpdateScaffoldCategoryRequest, UpdateServerRequest, UsageEventPage,
-    UsageEventResponse, UsageReconciliationResponse,
+    UsageEventResponse, UsageReconciliationResponse, VmDeploymentDispatchRequest,
+    VmDeploymentObservationRequest,
 };
 use sdkwork_deploy_core::{GitRepositoryValidationStatus, GitValidationErrorCode};
 
@@ -61,6 +61,59 @@ pub struct InsertAuditLogCommand {
     pub target_type: String,
     pub target_id: Option<i64>,
     pub target_uuid: Option<String>,
+}
+
+/// Immutable package/release projection needed to dispatch one Deployments
+/// application deployment to a Compute-selected VM target.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VmDeploymentDispatchCandidate {
+    pub app_id: String,
+    pub platform_target_id: String,
+    pub deployment_id: String,
+    pub release_id: String,
+    pub package_id: String,
+    pub package_format: String,
+    pub package_status: String,
+    pub package_size_bytes: i64,
+    pub checksum_sha256: String,
+    pub manifest_sha256: String,
+    pub drive_node_id: Option<String>,
+    pub drive_node_version_id: Option<String>,
+    pub drive_space_id: Option<String>,
+    pub runtime_reference: Option<String>,
+    pub release_status: String,
+    pub deployment_kind: String,
+    pub deployment_target: String,
+    pub deployment_status: String,
+    pub dispatch_binding: Option<VmDeploymentDispatchBinding>,
+    pub dispatch_bound_at_unix_ms: Option<i64>,
+}
+
+/// Identity tuple persisted on a Deployments-owned application deployment.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VmDeploymentDispatchBinding {
+    pub subject_id: String,
+    pub project_id: Option<String>,
+    pub task_id: String,
+    pub compute_operation_id: String,
+    pub compute_idempotency_key: String,
+    pub workload_operation_id: String,
+    pub workload_idempotency_key: String,
+    pub runtime_profile: String,
+    pub fencing_generation: i64,
+    pub deadline_unix_ms: i64,
+}
+
+/// Existing VM binding plus the last applied VM execution observation.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VmDeploymentObservationState {
+    pub binding: VmDeploymentDispatchBinding,
+    pub sequence: Option<i64>,
+    pub observation_idempotency_key: Option<String>,
+    pub status: Option<String>,
+    pub execution_ref: Option<String>,
+    pub result_digest_sha256: Option<String>,
+    pub observed_at: Option<String>,
 }
 
 /// The deploy-application facts one IAM provisioning call needs, read back from
@@ -1401,7 +1454,7 @@ pub trait DeployRepositoryPort:
     ) -> DeployServiceResult<ChannelResponse>;
 
     async fn list_channels(&self, tenant_id: i64, app_id: &str)
-        -> DeployServiceResult<ChannelPage>;
+    -> DeployServiceResult<ChannelPage>;
 
     async fn promote_channel(
         &self,
@@ -1442,6 +1495,52 @@ pub trait DeployRepositoryPort:
         app_id: &str,
         deployment_id: &str,
     ) -> DeployServiceResult<AppDeploymentResponse>;
+
+    async fn resolve_vm_deployment_dispatch(
+        &self,
+        _tenant_id: i64,
+        _app_id: &str,
+        _deployment_id: &str,
+    ) -> DeployServiceResult<VmDeploymentDispatchCandidate> {
+        Err(DeployServiceError::Internal(
+            "VM deployment dispatch is not implemented".to_owned(),
+        ))
+    }
+
+    async fn bind_vm_deployment_dispatch(
+        &self,
+        _tenant_id: i64,
+        _app_id: &str,
+        _deployment_id: &str,
+        _request: &VmDeploymentDispatchRequest,
+    ) -> DeployServiceResult<AppDeploymentResponse> {
+        Err(DeployServiceError::Internal(
+            "VM deployment dispatch is not implemented".to_owned(),
+        ))
+    }
+
+    async fn vm_deployment_observation_state(
+        &self,
+        _tenant_id: i64,
+        _app_id: &str,
+        _deployment_id: &str,
+    ) -> DeployServiceResult<VmDeploymentObservationState> {
+        Err(DeployServiceError::Internal(
+            "VM deployment observation is not implemented".to_owned(),
+        ))
+    }
+
+    async fn report_vm_deployment_observation(
+        &self,
+        _tenant_id: i64,
+        _app_id: &str,
+        _deployment_id: &str,
+        _request: &VmDeploymentObservationRequest,
+    ) -> DeployServiceResult<AppDeploymentResponse> {
+        Err(DeployServiceError::Internal(
+            "VM deployment observation is not implemented".to_owned(),
+        ))
+    }
 
     /// Lists deployments currently in platform review states for
     /// review-observation polling.

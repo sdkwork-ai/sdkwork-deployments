@@ -72,6 +72,7 @@ fn deploy_app_context_from_web_request(
         // family (service account, API key, application access token) acts as
         // the application named in `app_id`.
         credential_kind: deploy_credential_kind(context),
+        service_principal: principal.subject.subject_type == WebSubjectType::Service,
         permissions: principal.scopes.permission_scope.clone(),
         auth_token: None,
         access_token: None,

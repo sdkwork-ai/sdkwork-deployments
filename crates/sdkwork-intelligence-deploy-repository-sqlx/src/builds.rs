@@ -567,6 +567,7 @@ impl DeployRepository {
             "nodeId": request.drive_node_id,
             "nodeVersionId": request.drive_node_version_id,
             "spaceId": request.drive_space_id,
+            "runtimeReference": request.runtime_reference,
         });
         let architectures = request.architectures.clone().unwrap_or_default();
         let arch_json = serde_json::to_value(&architectures).map_err(|error| {
@@ -876,6 +877,16 @@ fn map_package_row(row: &PgRow) -> Result<PackageResponse, DeployServiceError> {
                 .and_then(|value| value.as_str())
                 .map(str::to_owned)
         });
+    let runtime_reference = row
+        .try_get::<Option<serde_json::Value>, _>("drive_ref_json")
+        .ok()
+        .flatten()
+        .and_then(|value| {
+            value
+                .get("runtimeReference")
+                .and_then(|value| value.as_str())
+                .map(str::to_owned)
+        });
     Ok(PackageResponse {
         id: row.try_get("uuid").unwrap_or_default(),
         app_id: row.try_get("app_uuid").unwrap_or_default(),
@@ -886,6 +897,7 @@ fn map_package_row(row: &PgRow) -> Result<PackageResponse, DeployServiceError> {
         package_size_bytes: row.try_get("package_size_bytes").unwrap_or(0),
         checksum_sha256: row.try_get("checksum_sha256").unwrap_or_default(),
         manifest_sha256: row.try_get("manifest_sha256").unwrap_or_default(),
+        runtime_reference,
         drive_node_id,
         drive_node_version_id,
         signing_identity_id: row.try_get("signing_uuid").ok(),
