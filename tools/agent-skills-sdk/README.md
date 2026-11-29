@@ -51,7 +51,8 @@ node skills/sdkwork-app-deployments/scripts/run.mjs login \
 
 # 3. Call any operation through the SDK
 node skills/sdkwork-app-deployments/scripts/run.mjs api \
-  --cwd <app-root> --operation apps.source.update --path-param appId=... --input source.json
+  --cwd <app-root> --operation apps.source.update --path-param appId=... --input source.json \
+  --idempotency-key <stable-command-key> --unwrap item
 
 # 4. Upload and register an artifact
 node skills/sdkwork-app-deployments/scripts/run.mjs upload \
@@ -70,7 +71,7 @@ SDKs.
 - Deploy app/backend and Drive clients use `authMode: "dual-token"`; the IAM client uses
   `authMode: "apikey"`.
 - CI can skip login with `SDKWORK_AUTH_TOKEN` + `SDKWORK_ACCESS_TOKEN`.
-- `refresh` renews; `logout` revokes with the refresh token and clears the cache.
+- `api` and `upload` refresh automatically within 60 seconds of expiry; `refresh` renews manually; `logout` revokes with the refresh token and clears the cache. The session keeps the public application access token used at login so refresh works without re-exporting it.
 
 Full contract: `skills/sdkwork-app-deployments/references/auth.md`.
 
@@ -79,7 +80,11 @@ Full contract: `skills/sdkwork-app-deployments/references/auth.md`.
 `operations.json` is keyed `<api>:<operationId>` because six operation ids exist on both surfaces
 (for example `appTemplates.list`). `api` accepts an operation id (with `--api` when ambiguous) or an
 explicit `--method`/`--path`. The request goes through `client.http.request` on the generated SDK, so
-auth, envelope unwrapping, and `ProblemDetail` handling stay in the SDK.
+auth, envelope unwrapping, and `ProblemDetail` handling stay in the SDK. `--idempotency-key` sets the
+`Idempotency-Key` header an idempotent command requires (`apps.create` rejects a create without it);
+reuse one key per command intent so a retry replays instead of duplicating. `--unwrap item` prints the
+single resource behind `data.item` (the default prints the `data` envelope); list operations are
+unaffected.
 
 ## Security
 

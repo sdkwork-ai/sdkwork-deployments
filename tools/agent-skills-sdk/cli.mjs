@@ -16,6 +16,7 @@ import {
   resolveProfile,
   resolveSessionTokens,
   sessionFilePath,
+  sessionNeedsRefresh,
   writeSession,
 } from './env.mjs';
 import {
@@ -34,7 +35,7 @@ const USAGE = `Usage:
   run.mjs login   --iam-base-url <url> --account <id> --password-stdin [--profile <p>]
   run.mjs refresh [--profile <p>]
   run.mjs logout  [--profile <p>]
-  run.mjs api     --operation <operationId> --path-param k=v --query k=v --input <file|->
+  run.mjs api     --operation <operationId> --path-param k=v --query k=v --input <file|-> [--idempotency-key <key>] [--unwrap item|page|data|void]
   run.mjs api     --api app|backend --method GET --path /app/v3/api/apps
   run.mjs upload  --app-id <id> --file <archive> [--package-type 1] [--drive-base-url <url>]
   run.mjs ops     [--api app|backend] [--filter <text>]
@@ -53,7 +54,7 @@ Credentials:
   SDKWORK_ACCESS_TOKEN   public application access token (safe to share, required for login)
   SDKWORK_AUTH_TOKEN     session bearer token
   SDKWORK_LOGIN_PASSWORD password for the login command (or use --password-stdin)
-  Session cache: ~/.sdkwork/agent-skills/<profile>.json (0600, user-private)`;
+  Session cache: ~/.sdkwork/agent-skills/<profile>.json (0600, user-private; auto-refreshed within 60s of expiry)`;
 
 function parseArgs(argv) {
   const args = { _: [], 'path-param': [], query: [] };
@@ -134,6 +135,55 @@ function publicAppToken(args) {
   return process.env.SDKWORK_ACCESS_TOKEN;
 }
 
+/**
+ * Re-throw a 401 as a login instruction while keeping every other problem
+ * intact. A rejected session is never retried as a transport failure.
+ * @param {unknown} error SDK/problem error.
+ * @returns {never} always throws.
+ */
+function raiseLoginHint(error) {
+  const details = problemDetails(error);
+  if (details.status === 401 || details.code === 'UNAUTHORIZED') {
+    throw new Error(
+      `session rejected (401); run the login command again for this profile`
+      + (details.detail ? `: ${details.detail}` : ''),
+    );
+  }
+  throw error;
+}
+
+/**
+ * Resolve the call context and renew the saved session when its access token is
+ * inside the refresh window. An explicit SDKWORK_AUTH_TOKEN wins, so a CI
+ * injection is never replaced by a cached profile.
+ * @param {object} args parsed CLI arguments.
+ * @returns {Promise<object>} context with fresh tokens.
+ */
+async function contextWithFreshSession(args) {
+  const context = contextFromArgs(args);
+  if (process.env.SDKWORK_AUTH_TOKEN) return context;
+  if (!sessionNeedsRefresh(context.session)) return context;
+  try {
+    const result = await refresh({
+      cwd: context.cwd,
+      baseUrls: context.baseUrls,
+      appAccessToken: context.session.appAccessToken ?? publicAppToken(args),
+      refreshToken: context.session.refreshToken,
+    });
+    const session = { ...context.session, ...result, profile: context.profile, baseUrls: context.baseUrls };
+    writeSession(context.profile, session);
+    return {
+      ...context,
+      session,
+      tokens: resolveSessionTokens({ env: process.env, session }),
+    };
+  } catch (error) {
+    throw new Error(
+      `saved session for "${context.profile}" is expiring and could not be refreshed (${error.message}); run the login command again`,
+    );
+  }
+}
+
 async function runLogin(args) {
   const { cwd, profile, baseUrls } = contextFromArgs(args);
   const password = args['password-stdin']
@@ -157,6 +207,7 @@ async function runLogin(args) {
     authToken: result.authToken,
     accessToken: result.accessToken,
     refreshToken: result.refreshToken,
+    appAccessToken: publicAppToken(args),
     tenantId: result.tenantId,
     organizationId: result.organizationId,
     expiresAt: result.expiresAt,
@@ -179,7 +230,7 @@ async function runRefresh(args) {
   const result = await refresh({
     cwd,
     baseUrls,
-    appAccessToken: publicAppToken(args),
+    appAccessToken: session.appAccessToken ?? publicAppToken(args),
     refreshToken: tokens.refreshToken,
   });
   const next = {
@@ -199,7 +250,7 @@ async function runLogout(args) {
       await logout({
         cwd,
         baseUrls,
-        appAccessToken: publicAppToken(args),
+        appAccessToken: session.appAccessToken ?? publicAppToken(args),
         refreshToken: tokens.refreshToken ?? session.refreshToken,
       });
     } catch (error) {
@@ -211,7 +262,8 @@ async function runLogout(args) {
 }
 
 async function runApi(args) {
-  const { cwd, baseUrls, tokens } = contextFromArgs(args);
+  const context = contextFromArgs(args);
+  const { cwd, baseUrls, tokens } = context;
   const pathParams = parseKeyValues(args['path-param']);
   const query = parseKeyValues(args.query);
   const body = readJsonInput(args.input, cwd);
@@ -238,24 +290,31 @@ async function runApi(args) {
     };
   }
 
-  requireTokens(tokens);
-  return callApi({
-    cwd,
-    api,
-    operationId: args.operation,
-    method: args.method,
-    path: args.path,
-    pathParams,
-    query,
-    body,
-    unwrap: args.unwrap ?? 'data',
-    baseUrls,
-    tokens,
-  });
+  const fresh = await contextWithFreshSession(args);
+  requireTokens(fresh.tokens);
+  try {
+    return await callApi({
+      cwd: fresh.cwd,
+      api,
+      operationId: args.operation,
+      method: args.method,
+      path: args.path,
+      pathParams,
+      query,
+      body,
+      ...(args['idempotency-key'] === undefined ? {} : { idempotencyKey: args['idempotency-key'] }),
+      unwrap: args.unwrap ?? 'data',
+      baseUrls: fresh.baseUrls,
+      tokens: fresh.tokens,
+    });
+  } catch (error) {
+    raiseLoginHint(error);
+  }
 }
 
 async function runUpload(args) {
-  const { cwd, baseUrls, tokens } = contextFromArgs(args);
+  const context = contextFromArgs(args);
+  const { cwd, baseUrls, tokens } = context;
   if (!args['app-id']) throw new Error('missing --app-id');
   if (!args.file) throw new Error('missing --file');
   const resolved = path.resolve(cwd, args.file);
@@ -275,18 +334,23 @@ async function runUpload(args) {
       hasDriveBaseUrl: Boolean(baseUrls.drive),
     };
   }
-  requireTokens(tokens);
-  return uploadArtifact({
-    cwd,
-    baseUrls,
-    tokens,
-    appId: args['app-id'],
-    filePath: resolved,
-    packageType: Number(args['package-type'] ?? 1),
-    contentType: args['content-type'] ?? 'application/zip',
-    scene: args.scene ?? 'deployment-package',
-    idempotencyKey: args['idempotency-key'],
-  });
+  const fresh = await contextWithFreshSession(args);
+  requireTokens(fresh.tokens);
+  try {
+    return await uploadArtifact({
+      cwd: fresh.cwd,
+      baseUrls: fresh.baseUrls,
+      tokens: fresh.tokens,
+      appId: args['app-id'],
+      filePath: resolved,
+      packageType: Number(args['package-type'] ?? 1),
+      contentType: args['content-type'] ?? 'application/zip',
+      scene: args.scene ?? 'deployment-package',
+      idempotencyKey: args['idempotency-key'],
+    });
+  } catch (error) {
+    raiseLoginHint(error);
+  }
 }
 
 function runOps(args) {
@@ -324,11 +388,13 @@ async function runDoctor(args) {
       }
     }
   }
+  const sessionState = session === null ? 'missing' : sessionNeedsRefresh(session) ? 'expiring' : 'valid';
   return {
     cwd,
     profile,
     sessionFile: sessionFilePath(profile),
     session: redactSession(session),
+    sessionState,
     baseUrls,
     runtimeMode,
     tokens: {

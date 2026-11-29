@@ -16,7 +16,7 @@ Current skills:
 
 | Skill | Use when | Path |
 | --- | --- | --- |
-| `sdkwork-app-deployments` | Any application operation: create/resolve/update, source (archive or Git directory), build/package/upload, release, deploy, verify, roll back, or manage app domains, env variables, health checks, platform targets, composition, and source specs | `skills/sdkwork-app-deployments/` |
+| `sdkwork-app-deployments` | Any application operation: create/register from the sdkwork-specs manifest (endpoint kind, platform targets, manifest linkage), resolve/update, source (archive or Git directory), build/package/upload, release, deploy, verify, roll back, or manage app domains, env variables, health checks, platform targets, composition, and source specs | `skills/sdkwork-app-deployments/` |
 | `sdkwork-app-scaffold` | Any app scaffold lifecycle operation: create/update the template listing, package from an archive or Git directory, upload the artifact, add a version, submit for review, track status, or withdraw | `skills/sdkwork-app-scaffold/` |
 
 Add a skill by creating a lowercase kebab-case directory with a `SKILL.md` entrypoint and listing it

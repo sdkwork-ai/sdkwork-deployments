@@ -716,6 +716,13 @@ export interface CreateAppRecordInput {
   readonly description?: string | undefined
   /** 多级分类（deploy_app.metadata.category）。 */
   readonly category?: DeployAppCategorySelection | undefined
+  /**
+   * The lifecycle environment a deployment defaults to
+   * (`deploy_app.default_environment`). Absent leaves the server default
+   * (`production`) in force, so a caller that knows its tier must always pass
+   * it; otherwise a development publish can resolve to production.
+   */
+  readonly defaultEnvironment?: string | undefined
 }
 
 /** 需求 7: 语义化版本校验。 */const SEMVER_PATTERN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$/;
@@ -1036,6 +1043,7 @@ export function createDeployAppPublishingService(
         appKind: toSdkAppKind(input.appKind),
         idempotencyKey,
         ...(input.ownerType === undefined ? {} : { ownerType: input.ownerType }),
+        ...(input.defaultEnvironment === undefined ? {} : { defaultEnvironment: input.defaultEnvironment }),
         ...(slug === undefined ? {} : { slug }),
         ...(description === undefined ? {} : { description }),
         ...(Object.keys(metadata).length === 0 ? {} : { metadata }),

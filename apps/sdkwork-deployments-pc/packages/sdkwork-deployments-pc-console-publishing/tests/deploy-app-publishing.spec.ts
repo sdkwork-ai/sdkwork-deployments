@@ -302,6 +302,19 @@ describe("createAppRecord (v5 create-only lifecycle step)", () => {
     expect(calls.create[0]).not.toHaveProperty("description");
   });
 
+  it("forwards the default environment so a development create is not stored as production", async () => {
+    const { calls, client } = spyDeployClient();
+    const service = createDeployAppPublishingService({
+      deployClient: client as never,
+      driveClient: undefined as never,
+      createIdempotencyKey: () => "idem-env",
+    });
+
+    await service.createAppRecord({ name: "Dev App", appKind: "PC_WEB", defaultEnvironment: "development" });
+
+    expect(calls.create[0]).toMatchObject({ name: "Dev App", defaultEnvironment: "development" });
+  });
+
   it("trims the name and derives the slug when none was supplied", async () => {
     const { calls, client } = spyDeployClient();
     const service = createDeployAppPublishingService({

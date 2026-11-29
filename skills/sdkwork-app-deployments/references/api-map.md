@@ -23,6 +23,13 @@ credential-entry only and accepts the public application access token.
 | app | `appEnvironments.retrieve` | GET | `/app/v3/api/apps/{appId}/environments/{environmentId}` | Retrieve an environment |
 | app | `appEnvironments.update` | PATCH | `/app/v3/api/apps/{appId}/environments/{environmentId}` | Update an environment (name, approval requirement, status) |
 | app | `apps.activate` | POST | `/app/v3/api/apps/{appId}/activate` | 激活应用 |
+| app | `apps.capability.retrieve` | GET | `/app/v3/api/apps/{appId}/capability` | Read an application's capability document |
+| app | `apps.capability.reviews.decision.update` | PUT | `/app/v3/api/apps/{appId}/capability/reviews/{reviewId}/decision` | Decide a pending capability review |
+| app | `apps.capability.reviews.list` | GET | `/app/v3/api/apps/{appId}/capability/reviews` | List an application's capability reviews |
+| app | `apps.capability.revisions.list` | GET | `/app/v3/api/apps/{appId}/capability/revisions` | List an application's capability revisions |
+| app | `apps.capability.revisions.retrieve` | GET | `/app/v3/api/apps/{appId}/capability/revisions/{revisionId}` | Read one capability revision including its snapshot |
+| app | `apps.capability.submit` | POST | `/app/v3/api/apps/{appId}/capability/submit` | Submit the current capability document for review |
+| app | `apps.capability.update` | PUT | `/app/v3/api/apps/{appId}/capability` | Replace an application's capability document |
 | app | `apps.composition.update` | PUT | `/app/v3/api/apps/{appId}/composition` | Replace and publish the complete live app composition |
 | app | `apps.create` | POST | `/app/v3/api/apps` | Create a tenant app |
 | app | `apps.domains.list` | GET | `/app/v3/api/apps/{appId}/domains` | List an app's publishing domains |
@@ -62,6 +69,12 @@ credential-entry only and accepts the public application access token.
 | app | `buildTemplates.create` | POST | `/app/v3/api/build_templates` | Create a governed build template |
 | app | `buildTemplates.list` | GET | `/app/v3/api/build_templates` | List tenant build templates |
 | app | `buildTemplates.retrieve` | GET | `/app/v3/api/build_templates/{buildTemplateId}` | Retrieve a build template |
+| app | `channelDirectUploadPlans.create` | POST | `/app/v3/api/apps/{appId}/channel_direct_upload_plans` | Plan a direct-mode miniprogram-ci upload |
+| app | `channelReleases.create` | POST | `/app/v3/api/apps/{appId}/channel_releases` | Create a draft WeChat channel release record |
+| app | `channelReleases.list` | GET | `/app/v3/api/apps/{appId}/channel_releases` | List WeChat channel release records |
+| app | `channelReleases.publishCommands.create` | POST | `/app/v3/api/apps/{appId}/channel_releases/{channelReleaseId}/publish_commands` | Run one WeChat channel publish step |
+| app | `channelReleases.retrieve` | GET | `/app/v3/api/apps/{appId}/channel_releases/{channelReleaseId}` | Retrieve one WeChat channel release record |
+| app | `channelReleases.update` | PATCH | `/app/v3/api/apps/{appId}/channel_releases/{channelReleaseId}` | Advance one WeChat channel release to a new observed state |
 | app | `channels.create` | POST | `/app/v3/api/apps/{appId}/channels/{channelId}/promotions` | Promote a release into a channel with immutable rollout history |
 | app | `channels.list` | GET | `/app/v3/api/apps/{appId}/channels` | List release channels of an app |
 | app | `channels.retrieve` | GET | `/app/v3/api/apps/{appId}/channels/{channelId}` | Retrieve a release channel |
@@ -69,6 +82,8 @@ credential-entry only and accepts the public application access token.
 | app | `deployments.create` | POST | `/app/v3/api/apps/{appId}/deployments` | Create a deployment against a typed target |
 | app | `deployments.list` | GET | `/app/v3/api/apps/{appId}/deployments` | List deployments of an app |
 | app | `deployments.retrieve` | GET | `/app/v3/api/apps/{appId}/deployments/{deploymentId}` | Retrieve a deployment |
+| app | `deployments.vmDispatch.create` | POST | `/app/v3/api/apps/{appId}/deployments/{deploymentId}/vm-dispatch` | Resolve and authorize one VM deployment target |
+| app | `deployments.vmObservations.create` | POST | `/app/v3/api/apps/{appId}/deployments/{deploymentId}/vm-observations` | Record a fenced VM deployment execution observation |
 | app | `marketplace.scaffolds.install` | POST | `/app/v3/api/marketplace/scaffolds/{scaffoldUuid}/install` | Install a free, Git-backed template as a new application |
 | app | `marketplace.scaffolds.list` | GET | `/app/v3/api/marketplace/scaffolds` | Browse the tenant application scaffold marketplace |
 | app | `marketplace.scaffolds.retrieve` | GET | `/app/v3/api/marketplace/scaffolds/{scaffoldUuid}` | Retrieve a marketplace application scaffold |
@@ -142,4 +157,4 @@ credential-entry only and accepts the public application access token.
 | backend | `tlsOrders.create` | POST | `/backend/v3/api/tls/orders/{orderId}/versions` | Store the issued certificate version and complete the order |
 | backend | `tlsOrders.fail` | POST | `/backend/v3/api/tls/orders/{orderId}/fail` | Fail a certificate order with a stable error code |
 
-Operations: 132.
+Operations: 147.

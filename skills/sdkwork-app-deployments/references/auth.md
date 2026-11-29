@@ -33,16 +33,42 @@ node skills/sdkwork-app-deployments/scripts/run.mjs login \
 ```
 
 - `--password-stdin` reads the password from stdin; `SDKWORK_LOGIN_PASSWORD` is the non-interactive
-  equivalent. There is intentionally no `--password`.
+  equivalent. There is intentionally no `--password`. Run it in the user's terminal, not through an
+  agent's non-interactive stdin pipe.
 - `SDKWORK_ACCESS_TOKEN` (public application access token) is required for the login request.
 - The command stores the session in `~/.sdkwork/agent-skills/<profile>.json` with mode `0600` and
-  prints only the profile, tenant, and expiry. It never prints tokens.
-- `refresh` renews the session with the stored refresh token.
+  prints only the profile, tenant, and expiry. It never prints tokens. The session also keeps the
+  public application access token used at login, so refresh and logout work without re-exporting it;
+  that token is isolation material, not a session secret.
+- The session file is keyed by profile. Use the same `--profile` (or
+  `SDKWORK_DEPLOY_PROFILE`) for login and every later call; logging in as
+  `standalone.development` and then calling without a profile reads the
+  `default` profile and reports no session.
+- `refresh` renews the session with the stored refresh token. `api` and `upload`
+  also refresh automatically when the saved `expiresAt` is within 60 seconds;
+  an explicit `SDKWORK_AUTH_TOKEN` disables that automatic refresh.
 - `logout` revokes the server session with the refresh token (the IAM logout route accepts it without
   a live access token), then removes the local session file.
 
 The session file is user-private runtime state under `~/.sdkwork/`; it must never be copied into the
-repository, a bundle, or a log.
+repository, a bundle, or a log. It is shared by every agent running as the same OS user, which is
+what makes login persistence work across Codex, Claude Code, WorkBuddy and terminal shells.
+`doctor` prints `sessionState` (`missing`, `expiring` or `valid`) so an agent can decide whether to
+ask for login before attempting an operation.
+
+## 2a. Login States
+
+| State | How to detect | What to do |
+| --- | --- | --- |
+| No session | `doctor` shows no session/`hasAuthToken: false`; a protected call says to log in | run the login command once for the profile, or inject `SDKWORK_AUTH_TOKEN` |
+| Valid session | `doctor` shows tokens and a future `expiresAt` | call the API; no login prompt |
+| Expiring | `expiresAt` is within 60 seconds | `api`/`upload` refresh automatically; `refresh` also works manually |
+| Refresh failed | refresh returns an error, or a call returns 401 | stop and run the login command again; do not retry the protected call |
+| CI/headless | `SDKWORK_AUTH_TOKEN` + `SDKWORK_ACCESS_TOKEN` present | call the API; these are not persisted |
+| Signed out in the app | BirdCoder tool returns `signedOut` | sign in in the app; the skill never asks for a password |
+
+A 401 is a login condition, not a transport retry. Do not fall back to the
+public application access token on a protected route.
 
 ## 3. Injecting A Session
 

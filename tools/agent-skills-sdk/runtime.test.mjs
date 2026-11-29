@@ -13,9 +13,11 @@ import {
   resolveBaseUrls,
   resolveSessionTokens,
   sanitizeProfile,
+  sessionNeedsRefresh,
   substitutePath,
 } from './env.mjs';
 import {
+  buildRequestOptions,
   extractTokens,
   listOperations,
   problemDetails,
@@ -59,6 +61,15 @@ test('rejects unsafe profile names', () => {
   assert.throws(() => sanitizeProfile('../escape'), /invalid profile/u);
 });
 
+test('refreshes a saved session only inside the expiry lead window', () => {
+  const now = Date.parse('2026-11-29T12:00:00.000Z');
+  const base = { refreshToken: 'refresh' };
+  assert.equal(sessionNeedsRefresh({ ...base, expiresAt: '2026-11-29T12:00:30.000Z' }, { now }), true);
+  assert.equal(sessionNeedsRefresh({ ...base, expiresAt: '2026-11-29T12:05:00.000Z' }, { now }), false);
+  assert.equal(sessionNeedsRefresh({ ...base, expiresAt: 'not-a-date' }, { now }), false);
+  assert.equal(sessionNeedsRefresh({ expiresAt: '2026-11-29T12:00:00.000Z' }, { now }), false);
+});
+
 test('environment tokens win over the cached session', () => {
   const tokens = resolveSessionTokens({
     env: { SDKWORK_AUTH_TOKEN: 'env-auth', SDKWORK_ACCESS_TOKEN: 'env-access' },
@@ -80,6 +91,25 @@ test('redacts token values but keeps presence flags', () => {
   assert.equal(redacted.hasAccessToken, true);
   assert.equal(redacted.hasRefreshToken, true);
   assert.equal(JSON.stringify(redacted).includes('secret'), false);
+});
+
+test('forwards the idempotency key as a request header and keeps bodies on mutations', () => {
+  const post = buildRequestOptions({
+    method: 'POST',
+    query: { page: 1 },
+    body: { name: 'Demo' },
+    idempotencyKey: '  create:demo:development  ',
+    unwrap: 'item',
+  });
+  assert.equal(post.method, 'POST');
+  assert.deepEqual(post.params, { page: 1 });
+  assert.deepEqual(post.body, { name: 'Demo' });
+  assert.deepEqual(post.headers, { 'Idempotency-Key': 'create:demo:development' });
+  assert.equal(post.sdkworkUnwrapKind, 'item');
+
+  const get = buildRequestOptions({ method: 'GET', query: {}, body: { ignored: true }, idempotencyKey: '  ' });
+  assert.equal('body' in get, false);
+  assert.equal('headers' in get, false);
 });
 
 test('resolves a unique operation and requires an api for collisions', () => {

@@ -141,6 +141,7 @@ export {
   detectFrameworkId,
   deriveAppSlug,
   frameworksOfCard,
+  isAppSlugConflictError,
   isValidSemver,
   requiredSurfaceDirectory,
   resolveDeployAppType,

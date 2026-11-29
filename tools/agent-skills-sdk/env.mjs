@@ -167,6 +167,22 @@ export function resolveSessionTokens({ env = process.env, session = null } = {})
   };
 }
 
+/**
+ * Whether a saved session should be refreshed before the next call. A session
+ * is refreshed inside the skew window; an unreadable expiry is left to the
+ * server's 401 rather than guessed.
+ * @param {object|null} session cached session, if any.
+ * @param {{ now?: number, skewMs?: number }} [options] clock and lead time.
+ * @returns {boolean} true when a refresh token exists and expiry is near.
+ */
+export function sessionNeedsRefresh(session, { now = Date.now(), skewMs = 60_000 } = {}) {
+  if (!session || typeof session.refreshToken !== 'string' || session.refreshToken === '') return false
+  if (typeof session.expiresAt !== 'string') return false
+  const expiresAt = Date.parse(session.expiresAt)
+  if (!Number.isFinite(expiresAt)) return false
+  return expiresAt <= now + skewMs
+}
+
 export function requireBaseUrl(surface, baseUrls) {
   const value = baseUrls?.[surface];
   if (!value) {

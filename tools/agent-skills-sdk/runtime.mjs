@@ -114,6 +114,26 @@ export async function createIamClient({ cwd, baseUrls, appAccessToken }) {
   };
 }
 
+/**
+ * Build the generated client's request options for one generic API call.
+ * @param {object} input method, query, body, idempotency key and unwrap kind.
+ * @returns {object} request options, including the Idempotency-Key header.
+ */
+export function buildRequestOptions({ method, query, body, idempotencyKey, unwrap = 'data' }) {
+  const options = {
+    method,
+    params: query,
+    sdkworkUnwrapKind: unwrap,
+    ...(typeof idempotencyKey === 'string' && idempotencyKey.trim() !== ''
+      ? { headers: { 'Idempotency-Key': idempotencyKey.trim() } }
+      : {}),
+  };
+  if (body !== undefined && method !== 'GET' && method !== 'HEAD' && method !== 'DELETE') {
+    options.body = body;
+  }
+  return options;
+}
+
 export async function callApi({
   cwd,
   api,
@@ -123,6 +143,7 @@ export async function callApi({
   pathParams = {},
   query,
   body,
+  idempotencyKey,
   unwrap = 'data',
   baseUrls,
   tokens,
@@ -139,15 +160,7 @@ export async function callApi({
 
   const resolvedPath = substitutePath(path, pathParams);
   const { client } = await createSurfaceClient({ cwd, api, baseUrls, tokens });
-  const options = {
-    method,
-    params: query,
-    sdkworkUnwrapKind: unwrap,
-  };
-  if (body !== undefined && method !== 'GET' && method !== 'HEAD' && method !== 'DELETE') {
-    options.body = body;
-  }
-  return client.http.request(resolvedPath, options);
+  return client.http.request(resolvedPath, buildRequestOptions({ method, query, body, idempotencyKey, unwrap }));
 }
 
 export async function uploadArtifact({

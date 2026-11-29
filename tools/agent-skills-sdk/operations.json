@@ -97,6 +97,55 @@
     "path": "/app/v3/api/apps/{appId}/activate",
     "summary": "激活应用"
   },
+  "app:apps.capability.retrieve": {
+    "api": "app",
+    "operationId": "apps.capability.retrieve",
+    "method": "GET",
+    "path": "/app/v3/api/apps/{appId}/capability",
+    "summary": "Read an application's capability document"
+  },
+  "app:apps.capability.reviews.decision.update": {
+    "api": "app",
+    "operationId": "apps.capability.reviews.decision.update",
+    "method": "PUT",
+    "path": "/app/v3/api/apps/{appId}/capability/reviews/{reviewId}/decision",
+    "summary": "Decide a pending capability review"
+  },
+  "app:apps.capability.reviews.list": {
+    "api": "app",
+    "operationId": "apps.capability.reviews.list",
+    "method": "GET",
+    "path": "/app/v3/api/apps/{appId}/capability/reviews",
+    "summary": "List an application's capability reviews"
+  },
+  "app:apps.capability.revisions.list": {
+    "api": "app",
+    "operationId": "apps.capability.revisions.list",
+    "method": "GET",
+    "path": "/app/v3/api/apps/{appId}/capability/revisions",
+    "summary": "List an application's capability revisions"
+  },
+  "app:apps.capability.revisions.retrieve": {
+    "api": "app",
+    "operationId": "apps.capability.revisions.retrieve",
+    "method": "GET",
+    "path": "/app/v3/api/apps/{appId}/capability/revisions/{revisionId}",
+    "summary": "Read one capability revision including its snapshot"
+  },
+  "app:apps.capability.submit": {
+    "api": "app",
+    "operationId": "apps.capability.submit",
+    "method": "POST",
+    "path": "/app/v3/api/apps/{appId}/capability/submit",
+    "summary": "Submit the current capability document for review"
+  },
+  "app:apps.capability.update": {
+    "api": "app",
+    "operationId": "apps.capability.update",
+    "method": "PUT",
+    "path": "/app/v3/api/apps/{appId}/capability",
+    "summary": "Replace an application's capability document"
+  },
   "app:apps.composition.update": {
     "api": "app",
     "operationId": "apps.composition.update",
@@ -370,6 +419,34 @@
     "path": "/app/v3/api/build_templates/{buildTemplateId}",
     "summary": "Retrieve a build template"
   },
+  "app:certificates.archive.retry": {
+    "api": "app",
+    "operationId": "certificates.archive.retry",
+    "method": "POST",
+    "path": "/app/v3/api/certificates/{certificateId}/archive/retry",
+    "summary": "重试将证书档案归档到 Drive"
+  },
+  "app:certificates.artifacts.retrieve": {
+    "api": "app",
+    "operationId": "certificates.artifacts.retrieve",
+    "method": "GET",
+    "path": "/app/v3/api/certificates/{certificateId}/artifact",
+    "summary": "下载证书公开材料 ZIP"
+  },
+  "app:certificates.challenge.verify": {
+    "api": "app",
+    "operationId": "certificates.challenge.verify",
+    "method": "POST",
+    "path": "/app/v3/api/certificates/{certificateId}/challenge/verify",
+    "summary": "放行人工 DNS-01 校验"
+  },
+  "app:certificates.challenges.list": {
+    "api": "app",
+    "operationId": "certificates.challenges.list",
+    "method": "GET",
+    "path": "/app/v3/api/certificates/{certificateId}/challenges",
+    "summary": "获取证书当前的 DNS-01 展示指令"
+  },
   "app:certificates.create": {
     "api": "app",
     "operationId": "certificates.create",
@@ -391,6 +468,13 @@
     "path": "/app/v3/api/certificates",
     "summary": "获取证书列表"
   },
+  "app:certificates.refresh": {
+    "api": "app",
+    "operationId": "certificates.refresh",
+    "method": "POST",
+    "path": "/app/v3/api/certificates/{certificateId}/refresh",
+    "summary": "重新读取证书当前状态"
+  },
   "app:certificates.renew": {
     "api": "app",
     "operationId": "certificates.renew",
@@ -411,6 +495,48 @@
     "method": "GET",
     "path": "/app/v3/api/certificates/{certificateId}",
     "summary": "获取证书详情"
+  },
+  "app:channelDirectUploadPlans.create": {
+    "api": "app",
+    "operationId": "channelDirectUploadPlans.create",
+    "method": "POST",
+    "path": "/app/v3/api/apps/{appId}/channel_direct_upload_plans",
+    "summary": "Plan a direct-mode miniprogram-ci upload"
+  },
+  "app:channelReleases.create": {
+    "api": "app",
+    "operationId": "channelReleases.create",
+    "method": "POST",
+    "path": "/app/v3/api/apps/{appId}/channel_releases",
+    "summary": "Create a draft WeChat channel release record"
+  },
+  "app:channelReleases.list": {
+    "api": "app",
+    "operationId": "channelReleases.list",
+    "method": "GET",
+    "path": "/app/v3/api/apps/{appId}/channel_releases",
+    "summary": "List WeChat channel release records"
+  },
+  "app:channelReleases.publishCommands.create": {
+    "api": "app",
+    "operationId": "channelReleases.publishCommands.create",
+    "method": "POST",
+    "path": "/app/v3/api/apps/{appId}/channel_releases/{channelReleaseId}/publish_commands",
+    "summary": "Run one WeChat channel publish step"
+  },
+  "app:channelReleases.retrieve": {
+    "api": "app",
+    "operationId": "channelReleases.retrieve",
+    "method": "GET",
+    "path": "/app/v3/api/apps/{appId}/channel_releases/{channelReleaseId}",
+    "summary": "Retrieve one WeChat channel release record"
+  },
+  "app:channelReleases.update": {
+    "api": "app",
+    "operationId": "channelReleases.update",
+    "method": "PATCH",
+    "path": "/app/v3/api/apps/{appId}/channel_releases/{channelReleaseId}",
+    "summary": "Advance one WeChat channel release to a new observed state"
   },
   "app:channels.create": {
     "api": "app",
@@ -474,6 +600,20 @@
     "method": "GET",
     "path": "/app/v3/api/apps/{appId}/deployments/{deploymentId}",
     "summary": "Retrieve a deployment"
+  },
+  "app:deployments.vmDispatch.create": {
+    "api": "app",
+    "operationId": "deployments.vmDispatch.create",
+    "method": "POST",
+    "path": "/app/v3/api/apps/{appId}/deployments/{deploymentId}/vm-dispatch",
+    "summary": "Resolve and authorize one VM deployment target"
+  },
+  "app:deployments.vmObservations.create": {
+    "api": "app",
+    "operationId": "deployments.vmObservations.create",
+    "method": "POST",
+    "path": "/app/v3/api/apps/{appId}/deployments/{deploymentId}/vm-observations",
+    "summary": "Record a fenced VM deployment execution observation"
   },
   "app:domainZones.create": {
     "api": "app",
