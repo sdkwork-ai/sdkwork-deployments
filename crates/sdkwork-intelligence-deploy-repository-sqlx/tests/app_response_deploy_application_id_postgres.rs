@@ -5,7 +5,7 @@
 //! resolves against. The **IAM installation anchor** is the row's `BIGINT`
 //! `deploy_app.id`: `apps.identityProvision` forwards that decimal id to IAM as
 //! `deployApplicationId`, IAM stores it in
-//! `iam_tenant_application.deploy_application_id` under a unique index, and the
+//! `iam_application_installation.deploy_application_id` under a unique index, and the
 //! minted installation's runtime `app_id` / token `aud` are the same number.
 //!
 //! Until this field existed a caller could create an application but never read

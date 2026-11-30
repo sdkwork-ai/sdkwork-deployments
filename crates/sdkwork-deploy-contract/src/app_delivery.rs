@@ -887,7 +887,7 @@ pub struct AppResponse {
     ///
     /// This value is the **IAM installation anchor**. `identity_provision` sends
     /// `deploy_app.id` to IAM as `deployApplicationId`, IAM stores it in
-    /// `iam_tenant_application.deploy_application_id` under a unique index, and
+    /// `iam_application_installation.deploy_application_id` under a unique index, and
     /// the minted installation's runtime `app_id` / token `aud` are that same
     /// decimal number. Exposing it is what lets a caller that just created an
     /// application read back the anchor it must present, instead of guessing the

@@ -111,7 +111,7 @@ it tries to resolve its installation.
   `pending_identity` and changes nothing.
 - The application is not soft-deleted, and the operator's token carries the
   tenant that owns it.
-- The IAM side is reachable and its `iam_tenant_application` unique indexes are
+- The IAM side is reachable and its `iam_application_installation` unique indexes are
   satisfied (`deploy_application_id`, `provisioning_idempotency_key`).
 
 ## Anomaly triage: active with a NULL key

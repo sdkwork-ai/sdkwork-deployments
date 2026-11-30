@@ -120,7 +120,7 @@ pub struct VmDeploymentObservationState {
 /// the committed `deploy_app` row.
 ///
 /// `deploy_application_id` is the row's BIGINT `id` (never the uuid): IAM stores
-/// it in `iam_tenant_application.deploy_application_id` under a unique index, and
+/// it in `iam_application_installation.deploy_application_id` under a unique index, and
 /// the deployment access token's subject is that same value.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AppIdentityProvisioningTarget {

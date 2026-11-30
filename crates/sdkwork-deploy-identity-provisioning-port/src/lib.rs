@@ -2,7 +2,7 @@
 //!
 //! Creating a `deploy_app` row is only half of an application: the runtime
 //! identity of that application (its IAM *installation*) lives in sdkwork-iam's
-//! `iam_tenant_application` table. This crate owns that cross-module step and
+//! `iam_application_installation` table. This crate owns that cross-module step and
 //! nothing else — the service layer decides *when* to provision, the repository
 //! owns the `deploy_app.identity_*` columns, and this port turns one deploy
 //! application into at most one IAM installation.
@@ -21,7 +21,7 @@
 //!
 //! Both adapters are replay-safe: `deploy_app.identity_provisioning_key` is
 //! stable per application (`deploy:{id}`) and IAM stores it in
-//! `iam_tenant_application.provisioning_idempotency_key`, whose partial unique
+//! `iam_application_installation.provisioning_idempotency_key`, whose partial unique
 //! index is what makes a retried create land on the same installation instead of
 //! a second one.
 
@@ -129,7 +129,7 @@ pub struct DeployApplicationProvisioningCommand {
     /// The owning user, required for `USER` and absent otherwise.
     pub owner_user_id: Option<String>,
     /// `deploy_app.id` (BIGINT) as a decimal string. IAM stores it in
-    /// `iam_tenant_application.deploy_application_id` under a unique index, so
+    /// `iam_application_installation.deploy_application_id` under a unique index, so
     /// one deploy application can never own two installations.
     pub deploy_application_id: String,
     /// Replay-safe key persisted on `deploy_app.identity_provisioning_key`.
@@ -150,9 +150,9 @@ pub enum ProvisioningOutcome {
 /// Identity of the IAM installation a provisioning call resolved to.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TenantApplicationReceipt {
-    /// `iam_tenant_application.id`, when the adapter could read it back.
+    /// `iam_application_installation.id`, when the adapter could read it back.
     pub tenant_application_id: Option<String>,
-    /// `iam_tenant_application.app_id` (the runtime application id).
+    /// `iam_application_installation.app_id` (the runtime application id).
     pub runtime_app_id: Option<String>,
 }
 

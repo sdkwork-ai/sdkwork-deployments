@@ -406,8 +406,8 @@ mod tests {
             "40401"
         );
         assert_eq!(
-            problem_code(r#"{"code":"iam_tenant_application_provision_failed"}"#),
-            "iam_tenant_application_provision_failed"
+            problem_code(r#"{"code":"iam_installation_provision_failed"}"#),
+            "iam_installation_provision_failed"
         );
         assert_eq!(problem_code("<html>"), "unknown");
     }
