@@ -5,6 +5,22 @@ the fact sheet of one `deploy_app`, its three metered planes (traffic,
 service/API calls, storage), and its delivery state (readiness, hostnames,
 releases, deployments).
 
+## Page structure
+
+One deployment application is one resource, so the surface reads as a resource
+page and not as a report. It renders three views over one fact sheet and one
+usage read, so switching views never re-queries:
+
+1. **overview** — the resource sheet (address, storage, packages), the
+   observability band (requests, egress, API calls, trend), and the fact sheet;
+2. **usage detail** — per-hostname traffic, the raw metering ledger, and the
+   storage quotas behind the resource sheet;
+3. **release & hostnames** — publish readiness, the bound hostnames, and the
+   release/deployment history.
+
+Host-owned commands live in the header's overflow menu; the header itself keeps
+only the back control, the identity block, refresh, and configuration.
+
 Canonical SDKWork standards remain authoritative; this file only records what is
 specific to this capability.
 

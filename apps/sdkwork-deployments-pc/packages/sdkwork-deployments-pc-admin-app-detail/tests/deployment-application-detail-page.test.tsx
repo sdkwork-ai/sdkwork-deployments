@@ -15,12 +15,14 @@ import {
 /**
  * Deployment-application detail surface regression.
  *
- * The surface is the read view of one application: identity, three metered
- * planes, publish readiness, hostnames, and delivery history. The cases below pin
- * what an operator must be able to trust — the decimal application id is printed
- * verbatim, an unreachable meter says so instead of printing zero, the usage
- * window is operator-selectable, and every console-specific action goes through
- * the injected capability port rather than a hard-wired route.
+ * The surface is the read view of one application, split into three views so the
+ * first one stays a resource sheet rather than a report: overview (resources,
+ * observability, facts), usage detail (hostnames, ledger, storage), and release
+ * (readiness, hostnames, delivery). The cases below pin what an operator must be
+ * able to trust — the decimal application id is printed verbatim, an unreachable
+ * meter says so instead of printing zero, the usage window is
+ * operator-selectable, and every console-specific action goes through the
+ * injected capability port rather than a hard-wired route.
  */
 
 afterEach(() => {
@@ -222,7 +224,44 @@ function renderDetail(
   );
 }
 
+/**
+ * The page reads in three views; a case that asserts content belonging to a
+ * secondary view has to select that view first, exactly as an operator does.
+ */
+async function openView(name: string) {
+  const tab = screen.getByRole("tab", { name });
+  // Radix enables a trigger on `mouseDown` and switches on `click`.
+  fireEvent.mouseDown(tab, { button: 0, ctrlKey: false });
+  fireEvent.click(tab);
+  await waitFor(() => {
+    expect(tab.getAttribute("aria-selected")).toBe("true");
+  });
+}
+
+/** Host-owned commands live in the header's overflow menu. */
+async function openMoreCommands() {
+  const trigger = screen.getByRole("button", { name: "更多操作" });
+  fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });
+  fireEvent.click(trigger);
+  await screen.findByRole("menu");
+}
+
 describe("deployment application detail surface", () => {
+  it("opens on the resource sheet and keeps the detail tables in their own view", async () => {
+    renderDetail();
+
+    await screen.findAllByText("Skyline Analytics");
+    // First pass: where it answers, how much room it has, and what it serves.
+    expect(screen.getByText("资源管理")).toBeTruthy();
+    expect(screen.getByText("访问地址")).toBeTruthy();
+    expect(screen.getByText("观测数据")).toBeTruthy();
+    // The auditable tables are one click away instead of filling the first screen.
+    expect(screen.queryByText("计量明细")).toBeNull();
+
+    await openView("用量明细");
+    expect(await screen.findByText("计量明细")).toBeTruthy();
+  });
+
   it("prints the fact sheet including the exact decimal application id", async () => {
     renderDetail();
 
@@ -269,12 +308,15 @@ describe("deployment application detail surface", () => {
   it("reports the readiness gate's blocking step and the delivery history", async () => {
     renderDetail();
 
+    await screen.findAllByText("Skyline Analytics");
+    await openView("发布与域名");
     await waitFor(() => {
       expect(screen.getByText(/identity not provisioned/)).toBeTruthy();
     });
     expect(screen.getAllByText("被阻塞").length).toBeGreaterThan(0);
     expect(screen.getAllByText("skyline.example.com").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("1.4.0").length).toBeGreaterThan(0);
+    // The release row prints the build number beside the version.
+    expect(screen.getAllByText(/1\.4\.0/).length).toBeGreaterThan(0);
   });
 
   it("opens host commands through the capability port, not a hard-wired route", async () => {
@@ -286,10 +328,12 @@ describe("deployment application detail surface", () => {
     });
 
     await screen.findAllByText("Skyline Analytics");
-    fireEvent.click(screen.getByRole("button", { name: "访问令牌" }));
+    await openMoreCommands();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "访问令牌" }));
     expect(openAccessToken).toHaveBeenCalledWith(APP_UUID);
 
-    fireEvent.click(screen.getByRole("button", { name: "源码与衍生" }));
+    await openMoreCommands();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "源码与衍生" }));
     expect(openSource).toHaveBeenCalledWith(APP_UUID);
   });
 

@@ -21,6 +21,12 @@ export interface ApplicationDetailMessages {
   retry: string;
   refresh: string;
   back: string;
+  /** View selector. One deployment application is read in three calm passes. */
+  tabs: {
+    overview: string;
+    usage: string;
+    release: string;
+  };
   /** Action group in the header. */
   actions: {
     configure: string;
@@ -29,6 +35,35 @@ export interface ApplicationDetailMessages {
     correctKind: string;
     copyLink: string;
     copied: string;
+    /** Overflow trigger that holds the secondary commands. */
+    more: string;
+  };
+  /**
+   * The resource sheet: the few facts an operator checks every time — where the
+   * application answers, how much room it has, what it ships.
+   */
+  resources: {
+    title: string;
+    description: string;
+    url: string;
+    urlHint: string;
+    urlEmpty: string;
+    storage: string;
+    storageHint: string;
+    singleFile: string;
+    singleFileHint: string;
+    packages: string;
+    packagesHint: string;
+    copy: string;
+    open: string;
+    noLimit: string;
+    /** `{count}` files, `{size}` bytes. */
+    packagesValue: string;
+  };
+  /** The observability band above the trend chart. */
+  observability: {
+    title: string;
+    description: string;
   };
   /** The fact sheet. */
   overview: {
@@ -114,12 +149,9 @@ export interface ApplicationDetailMessages {
   };
   /** Resource consumption. */
   usage: {
-    title: string;
-    description: string;
     window: string;
     windows: Record<ApplicationUsageWindow, string>;
     windowRange: string;
-    refresh: string;
     attribution: { application: string; tenant: string; tenantHint: string };
     completeness: { complete: string; partial: string; partialHint: string };
     kpi: {
@@ -130,12 +162,9 @@ export interface ApplicationDetailMessages {
       apiCalls: string;
       apiCallsHint: string;
       apiCallsTenant: string;
-      storage: string;
-      storageHint: string;
     };
     trend: {
       title: string;
-      description: string;
       requests: string;
       egress: string;
       empty: string;

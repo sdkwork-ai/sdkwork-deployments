@@ -1,36 +1,35 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  Activity,
-  AlertTriangle,
   ArrowLeft,
-  ArrowUpRight,
+  Check,
+  ChevronRight,
   Clock,
   Copy,
   Database,
-  Gauge,
-  Globe2,
+  ExternalLink,
   Link2,
+  MoreHorizontal,
   Package,
   RefreshCw,
-  Rocket,
   Settings2,
-  ShieldCheck,
+  Upload,
   Wrench,
 } from "lucide-react";
 import {
   Badge,
   Button,
   DataTable,
-  DescriptionDetails,
-  DescriptionItem,
-  DescriptionList,
-  DescriptionTerm,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
   EmptyState,
-  Progress,
   StatCard,
   StatusBadge,
   StatusNotice,
   Tabs,
+  TabsContent,
   TabsList,
   TabsTrigger,
   type DataTableColumn,
@@ -48,12 +47,15 @@ import { useApplicationDetailMessages } from "../i18n";
 import type {
   ApplicationDeliveryDetail,
   ApplicationDeploymentRecord,
+  ApplicationDomainRecord,
   ApplicationReleaseRecord,
   DeployApplicationDetail,
 } from "../types/application-detail";
 import type { ApplicationDetailMessages } from "../types/application-detail-messages";
 import type {
   ApplicationStorageQuota,
+  ApplicationStorageSnapshot,
+  ApplicationStorageUsage,
   ApplicationTrafficByHostname,
   ApplicationUsageAvailabilityReason,
   ApplicationUsageLedgerEntry,
@@ -85,15 +87,22 @@ import type {
 /**
  * Deployment-application detail surface.
  *
- * The page is the read-and-understand counterpart to a deployment list, and it is
- * organized the way a cloud console organizes one resource:
+ * One deployment application is one resource, so the page reads like a resource
+ * page and not like a report: a calm header that says what the application is,
+ * three views that separate the questions an operator actually asks, and
+ * nothing rendered twice.
  *
- * 1. **identity** — what the application is, who owns it, and which decimal id
- *    identity provisioning anchors on;
- * 2. **consumption** — traffic, service/API calls, and storage, each on its own
- *    metered plane, with the raw ledger behind the aggregates;
- * 3. **delivery** — publish readiness, publishing hostnames, and the release and
- *    deployment history that explains what is actually live.
+ * 1. **overview** — the resource sheet (address, storage, packages), the
+ *    observability band (requests, egress, API calls, trend), and the quiet fact
+ *    sheet below them;
+ * 2. **usage detail** — per-hostname traffic, the raw metering ledger, and the
+ *    storage quotas behind the resource sheet;
+ * 3. **release & hostnames** — publish readiness, the bound hostnames, and the
+ *    release/deployment history that explains what is live.
+ *
+ * The three views share one fact sheet and one usage read: switching a view never
+ * re-queries, and the usage window lives above the views because it applies to
+ * both the observability band and the detail tables.
  *
  * Everything console-specific arrives through props:
  * {@link DeploymentApplicationDetailDataSource} performs the reads with the
@@ -151,6 +160,7 @@ export function DeploymentApplicationDetailPage({
   >({ status: "loading" });
   const [reloadToken, setReloadToken] = useState(0);
   const [usageWindow, setUsageWindow] = useState<ApplicationUsageWindow>("7d");
+  const [view, setView] = useState("overview");
   const [copied, setCopied] = useState<string | null>(null);
 
   // The fact sheet is one read per application (and per refresh).
@@ -226,65 +236,19 @@ export function DeploymentApplicationDetailPage({
   }, []);
 
   const header = (
-    <header className="flex flex-wrap items-start justify-between gap-3">
-      <div className="flex min-w-0 items-start gap-3">
-        {onBack ? (
-          <Button aria-label={messages.back} onClick={onBack} size="sm" type="button" variant="ghost">
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
-        ) : null}
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="truncate text-xl font-semibold text-[var(--sdk-color-text-primary)]">
-              {detailState.status === "ready" ? detailState.detail.name : messages.title}
-            </h1>
-            {detailState.status === "ready" ? (
-              <StatusBadge
-                label={appStatusLabel(messages, detailState.detail.appStatus)}
-                showIcon
-                status={detailState.detail.appStatus.toLowerCase()}
-                variant={appStatusVariant(detailState.detail.appStatus)}
-              />
-            ) : null}
-          </div>
-          <p className="truncate text-sm text-[var(--sdk-color-text-muted)]">
-            {detailState.status === "ready"
-              ? templateMessage(messages.subtitle, {
-                id: detailState.detail.deployApplicationId ?? detailState.detail.id,
-                kind: appKindLabel(messages, detailState.detail.appKind),
-              })
-              : messages.title}
-          </p>
-        </div>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {backTo ? (
-          <Button onClick={() => copyText("page-link", backTo)} type="button" variant="outline">
-            <Link2 className="h-4 w-4" />
-            {copied === "page-link" ? messages.actions.copied : messages.actions.copyLink}
-          </Button>
-        ) : null}
-        <Button
-          aria-busy={detailState.status === "loading" || undefined}
-          disabled={detailState.status === "loading"}
-          onClick={() => setReloadToken((token) => token + 1)}
-          type="button"
-          variant="outline"
-        >
-          <RefreshCw className={`h-4 w-4 ${detailState.status === "loading" ? "animate-spin" : ""}`} />
-          {messages.refresh}
-        </Button>
-        {detailState.status === "ready" ? (
-          <DetailActionGroup
-            appId={appId}
-            appKind={detailState.detail.appKind}
-            capabilities={capabilities}
-            canReadSource={canReadSource}
-            messages={messages}
-          />
-        ) : null}
-      </div>
-    </header>
+    <DetailHeader
+      appId={appId}
+      backTo={backTo}
+      capabilities={capabilities}
+      canReadSource={canReadSource}
+      copied={copied}
+      detail={detailState.status === "ready" ? detailState.detail : undefined}
+      loading={detailState.status === "loading"}
+      messages={messages}
+      onBack={onBack}
+      onCopy={copyText}
+      onRefresh={() => setReloadToken((token) => token + 1)}
+    />
   );
 
   if (detailState.status === "error") {
@@ -321,8 +285,8 @@ export function DeploymentApplicationDetailPage({
     return (
       <div className="flex h-full min-h-0 flex-col gap-5" data-deployment-application-detail={appId}>
         {header}
-        <div aria-hidden="true" className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          {[0, 1, 2, 3].map((index) => (
+        <div aria-hidden="true" className="grid gap-4 md:grid-cols-3">
+          {[0, 1, 2].map((index) => (
             <div
               className="h-28 animate-pulse rounded-[var(--sdk-radius-panel)] border border-[var(--sdk-color-border-default)] bg-[var(--sdk-color-surface-panel-muted)]"
               key={index}
@@ -335,46 +299,555 @@ export function DeploymentApplicationDetailPage({
 
   const { delivery, detail } = detailState;
   const usage = usageState.status === "ready" ? usageState.snapshot : undefined;
+  const usageError = usageState.status === "error" ? usageState.error : undefined;
+  const failures = usageState.status === "ready" ? usageState.failures : undefined;
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-5" data-deployment-application-detail={appId}>
       {header}
 
-      <ApplicationAttributeStrip detail={detail} messages={messages} />
+      <Tabs className="flex min-h-0 flex-1 flex-col" onValueChange={setView} value={view}>
+        <TabsList aria-label={messages.title} className="w-fit shrink-0">
+          <TabsTrigger data-application-view="overview" value="overview">
+            {messages.tabs.overview}
+          </TabsTrigger>
+          <TabsTrigger data-application-view="usage" value="usage">
+            {messages.tabs.usage}
+          </TabsTrigger>
+          <TabsTrigger data-application-view="release" value="release">
+            {messages.tabs.release}
+          </TabsTrigger>
+        </TabsList>
 
-      <div className="grid min-h-0 flex-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(320px,380px)]">
-        <div className="min-w-0 space-y-4">
-          <UsageSummaryCards
+        <TabsContent className={TAB_CONTENT_CLASS} value="overview">
+          <div className="space-y-4 pb-6">
+            <ResourcesSection
+              copied={copied}
+              delivery={delivery}
+              locale={locale}
+              messages={messages}
+              onCopy={copyText}
+              snapshot={usage}
+            />
+            <ObservabilitySection
+              failures={failures}
+              loading={usageState.status === "loading"}
+              locale={locale}
+              messages={messages}
+              onWindowChange={setUsageWindow}
+              reloadError={usageError}
+              snapshot={usage}
+              window={usageWindow}
+            />
+            <ApplicationFactsSection detail={detail} messages={messages} />
+          </div>
+        </TabsContent>
+
+        <TabsContent className={TAB_CONTENT_CLASS} value="usage">
+          <UsageDetailSection
+            failures={failures}
             loading={usageState.status === "loading"}
             locale={locale}
             messages={messages}
-            snapshot={usage}
-          />
-          <UsagePlaneSection
-            loading={usageState.status === "loading"}
-            locale={locale}
-            messages={messages}
-            onRefresh={() => setReloadToken((token) => token + 1)}
             onWindowChange={setUsageWindow}
-            reloadError={usageState.status === "error" ? usageState.error : undefined}
+            reloadError={usageError}
             snapshot={usage}
             window={usageWindow}
           />
-          <DeliveryHistorySection delivery={delivery} messages={messages} />
-        </div>
-        <aside className="min-w-0 space-y-4">
-          <ReadinessPanel delivery={delivery} messages={messages} />
-          <DomainsPanel copied={copied} delivery={delivery} messages={messages} onCopy={copyText} />
-          <StoragePanel locale={locale} messages={messages} snapshot={usage} />
-        </aside>
-      </div>
+        </TabsContent>
+
+        <TabsContent className={TAB_CONTENT_CLASS} value="release">
+          <div className="space-y-4 pb-6">
+            <ReadinessSection delivery={delivery} messages={messages} />
+            <DomainsSection copied={copied} delivery={delivery} messages={messages} onCopy={copyText} />
+            <DeliveryHistorySection delivery={delivery} messages={messages} />
+          </div>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
 
-/* ------------------------------- header strip ------------------------------ */
+/* --------------------------------- header --------------------------------- */
 
-function ApplicationAttributeStrip({
+const TAB_CONTENT_CLASS =
+  "mt-4 min-h-0 flex-1 overflow-y-auto border-0 bg-transparent p-0 shadow-none focus-visible:ring-0";
+
+function DetailHeader({
+  appId,
+  backTo,
+  canReadSource,
+  capabilities,
+  copied,
+  detail,
+  loading,
+  messages,
+  onBack,
+  onCopy,
+  onRefresh,
+}: {
+  appId: string;
+  backTo: string;
+  canReadSource: boolean;
+  capabilities?: DeploymentApplicationDetailCapabilityPort | undefined;
+  copied: string | null;
+  detail?: DeployApplicationDetail | undefined;
+  loading: boolean;
+  messages: ApplicationDetailMessages;
+  onBack?: (() => void) | undefined;
+  onCopy: (key: string, value: string) => void;
+  onRefresh: () => void;
+}) {
+  const appKind = detail?.appKind ?? "";
+  const hasConfiguration = Boolean(capabilities?.openConfiguration) && appKind !== "API_SERVICE";
+  const secondary: ReactNode[] = [];
+  if (capabilities?.openAccessToken) {
+    secondary.push(
+      <DropdownMenuItem
+        key="access-token"
+        onSelect={() => capabilities?.openAccessToken?.(appId)}
+      >
+        <Wrench className="h-4 w-4" />
+        {messages.actions.accessToken}
+      </DropdownMenuItem>,
+    );
+  }
+  if (capabilities?.openSource && canReadSource) {
+    secondary.push(
+      <DropdownMenuItem key="source" onSelect={() => capabilities?.openSource?.(appId)}>
+        <Clock className="h-4 w-4" />
+        {messages.actions.source}
+      </DropdownMenuItem>,
+    );
+  }
+  if (capabilities?.openKindCorrection) {
+    secondary.push(
+      <DropdownMenuItem key="kind" onSelect={() => capabilities?.openKindCorrection?.(appId)}>
+        <ChevronRight className="h-4 w-4" />
+        {messages.actions.correctKind}
+      </DropdownMenuItem>,
+    );
+  }
+
+  return (
+    <header className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex min-w-0 items-start gap-3">
+        {onBack ? (
+          <Button aria-label={messages.back} onClick={onBack} size="sm" type="button" variant="ghost">
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
+        ) : null}
+        <span
+          aria-hidden="true"
+          className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[16px] border border-[var(--sdk-color-brand-primary-soft)] bg-[var(--sdk-color-brand-primary-soft)] text-xl font-semibold uppercase text-[var(--sdk-color-brand-primary)]"
+        >
+          {detail ? initialOf(detail.name) : "…"}
+        </span>
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="truncate text-[22px] font-semibold leading-7 tracking-[-0.01em] text-[var(--sdk-color-text-primary)]">
+              {detail ? detail.name : messages.title}
+            </h1>
+            {detail ? (
+              <StatusBadge
+                label={appStatusLabel(messages, detail.appStatus)}
+                showIcon
+                status={detail.appStatus.toLowerCase()}
+                variant={appStatusVariant(detail.appStatus)}
+              />
+            ) : null}
+          </div>
+          <p className="mt-1 truncate text-[13px] text-[var(--sdk-color-text-muted)]">
+            {detail
+              ? templateMessage(messages.subtitle, {
+                id: detail.deployApplicationId ?? detail.id,
+                kind: appKindLabel(messages, detail.appKind),
+              })
+              : messages.title}
+          </p>
+        </div>
+      </div>
+      <div className="flex shrink-0 items-center gap-2">
+        <Button
+          aria-busy={loading || undefined}
+          aria-label={messages.refresh}
+          className="h-9 w-9 px-0"
+          disabled={loading}
+          onClick={onRefresh}
+          size="sm"
+          title={messages.refresh}
+          type="button"
+          variant="ghost"
+        >
+          <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+        </Button>
+        {hasConfiguration ? (
+          <Button
+            className="h-9"
+            onClick={() => capabilities?.openConfiguration?.(appId)}
+            size="sm"
+            type="button"
+            variant="outline"
+          >
+            <Settings2 className="h-4 w-4" />
+            {messages.actions.configure}
+          </Button>
+        ) : null}
+        {secondary.length > 0 || backTo ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                aria-label={messages.actions.more}
+                className="h-9 w-9 px-0"
+                size="sm"
+                title={messages.actions.more}
+                type="button"
+                variant="ghost"
+              >
+                <MoreHorizontal className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-52">
+              {secondary}
+              {backTo ? (
+                <>
+                  {secondary.length > 0 ? <DropdownMenuSeparator /> : null}
+                  <DropdownMenuItem onSelect={() => onCopy("page-link", backTo)}>
+                    <Link2 className="h-4 w-4" />
+                    {copied === "page-link" ? messages.actions.copied : messages.actions.copyLink}
+                  </DropdownMenuItem>
+                </>
+              ) : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : null}
+      </div>
+    </header>
+  );
+}
+
+/* -------------------------------- resources ------------------------------- */
+
+function ResourcesSection({
+  copied,
+  delivery,
+  locale,
+  messages,
+  onCopy,
+  snapshot,
+}: {
+  copied: string | null;
+  delivery: ApplicationDeliveryDetail;
+  locale: string | undefined;
+  messages: ApplicationDetailMessages;
+  onCopy: (key: string, value: string) => void;
+  snapshot: ApplicationUsageSnapshot | undefined;
+}) {
+  const copy = messages.resources;
+  const { domains } = delivery;
+  const canonical =
+    delivery.domains.items.find((domain) => domain.isCanonical) ?? delivery.domains.items[0];
+  const unavailable = messages.usage.unavailable;
+  const storageSnapshot = snapshot?.storage;
+  const storageUsage = summarizeStorage(snapshot);
+
+  return (
+    <SectionCard description={copy.description} title={copy.title}>
+      <ul className="-mx-5 mt-1 divide-y divide-[var(--sdk-color-border-default)] border-t border-[var(--sdk-color-border-default)]">
+        <ResourceRow icon={<Link2 className="h-4 w-4" />} label={copy.url} hint={copy.urlHint}>
+          {canonical && domains.availability === "available" ? (
+            <>
+              <a
+                className="max-w-[280px] truncate font-mono text-[13px] text-[var(--sdk-color-text-primary)] underline-offset-2 hover:underline"
+                href={`https://${canonical.hostname}${canonical.pathPrefix ?? ""}`}
+                rel="noreferrer"
+                target="_blank"
+                title={canonical.hostname}
+              >
+                {canonical.hostname}
+              </a>
+              <IconAction
+                label={`${copy.copy} ${canonical.hostname}`}
+                onClick={() => onCopy("resource-url", canonical.hostname)}
+              >
+                {copied === "resource-url" ? (
+                  <Check className="h-3.5 w-3.5 text-[var(--sdk-color-state-success)]" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5" />
+                )}
+              </IconAction>
+              <IconAction
+                href={`https://${canonical.hostname}${canonical.pathPrefix ?? ""}`}
+                label={`${copy.open} ${canonical.hostname}`}
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+              </IconAction>
+            </>
+          ) : (
+            <ResourceValue unavailable={domains.availability !== "available"}>
+              {domains.availability !== "available"
+                ? reasonText(unavailable, domains.availabilityReason)
+                : copy.urlEmpty}
+            </ResourceValue>
+          )}
+        </ResourceRow>
+
+        <ResourceRow
+          icon={<Database className="h-4 w-4" />}
+          label={copy.storage}
+          hint={copy.storageHint}
+        >
+          {storageUsage.available ? (
+            <span className="tabular-nums text-[var(--sdk-color-text-primary)]">
+              {formatByteSize(String(storageUsage.usedBytes), locale)}
+              {storageUsage.limitBytes ? (
+                <span className="text-[var(--sdk-color-text-muted)]">
+                  {" / "}
+                  {formatByteSize(String(storageUsage.limitBytes), locale)}
+                </span>
+              ) : null}
+            </span>
+          ) : (
+            <ResourceValue unavailable>
+              {reasonText(unavailable, storageSnapshot?.availabilityReason)}
+            </ResourceValue>
+          )}
+        </ResourceRow>
+
+        <ResourceRow
+          icon={<Upload className="h-4 w-4" />}
+          label={copy.singleFile}
+          hint={copy.singleFileHint}
+        >
+          {!storageUsage.available ? (
+            <ResourceValue unavailable>
+              {reasonText(unavailable, storageSnapshot?.availabilityReason)}
+            </ResourceValue>
+          ) : storageUsage.singleFileLimitBytes ? (
+            <span className="tabular-nums text-[var(--sdk-color-text-primary)]">
+              {formatByteSize(String(storageUsage.singleFileLimitBytes), locale)}
+            </span>
+          ) : (
+            <span className="text-[var(--sdk-color-text-muted)]">{copy.noLimit}</span>
+          )}
+        </ResourceRow>
+
+        <ResourceRow
+          icon={<Package className="h-4 w-4" />}
+          label={copy.packages}
+          hint={copy.packagesHint}
+        >
+          {storageUsage.available ? (
+            <span className="tabular-nums text-[var(--sdk-color-text-primary)]">
+              {templateMessage(copy.packagesValue, {
+                count: formatUsageCount(String(storageUsage.packageCount), locale),
+                size: formatByteSize(String(storageUsage.packageBytes), locale),
+              })}
+            </span>
+          ) : (
+            <ResourceValue unavailable>
+              {reasonText(unavailable, storageSnapshot?.availabilityReason)}
+            </ResourceValue>
+          )}
+        </ResourceRow>
+      </ul>
+    </SectionCard>
+  );
+}
+
+function summarizeStorage(snapshot: ApplicationUsageSnapshot | undefined): {
+  available: boolean;
+  limitBytes: number;
+  packageBytes: number;
+  packageCount: number;
+  singleFileLimitBytes: number;
+  usedBytes: number;
+} {
+  const storage: ApplicationStorageSnapshot | undefined = snapshot?.storage;
+  if (!storage) {
+    return {
+      available: false,
+      limitBytes: 0,
+      packageBytes: 0,
+      packageCount: 0,
+      singleFileLimitBytes: 0,
+      usedBytes: 0,
+    };
+  }
+  const usedBytes = storage.items.reduce((total, item) => total + toNumber(item.usedBytes), 0);
+  const limits = storage.quotas.map((quota) => toNumber(quota.limitBytes)).filter((value) => value > 0);
+  const singleFileLimits = storage.quotas
+    .map((quota) => toNumber(quota.singleFileLimitBytes))
+    .filter((value) => value > 0);
+  return {
+    available: storage.availability === "available",
+    limitBytes: limits.length === 0 ? 0 : Math.max(...limits),
+    packageBytes: storage.packages.reduce((total, item) => total + toNumber(item.sizeBytes), 0),
+    packageCount: storage.packages.length,
+    singleFileLimitBytes: singleFileLimits.length === 0 ? 0 : Math.max(...singleFileLimits),
+    usedBytes,
+  };
+}
+
+/* ------------------------------ observability ----------------------------- */
+
+function ObservabilitySection({
+  failures,
+  loading,
+  locale,
+  messages,
+  onWindowChange,
+  reloadError,
+  snapshot,
+  window,
+}: {
+  failures: readonly ApplicationUsageSourceFailure[] | undefined;
+  loading: boolean;
+  locale: string | undefined;
+  messages: ApplicationDetailMessages;
+  onWindowChange: (window: ApplicationUsageWindow) => void;
+  reloadError: unknown;
+  snapshot: ApplicationUsageSnapshot | undefined;
+  window: ApplicationUsageWindow;
+}) {
+  const copy = messages.usage;
+  const [metric, setMetric] = useState<TrafficTrendMetric>("requests");
+  const traffic = snapshot?.traffic;
+  const service = snapshot?.service;
+  const trend = traffic?.trend ?? [];
+  const peak = peakTrendPoint(trend, metric);
+  const trendTotal = sumTrend(trend, metric);
+  const tenantApi = service?.usage.apiAttribution === "tenant";
+
+  const requestsValue = loading
+    ? "…"
+    : traffic?.availability !== "available" || !traffic.measured
+      ? copy.noData
+      : formatUsageCount(traffic.totals.requests?.quantity, locale);
+  const egressValue = loading
+    ? "…"
+    : traffic?.availability !== "available" || !traffic.measured
+      ? copy.noData
+      : formatUsageMeasure(traffic.totals.egressBytes?.quantity, "BYTE", locale);
+  const apiValue = loading
+    ? "…"
+    : service?.availability !== "available"
+      ? reasonText(copy.unavailable, service?.availabilityReason)
+      : formatUsageCount(service?.usage.apiRequests?.quantity, locale);
+
+  return (
+    <section aria-label={messages.observability.title} className="space-y-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-[15px] font-semibold leading-6 text-[var(--sdk-color-text-primary)]">
+            {messages.observability.title}
+          </h2>
+          <p className="mt-0.5 text-xs text-[var(--sdk-color-text-muted)]">
+            {messages.observability.description}
+          </p>
+        </div>
+        <Tabs onValueChange={(value) => onWindowChange(value as ApplicationUsageWindow)} value={window}>
+          <TabsList aria-label={copy.window} className="h-9">
+            {APPLICATION_USAGE_WINDOWS.map((option) => (
+              <TabsTrigger
+                className="min-w-0 px-3 text-xs"
+                data-usage-window={option}
+                key={option}
+                value={option}
+              >
+                {copy.windows[option]}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
+      </div>
+
+      {reloadError ? (
+        <StatusNotice tone="danger">
+          {reasonText(copy.unavailable, classifyReason(reloadError))}
+        </StatusNotice>
+      ) : null}
+      {failures?.length ? (
+        <StatusNotice tone="warning">
+          {failures.map((failure) => `${failure.source}: ${reasonText(copy.unavailable, failure.reason)}`).join(" · ")}
+        </StatusNotice>
+      ) : null}
+      {snapshot && !snapshot.traffic.attributed ? (
+        <StatusNotice tone="warning">{copy.attribution.tenantHint}</StatusNotice>
+      ) : null}
+
+      <div className="grid gap-3 sm:grid-cols-3">
+        <StatCard
+          label={copy.kpi.requests}
+          title={copy.kpi.requestsHint}
+          value={<span className="tabular-nums">{requestsValue}</span>}
+        />
+        <StatCard
+          label={copy.kpi.egress}
+          title={copy.kpi.egressHint}
+          value={<span className="tabular-nums">{egressValue}</span>}
+        />
+        <StatCard
+          change={tenantApi ? copy.kpi.apiCallsTenant : undefined}
+          label={copy.kpi.apiCalls}
+          title={copy.kpi.apiCallsHint}
+          value={<span className="tabular-nums">{apiValue}</span>}
+        />
+      </div>
+
+      <div className="rounded-[var(--sdk-radius-panel)] border border-[var(--sdk-color-border-default)] bg-[var(--sdk-color-surface-panel)] p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="text-sm font-medium text-[var(--sdk-color-text-primary)]">
+              {copy.trend.title}
+            </h3>
+            <p className="mt-0.5 text-xs text-[var(--sdk-color-text-muted)]">
+              {formatUsageWindowRange(snapshot?.windowStart, snapshot?.windowEnd, locale)}
+            </p>
+          </div>
+          <Tabs onValueChange={(value) => setMetric(value as TrafficTrendMetric)} value={metric}>
+            <TabsList aria-label={copy.trend.title} className="h-9">
+              <TabsTrigger className="min-w-0 px-3 text-xs" data-trend-metric="requests" value="requests">
+                {copy.trend.requests}
+              </TabsTrigger>
+              <TabsTrigger className="min-w-0 px-3 text-xs" data-trend-metric="egressBytes" value="egressBytes">
+                {copy.trend.egress}
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+        </div>
+
+        <div className="mt-4" data-usage-trend-chart>
+          {trend.length === 0 ? (
+            <EmptyState description={copy.trend.empty} />
+          ) : (
+            <>
+              <TrafficTrendChart metric={metric} points={trend} />
+              <div className="mt-3 flex flex-wrap items-center gap-4 text-xs text-[var(--sdk-color-text-muted)]">
+                <span>
+                  {copy.trend.total}:{" "}
+                  <strong className="font-medium tabular-nums text-[var(--sdk-color-text-primary)]">
+                    {formatTrendValue(trendTotal, metric, locale)}
+                  </strong>
+                </span>
+                {peak ? (
+                  <span>
+                    {copy.trend.maxDay}: {formatUtcDay(peak.date, locale)} (
+                    {formatTrendValue(peak.value, metric, locale)})
+                  </span>
+                ) : null}
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* -------------------------------- fact sheet ------------------------------- */
+
+function ApplicationFactsSection({
   detail,
   messages,
 }: {
@@ -387,193 +860,84 @@ function ApplicationAttributeStrip({
   const revisionPending =
     Boolean(detail.desiredRevisionId) && detail.desiredRevisionId !== detail.currentRevisionId;
   return (
-    <section
-      aria-label={copy.title}
-      className="rounded-[var(--sdk-radius-panel)] border border-[var(--sdk-color-border-default)] bg-[var(--sdk-color-surface-panel)] p-4"
-      data-application-attributes
-    >
-      <DescriptionList columns={3}>
-        <DescriptionItem>
-          <DescriptionTerm>{copy.fields.applicationId}</DescriptionTerm>
-          <DescriptionDetails mono>
-            <span className="select-all break-all">{detail.deployApplicationId ?? "—"}</span>
-          </DescriptionDetails>
-        </DescriptionItem>
-        <DescriptionItem>
-          <DescriptionTerm>{copy.fields.slug}</DescriptionTerm>
-          <DescriptionDetails mono>{detail.slug ?? "—"}</DescriptionDetails>
-        </DescriptionItem>
-        <DescriptionItem>
-          <DescriptionTerm>{copy.fields.kind}</DescriptionTerm>
-          <DescriptionDetails>{appKindLabel(messages, detail.appKind)}</DescriptionDetails>
-        </DescriptionItem>
-        <DescriptionItem>
-          <DescriptionTerm>{copy.fields.ownership}</DescriptionTerm>
-          <DescriptionDetails>
-            <span className="flex flex-wrap items-center gap-2">
-              <Badge variant="secondary">{ownershipLabel(detail, messages)}</Badge>
-              {organizationId ? (
-                <span className="text-xs text-[var(--sdk-color-text-muted)]">#{organizationId}</span>
-              ) : null}
+    <SectionCard description={copy.description} title={copy.title}>
+      <dl className="mt-1 grid gap-x-8 gap-y-4 sm:grid-cols-2 xl:grid-cols-3">
+        <Fact label={copy.fields.applicationId}>
+          <span className="select-all break-all font-mono text-[13px]">
+            {detail.deployApplicationId ?? "—"}
+          </span>
+        </Fact>
+        <Fact label={copy.fields.slug}>{detail.slug ?? "—"}</Fact>
+        <Fact label={copy.fields.kind}>{appKindLabel(messages, detail.appKind)}</Fact>
+        <Fact label={copy.fields.ownership}>
+          <span className="flex flex-wrap items-center gap-2">
+            <Badge variant="secondary">{ownershipLabel(detail, messages)}</Badge>
+            {organizationId ? (
+              <span className="text-xs text-[var(--sdk-color-text-muted)]">#{organizationId}</span>
+            ) : null}
+          </span>
+        </Fact>
+        <Fact label={copy.fields.environment}>{detail.defaultEnvironment ?? "—"}</Fact>
+        <Fact label={copy.fields.platformTargets}>{detail.platformTargetCount ?? "—"}</Fact>
+        <Fact label={copy.fields.latestRelease}>{detail.latestReleaseTag ?? "—"}</Fact>
+        <Fact label={copy.fields.revision}>
+          {revisionPending ? (
+            <span className="flex items-center gap-1.5 text-[var(--sdk-color-state-warning)]">
+              {copy.fields.revisionPending}
             </span>
-          </DescriptionDetails>
-        </DescriptionItem>
-        <DescriptionItem>
-          <DescriptionTerm>{copy.fields.environment}</DescriptionTerm>
-          <DescriptionDetails>{detail.defaultEnvironment ?? "—"}</DescriptionDetails>
-        </DescriptionItem>
-        <DescriptionItem>
-          <DescriptionTerm>{copy.fields.platformTargets}</DescriptionTerm>
-          <DescriptionDetails>{detail.platformTargetCount ?? "—"}</DescriptionDetails>
-        </DescriptionItem>
-        <DescriptionItem>
-          <DescriptionTerm>{copy.fields.latestRelease}</DescriptionTerm>
-          <DescriptionDetails>{detail.latestReleaseTag ?? "—"}</DescriptionDetails>
-        </DescriptionItem>
-        <DescriptionItem>
-          <DescriptionTerm>{copy.fields.revision}</DescriptionTerm>
-          <DescriptionDetails>
-            {revisionPending ? (
-              <span className="flex items-center gap-1.5 text-[var(--sdk-color-state-warning)]">
-                <AlertTriangle className="h-3.5 w-3.5" />
-                {copy.fields.revisionPending}
-              </span>
-            ) : (
-              <span className="font-mono text-xs">{shortId(detail.currentRevisionId) ?? "—"}</span>
-            )}
-          </DescriptionDetails>
-        </DescriptionItem>
-        <DescriptionItem>
-          <DescriptionTerm>{copy.fields.webConfig}</DescriptionTerm>
-          <DescriptionDetails>
-            <Badge variant={detail.nginxConfigOverridden ? "warning" : "outline"}>
-              {detail.nginxConfigOverridden
-                ? copy.fields.webConfigOverridden
-                : copy.fields.webConfigGenerated}
-            </Badge>
-          </DescriptionDetails>
-        </DescriptionItem>
-        <DescriptionItem>
-          <DescriptionTerm>{copy.fields.createdAt}</DescriptionTerm>
-          <DescriptionDetails>{formatDateTime(detail.createdAt)}</DescriptionDetails>
-        </DescriptionItem>
-        <DescriptionItem>
-          <DescriptionTerm>{copy.fields.updatedAt}</DescriptionTerm>
-          <DescriptionDetails>{formatDateTime(detail.updatedAt)}</DescriptionDetails>
-        </DescriptionItem>
-        <DescriptionItem>
-          <DescriptionTerm>{copy.fields.tenant}</DescriptionTerm>
-          <DescriptionDetails mono>{detail.tenantId ?? "—"}</DescriptionDetails>
-        </DescriptionItem>
-      </DescriptionList>
-    </section>
+          ) : (
+            <span className="font-mono text-[13px]">{shortId(detail.currentRevisionId) ?? "—"}</span>
+          )}
+        </Fact>
+        <Fact label={copy.fields.webConfig}>
+          <Badge variant={detail.nginxConfigOverridden ? "warning" : "outline"}>
+            {detail.nginxConfigOverridden
+              ? copy.fields.webConfigOverridden
+              : copy.fields.webConfigGenerated}
+          </Badge>
+        </Fact>
+        <Fact label={copy.fields.createdAt}>{formatDateTime(detail.createdAt)}</Fact>
+        <Fact label={copy.fields.updatedAt}>{formatDateTime(detail.updatedAt)}</Fact>
+        <Fact label={copy.fields.tenant}>
+          <span className="font-mono text-[13px]">{detail.tenantId ?? "—"}</span>
+        </Fact>
+      </dl>
+    </SectionCard>
   );
 }
 
-/* ------------------------------ usage summary ----------------------------- */
-
-function UsageSummaryCards({
-  loading,
-  locale,
-  messages,
-  snapshot,
-}: {
-  loading: boolean;
-  locale: string | undefined;
-  messages: ApplicationDetailMessages;
-  snapshot?: ApplicationUsageSnapshot | undefined;
-}) {
-  const copy = messages.usage;
-  const traffic = snapshot?.traffic;
-  const service = snapshot?.service;
-  const storage = snapshot?.storage;
-  const totalStorage = storage?.items.reduce(
-    (total, item) => total + Number(item.usedBytes || 0),
-    0,
-  );
-  const tenantApi = service?.usage.apiAttribution === "tenant";
+function Fact({ children, label }: { children: ReactNode; label: string }) {
   return (
-    <section aria-label={copy.title} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <StatCard
-        description={copy.kpi.egressHint}
-        icon={<ArrowUpRight className="h-5 w-5" />}
-        label={copy.kpi.egress}
-        value={
-          loading
-            ? "…"
-            : traffic?.availability !== "available" || !traffic.measured
-              ? messages.usage.noData
-              : formatUsageMeasure(traffic.totals.egressBytes?.quantity, "BYTE", locale)
-        }
-      />
-      <StatCard
-        description={copy.kpi.requestsHint}
-        icon={<Globe2 className="h-5 w-5" />}
-        label={copy.kpi.requests}
-        value={
-          loading
-            ? "…"
-            : traffic?.availability !== "available" || !traffic.measured
-              ? messages.usage.noData
-              : formatUsageCount(traffic.totals.requests?.quantity, locale)
-        }
-      />
-      <StatCard
-        change={tenantApi ? copy.kpi.apiCallsTenant : undefined}
-        description={copy.kpi.apiCallsHint}
-        icon={<Activity className="h-5 w-5" />}
-        label={copy.kpi.apiCalls}
-        value={
-          loading
-            ? "…"
-            : service?.availability !== "available"
-              ? reasonText(copy.unavailable, service?.availabilityReason)
-              : formatUsageCount(service?.usage.apiRequests?.quantity, locale)
-        }
-      />
-      <StatCard
-        description={copy.kpi.storageHint}
-        icon={<Database className="h-5 w-5" />}
-        label={copy.kpi.storage}
-        value={
-          loading
-            ? "…"
-            : storage?.availability !== "available"
-              ? reasonText(copy.unavailable, storage?.availabilityReason)
-              : formatByteSize(String(totalStorage), locale)
-        }
-      />
-    </section>
+    <div className="min-w-0">
+      <dt className="text-xs text-[var(--sdk-color-text-muted)]">{label}</dt>
+      <dd className="mt-1 truncate text-sm text-[var(--sdk-color-text-primary)]">{children}</dd>
+    </div>
   );
 }
 
-/* -------------------------------- usage planes ----------------------------- */
+/* ------------------------------- usage detail ------------------------------ */
 
-function UsagePlaneSection({
+function UsageDetailSection({
+  failures,
   loading,
   locale,
   messages,
-  onRefresh,
   onWindowChange,
   reloadError,
   snapshot,
   window,
 }: {
+  failures: readonly ApplicationUsageSourceFailure[] | undefined;
   loading: boolean;
   locale: string | undefined;
   messages: ApplicationDetailMessages;
-  onRefresh: () => void;
   onWindowChange: (window: ApplicationUsageWindow) => void;
   reloadError: unknown;
-  snapshot?: ApplicationUsageSnapshot | undefined;
+  snapshot: ApplicationUsageSnapshot | undefined;
   window: ApplicationUsageWindow;
 }) {
   const copy = messages.usage;
-  const [metric, setMetric] = useState<TrafficTrendMetric>("requests");
   const traffic = snapshot?.traffic;
-  const trend = traffic?.trend ?? [];
-  const peak = peakTrendPoint(trend, metric);
-  const trendTotal = sumTrend(trend, metric);
   const byHostname = traffic?.byHostname ?? [];
   const totalEgress = traffic?.totals.egressBytes?.quantity;
   const ledger = snapshot?.ledger ?? [];
@@ -647,149 +1011,81 @@ function UsagePlaneSection({
   ];
 
   return (
-    <section
-      aria-label={copy.title}
-      className="space-y-4 rounded-[var(--sdk-radius-panel)] border border-[var(--sdk-color-border-default)] bg-[var(--sdk-color-surface-panel)] p-4"
-      data-application-usage
-    >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="flex items-center gap-2 text-base font-semibold text-[var(--sdk-color-text-primary)]">
-            <Gauge className="h-4 w-4" />
-            {copy.title}
-          </h2>
-          <p className="text-sm text-[var(--sdk-color-text-muted)]">{copy.description}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Tabs
-            onValueChange={(value) => onWindowChange(value as ApplicationUsageWindow)}
-            value={window}
-          >
-            <TabsList aria-label={copy.window}>
-              {APPLICATION_USAGE_WINDOWS.map((option) => (
-                <TabsTrigger
-                  className="min-w-0 px-3"
-                  data-usage-window={option}
-                  key={option}
-                  value={option}
-                >
-                  {copy.windows[option]}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
-          <Button
-            aria-busy={loading || undefined}
-            disabled={loading}
-            onClick={onRefresh}
-            size="sm"
-            type="button"
-            variant="outline"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-            {copy.refresh}
-          </Button>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--sdk-color-text-muted)]">
-        <Badge variant="outline">
-          {templateMessage(copy.windowRange, {
-            range: formatUsageWindowRange(snapshot?.windowStart, snapshot?.windowEnd, locale),
-          })}
-        </Badge>
-        {snapshot ? (
-          <Badge variant={snapshot.traffic.attributed ? "success" : "warning"}>
-            {snapshot.traffic.attributed ? copy.attribution.application : copy.attribution.tenant}
-          </Badge>
-        ) : null}
-        {traffic ? (
-          <Badge variant={traffic.completeness === "complete" ? "outline" : "warning"}>
-            {copy.completeness[traffic.completeness]}
-          </Badge>
-        ) : null}
-        {snapshot && snapshot.sources.length > 0 ? (
-          <span data-usage-sources>
-            {copy.sources}: {snapshot.sources.join(" · ")}
-          </span>
-        ) : null}
-      </div>
-
-      {snapshot && !snapshot.traffic.attributed ? (
-        <StatusNotice tone="warning">{copy.attribution.tenantHint}</StatusNotice>
-      ) : null}
-      {traffic?.completeness === "partial" ? (
-        <StatusNotice tone="warning">{copy.completeness.partialHint}</StatusNotice>
-      ) : null}
-      {reloadError ? (
-        <StatusNotice tone="danger">{reasonText(copy.unavailable, classifyReason(reloadError))}</StatusNotice>
-      ) : null}
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold text-[var(--sdk-color-text-primary)]">
-              {copy.trend.title}
-            </h3>
-            <Tabs onValueChange={(value) => setMetric(value as TrafficTrendMetric)} value={metric}>
-              <TabsList aria-label={copy.trend.title}>
-                <TabsTrigger data-trend-metric="requests" value="requests">
-                  {copy.trend.requests}
-                </TabsTrigger>
-                <TabsTrigger data-trend-metric="egressBytes" value="egressBytes">
-                  {copy.trend.egress}
-                </TabsTrigger>
+    <div className="space-y-4 pb-6">
+      <SectionCard
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            <Tabs onValueChange={(value) => onWindowChange(value as ApplicationUsageWindow)} value={window}>
+              <TabsList aria-label={copy.window} className="h-9">
+                {APPLICATION_USAGE_WINDOWS.map((option) => (
+                  <TabsTrigger
+                    className="min-w-0 px-3 text-xs"
+                    data-usage-window={`detail-${option}`}
+                    key={option}
+                    value={option}
+                  >
+                    {copy.windows[option]}
+                  </TabsTrigger>
+                ))}
               </TabsList>
             </Tabs>
           </div>
-          <p className="text-xs text-[var(--sdk-color-text-muted)]">{copy.trend.description}</p>
-          {trend.length === 0 ? (
-            <EmptyState description={copy.trend.empty} />
-          ) : (
-            <div className="space-y-2" data-usage-trend-chart>
-              <TrafficTrendChart metric={metric} points={trend} />
-              <div className="flex flex-wrap items-center gap-4 text-xs text-[var(--sdk-color-text-muted)]">
-                <span>
-                  {copy.trend.total}:{" "}
-                  <strong className="text-[var(--sdk-color-text-primary)]">
-                    {formatTrendValue(trendTotal, metric, locale)}
-                  </strong>
-                </span>
-                {peak ? (
-                  <span>
-                    {copy.trend.maxDay}: {formatUtcDay(peak.date, locale)} (
-                    {formatTrendValue(peak.value, metric, locale)})
-                  </span>
-                ) : null}
-              </div>
-            </div>
-          )}
+        }
+        description={copy.hostnames.description}
+        title={copy.hostnames.title}
+      >
+        <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-[var(--sdk-color-text-muted)]">
+          <Badge variant="outline">
+            {templateMessage(copy.windowRange, {
+              range: formatUsageWindowRange(snapshot?.windowStart, snapshot?.windowEnd, locale),
+            })}
+          </Badge>
+          {snapshot ? (
+            <Badge variant={snapshot.traffic.attributed ? "outline" : "warning"}>
+              {snapshot.traffic.attributed ? copy.attribution.application : copy.attribution.tenant}
+            </Badge>
+          ) : null}
+          {traffic ? (
+            <Badge variant={traffic.completeness === "complete" ? "outline" : "warning"}>
+              {copy.completeness[traffic.completeness]}
+            </Badge>
+          ) : null}
+          {snapshot && snapshot.sources.length > 0 ? (
+            <span data-usage-sources>
+              {copy.sources}: {snapshot.sources.join(" · ")}
+            </span>
+          ) : null}
         </div>
-        <div className="space-y-2">
-          <h3 className="text-sm font-semibold text-[var(--sdk-color-text-primary)]">
-            {copy.hostnames.title}
-          </h3>
-          <p className="text-xs text-[var(--sdk-color-text-muted)]">{copy.hostnames.description}</p>
-          <DataTable
-            className="max-h-64"
-            columns={hostnameColumns}
-            density="compact"
-            emptyDescription={copy.hostnames.empty}
-            getRowId={(row) => row.hostname}
-            loading={loading}
-            rows={[...byHostname]}
-            stickyHeader
-          />
-        </div>
-      </div>
 
-      <div className="space-y-2">
-        <h3 className="text-sm font-semibold text-[var(--sdk-color-text-primary)]">
-          {copy.ledger.title}
-        </h3>
-        <p className="text-xs text-[var(--sdk-color-text-muted)]">{copy.ledger.description}</p>
+        {reloadError ? (
+          <StatusNotice tone="danger">
+            {reasonText(copy.unavailable, classifyReason(reloadError))}
+          </StatusNotice>
+        ) : null}
+        {failures?.length ? (
+          <StatusNotice tone="warning">
+            {failures.map((failure) => `${failure.source}: ${reasonText(copy.unavailable, failure.reason)}`).join(" · ")}
+          </StatusNotice>
+        ) : null}
+        {traffic?.completeness === "partial" ? (
+          <StatusNotice tone="warning">{copy.completeness.partialHint}</StatusNotice>
+        ) : null}
+
         <DataTable
-          className="max-h-72"
+          className="mt-2 max-h-80"
+          columns={hostnameColumns}
+          density="compact"
+          emptyDescription={copy.hostnames.empty}
+          getRowId={(row) => row.hostname}
+          loading={loading}
+          rows={[...byHostname]}
+          stickyHeader
+        />
+      </SectionCard>
+
+      <SectionCard description={copy.ledger.description} title={copy.ledger.title}>
+        <DataTable
+          className="max-h-96"
           columns={ledgerColumns}
           density="compact"
           emptyDescription={copy.ledger.empty}
@@ -798,30 +1094,31 @@ function UsagePlaneSection({
           rows={[...ledger]}
           stickyHeader
         />
-      </div>
+        <p className="mt-3 text-xs leading-5 text-[var(--sdk-color-text-muted)]">{copy.billingHint}</p>
+      </SectionCard>
 
-      <p className="text-xs leading-5 text-[var(--sdk-color-text-muted)]">{copy.billingHint}</p>
-    </section>
+      <StorageSection locale={locale} messages={messages} snapshot={snapshot} />
+    </div>
   );
 }
 
 /* --------------------------------- storage -------------------------------- */
 
-function StoragePanel({
+function StorageSection({
   locale,
   messages,
   snapshot,
 }: {
   locale: string | undefined;
   messages: ApplicationDetailMessages;
-  snapshot?: ApplicationUsageSnapshot | undefined;
+  snapshot: ApplicationUsageSnapshot | undefined;
 }) {
   const copy = messages.usage.storage;
   if (!snapshot) {
     return (
-      <PanelShell icon={<Database className="h-4 w-4" />} title={copy.title}>
+      <SectionCard title={copy.title}>
         <p className="text-sm text-[var(--sdk-color-text-muted)]">{messages.usage.noData}</p>
-      </PanelShell>
+      </SectionCard>
     );
   }
   const { storage } = snapshot;
@@ -850,21 +1147,21 @@ function StoragePanel({
       id: "single",
     },
   ];
+  const scopes: readonly ApplicationStorageUsage[] = storage.items;
   return (
-    <PanelShell icon={<Database className="h-4 w-4" />} title={copy.title}>
-      <p className="text-xs text-[var(--sdk-color-text-muted)]">{copy.description}</p>
+    <SectionCard description={copy.description} title={copy.title}>
       {storage.availability !== "available" ? (
         <StatusNotice tone="warning">
           {reasonText(messages.usage.unavailable, storage.availabilityReason)}
         </StatusNotice>
       ) : (
         <ul className="space-y-2" data-usage-storage>
-          {storage.items.length === 0 ? (
+          {scopes.length === 0 ? (
             <li className="text-sm text-[var(--sdk-color-text-muted)]">
               {copy.scopes}: {messages.usage.noData}
             </li>
           ) : (
-            storage.items.map((item) => (
+            scopes.map((item) => (
               <li
                 className="flex items-center justify-between gap-3 rounded-[var(--sdk-radius-control)] bg-[var(--sdk-color-surface-panel-muted)] px-3 py-2"
                 key={`${item.sourceLabel}:${item.label}`}
@@ -883,14 +1180,14 @@ function StoragePanel({
           )}
         </ul>
       )}
-      <div className="space-y-1">
-        <h4 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-[var(--sdk-color-text-muted)]">
-          <Package className="h-3.5 w-3.5" />
+
+      <div className="mt-4 space-y-2">
+        <h3 className="text-xs font-medium text-[var(--sdk-color-text-secondary)]">
           {copy.packages}
-          <span className="font-normal normal-case tracking-normal">
+          <span className="ml-2 font-normal text-[var(--sdk-color-text-muted)]">
             {templateMessage(copy.packageCount, { count: String(storage.packages.length) })}
           </span>
-        </h4>
+        </h3>
         {storage.packages.length === 0 ? (
           <p className="text-xs text-[var(--sdk-color-text-muted)]">{copy.packageEmpty}</p>
         ) : (
@@ -910,10 +1207,9 @@ function StoragePanel({
           </ul>
         )}
       </div>
-      <div className="space-y-2">
-        <h4 className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--sdk-color-text-muted)]">
-          {copy.quotas}
-        </h4>
+
+      <div className="mt-4 space-y-2">
+        <h3 className="text-xs font-medium text-[var(--sdk-color-text-secondary)]">{copy.quotas}</h3>
         <DataTable
           columns={quotaColumns}
           density="compact"
@@ -922,13 +1218,13 @@ function StoragePanel({
           rows={[...storage.quotas]}
         />
       </div>
-    </PanelShell>
+    </SectionCard>
   );
 }
 
 /* -------------------------------- readiness -------------------------------- */
 
-function ReadinessPanel({
+function ReadinessSection({
   delivery,
   messages,
 }: {
@@ -939,42 +1235,47 @@ function ReadinessPanel({
   const { readiness } = delivery;
   if (readiness.availability !== "available") {
     return (
-      <PanelShell icon={<ShieldCheck className="h-4 w-4" />} title={copy.title}>
+      <SectionCard title={copy.title}>
         <StatusNotice tone="warning">
           {reasonText(messages.usage.unavailable, readiness.availabilityReason)}
         </StatusNotice>
-      </PanelShell>
+      </SectionCard>
     );
   }
   const done = readiness.items.filter(
     (check) => check.status === "READY" || check.status === "NOT_APPLICABLE",
   ).length;
-  const ratio = readiness.items.length === 0 ? 0 : (done / readiness.items.length) * 100;
   return (
-    <PanelShell icon={<ShieldCheck className="h-4 w-4" />} title={copy.title}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <StatusBadge
-          label={readinessStatusLabel(copy.status, readiness.status)}
-          showIcon
-          status={(readiness.status ?? "PENDING").toLowerCase()}
-          variant={readinessStatusVariant(readiness.status)}
-        />
-        {readiness.blockingStep ? (
-          <span className="text-xs text-[var(--sdk-color-state-warning)]">
-            {copy.blocking}:{" "}
-            {copy.steps[readiness.blockingStep as keyof typeof copy.steps] ?? readiness.blockingStep}
+    <SectionCard
+      action={
+        <span className="flex items-center gap-2">
+          <span className="text-xs tabular-nums text-[var(--sdk-color-text-muted)]">
+            {done}/{readiness.items.length}
           </span>
-        ) : null}
-      </div>
-      <Progress value={ratio} />
-      <p className="text-xs text-[var(--sdk-color-text-muted)]">{copy.description}</p>
+          <StatusBadge
+            label={readinessStatusLabel(copy.status, readiness.status)}
+            showIcon
+            status={(readiness.status ?? "PENDING").toLowerCase()}
+            variant={readinessStatusVariant(readiness.status)}
+          />
+        </span>
+      }
+      description={copy.description}
+      title={copy.title}
+    >
+      {readiness.blockingStep ? (
+        <p className="text-xs text-[var(--sdk-color-state-warning)]">
+          {copy.blocking}:{" "}
+          {copy.steps[readiness.blockingStep as keyof typeof copy.steps] ?? readiness.blockingStep}
+        </p>
+      ) : null}
       {readiness.items.length === 0 ? (
-        <p className="text-sm text-[var(--sdk-color-text-muted)]">{copy.empty}</p>
+        <p className="mt-3 text-sm text-[var(--sdk-color-text-muted)]">{copy.empty}</p>
       ) : (
-        <ol className="space-y-1.5" data-readiness-checks>
+        <ul className="mt-3 divide-y divide-[var(--sdk-color-border-default)]" data-readiness-checks>
           {readiness.items.map((check) => (
             <li
-              className="flex items-start justify-between gap-3 rounded-[var(--sdk-radius-control)] bg-[var(--sdk-color-surface-panel-muted)] px-3 py-2"
+              className="flex items-center justify-between gap-3 py-2.5"
               data-readiness-step={check.step}
               key={check.step}
             >
@@ -988,20 +1289,30 @@ function ReadinessPanel({
                   </span>
                 ) : null}
               </span>
-              <Badge variant={readinessStepVariant(check.status)}>
-                {readinessStepLabel(copy.stepStatuses, check.status)}
-              </Badge>
+              {/* A ready step is the expected state; it is marked with a check
+                  instead of a badge so the one blocked step is the thing that
+                  draws the eye. */}
+              {check.status === "READY" ? (
+                <span className="shrink-0 text-[var(--sdk-color-state-success)]">
+                  <Check aria-hidden="true" className="h-4 w-4" />
+                  <span className="sr-only">{readinessStepLabel(copy.stepStatuses, check.status)}</span>
+                </span>
+              ) : (
+                <Badge variant={readinessStepVariant(check.status)}>
+                  {readinessStepLabel(copy.stepStatuses, check.status)}
+                </Badge>
+              )}
             </li>
           ))}
-        </ol>
+        </ul>
       )}
-    </PanelShell>
+    </SectionCard>
   );
 }
 
 /* --------------------------------- domains -------------------------------- */
 
-function DomainsPanel({
+function DomainsSection({
   copied,
   delivery,
   messages,
@@ -1014,50 +1325,48 @@ function DomainsPanel({
 }) {
   const copy = messages.domains;
   const { domains } = delivery;
-  if (domains.availability !== "available") {
-    return (
-      <PanelShell icon={<Globe2 className="h-4 w-4" />} title={copy.title}>
+  const canonicalOf = (domain: ApplicationDomainRecord): boolean => domain.isCanonical;
+
+  return (
+    <SectionCard description={copy.description} title={copy.title}>
+      {domains.availability !== "available" ? (
         <StatusNotice tone="warning">
           {reasonText(messages.usage.unavailable, domains.availabilityReason)}
         </StatusNotice>
-      </PanelShell>
-    );
-  }
-  return (
-    <PanelShell icon={<Globe2 className="h-4 w-4" />} title={copy.title}>
-      <p className="text-xs text-[var(--sdk-color-text-muted)]">{copy.description}</p>
-      {domains.items.length === 0 ? (
+      ) : domains.items.length === 0 ? (
         <p className="text-sm text-[var(--sdk-color-text-muted)]">{copy.empty}</p>
       ) : (
-        <ul className="space-y-2" data-application-domains>
+        <ul className="divide-y divide-[var(--sdk-color-border-default)]" data-application-domains>
           {domains.items.map((domain) => (
             <li
-              className="space-y-1 rounded-[var(--sdk-radius-control)] bg-[var(--sdk-color-surface-panel-muted)] px-3 py-2"
+              className="space-y-1.5 py-3 first:pt-0 last:pb-0"
               data-domain-hostname={domain.hostname}
               key={`${domain.hostname}:${domain.environment}`}
             >
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="flex min-w-0 items-center gap-1.5">
                   <a
-                    className="truncate font-mono text-xs text-[var(--sdk-color-text-primary)] underline-offset-2 hover:underline"
+                    className="truncate font-mono text-[13px] text-[var(--sdk-color-text-primary)] underline-offset-2 hover:underline"
                     href={`https://${domain.hostname}${domain.pathPrefix ?? ""}`}
                     rel="noreferrer"
                     target="_blank"
                   >
                     {domain.hostname}
                   </a>
-                  <Button
-                    aria-label={`${copy.copy} ${domain.hostname}`}
+                  <IconAction
+                    label={`${copy.copy} ${domain.hostname}`}
                     onClick={() => onCopy(`domain:${domain.hostname}`, domain.hostname)}
-                    size="sm"
-                    type="button"
-                    variant="ghost"
                   >
-                    <Copy className="h-3 w-3" />
-                  </Button>
+                    <Copy className="h-3.5 w-3.5" />
+                  </IconAction>
+                  {copied === `domain:${domain.hostname}` ? (
+                    <span className="text-[11px] text-[var(--sdk-color-state-success)]">
+                      {copy.copied}
+                    </span>
+                  ) : null}
                 </span>
                 <span className="flex shrink-0 items-center gap-1">
-                  {domain.isCanonical ? <Badge variant="default">{copy.canonical}</Badge> : null}
+                  {canonicalOf(domain) ? <Badge variant="default">{copy.canonical}</Badge> : null}
                   <Badge variant="outline">
                     {copy.kinds[domain.kind as keyof typeof copy.kinds] ?? domain.kind}
                   </Badge>
@@ -1065,16 +1374,22 @@ function DomainsPanel({
               </div>
               <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                 <Badge variant="secondary">{domain.environment}</Badge>
-                <StatusBadge
-                  label={domain.bindingStatus}
-                  status={domain.bindingStatus.toLowerCase()}
-                  variant={bindingVariant(domain.bindingStatus)}
-                />
-                <StatusBadge
-                  label={domain.verificationStatus}
-                  status={domain.verificationStatus.toLowerCase()}
-                  variant={verificationVariant(domain.verificationStatus)}
-                />
+                {/* A healthy binding is the norm; printing it on every row turns
+                    the one row that needs attention into wallpaper. */}
+                {bindingVariant(domain.bindingStatus) !== "success" ? (
+                  <StatusBadge
+                    label={domain.bindingStatus}
+                    status={domain.bindingStatus.toLowerCase()}
+                    variant={bindingVariant(domain.bindingStatus)}
+                  />
+                ) : null}
+                {verificationVariant(domain.verificationStatus) !== "success" ? (
+                  <StatusBadge
+                    label={domain.verificationStatus}
+                    status={domain.verificationStatus.toLowerCase()}
+                    variant={verificationVariant(domain.verificationStatus)}
+                  />
+                ) : null}
               </div>
               {domain.dnsRecordName || domain.dnsRecordValue ? (
                 <p className="break-all font-mono text-[11px] text-[var(--sdk-color-text-muted)]">
@@ -1086,14 +1401,11 @@ function DomainsPanel({
                   {copy.cnameHint}: {domain.cnameTarget}
                 </p>
               ) : null}
-              {copied === `domain:${domain.hostname}` ? (
-                <p className="text-[11px] text-[var(--sdk-color-state-success)]">{copy.copied}</p>
-              ) : null}
             </li>
           ))}
         </ul>
       )}
-    </PanelShell>
+    </SectionCard>
   );
 }
 
@@ -1110,7 +1422,7 @@ function DeliveryHistorySection({
   const deploymentColumns: DataTableColumn<ApplicationDeploymentRecord>[] = [
     {
       cell: (row) => (
-        <span className="flex items-center gap-1.5">
+        <span className="flex items-center gap-1.5 whitespace-nowrap">
           <StatusBadge
             label={row.deploymentStatus}
             status={row.deploymentStatus.toLowerCase()}
@@ -1135,12 +1447,14 @@ function DeliveryHistorySection({
       id: "kind",
     },
     {
-      cell: (row) => formatDateTime(row.startedAt ?? row.createdAt),
+      cell: (row) => (
+        <span className="whitespace-nowrap">{formatDateTime(row.startedAt ?? row.createdAt)}</span>
+      ),
       header: copy.columnsDeployment.startedAt,
       id: "startedAt",
     },
     {
-      cell: (row) => formatDateTime(row.completedAt),
+      cell: (row) => <span className="whitespace-nowrap">{formatDateTime(row.completedAt)}</span>,
       header: copy.columnsDeployment.completedAt,
       id: "completedAt",
     },
@@ -1162,27 +1476,16 @@ function DeliveryHistorySection({
       id: "status",
     },
     {
-      cell: (row) => formatDateTime(row.createdAt),
+      cell: (row) => <span className="whitespace-nowrap">{formatDateTime(row.createdAt)}</span>,
       header: copy.columnsRelease.createdAt,
       id: "createdAt",
     },
   ];
   return (
-    <section
-      aria-label={copy.title}
-      className="space-y-3 rounded-[var(--sdk-radius-panel)] border border-[var(--sdk-color-border-default)] bg-[var(--sdk-color-surface-panel)] p-4"
-      data-application-delivery-history
-    >
-      <div className="min-w-0">
-        <h2 className="flex items-center gap-2 text-base font-semibold text-[var(--sdk-color-text-primary)]">
-          <Rocket className="h-4 w-4" />
-          {copy.title}
-        </h2>
-        <p className="text-sm text-[var(--sdk-color-text-muted)]">{copy.description}</p>
-      </div>
-      <div className="grid gap-4 xl:grid-cols-2">
+    <SectionCard description={copy.description} title={copy.title}>
+      <div className="grid gap-6">
         <div className="space-y-2">
-          <h3 className="text-sm font-semibold text-[var(--sdk-color-text-primary)]">
+          <h3 className="text-xs font-medium text-[var(--sdk-color-text-secondary)]">
             {copy.deployments}
           </h3>
           {delivery.deployments.availability !== "available" ? (
@@ -1202,7 +1505,7 @@ function DeliveryHistorySection({
           )}
         </div>
         <div className="space-y-2">
-          <h3 className="text-sm font-semibold text-[var(--sdk-color-text-primary)]">
+          <h3 className="text-xs font-medium text-[var(--sdk-color-text-secondary)]">
             {copy.releases}
           </h3>
           {delivery.releases.availability !== "available" ? (
@@ -1222,86 +1525,107 @@ function DeliveryHistorySection({
           )}
         </div>
       </div>
-    </section>
-  );
-}
-
-/* --------------------------------- actions -------------------------------- */
-
-/**
- * Header commands that open host-owned operations.
- *
- * The page never re-implements a write: each control calls the capability the
- * host supplied, and a command the host did not supply is simply not shown. That
- * keeps exactly one implementation of each operation in the product while still
- * letting this page be the place an operator starts from.
- */
-function DetailActionGroup({
-  appId,
-  appKind,
-  capabilities,
-  canReadSource,
-  messages,
-}: {
-  appId: string;
-  appKind: string;
-  capabilities?: DeploymentApplicationDetailCapabilityPort | undefined;
-  canReadSource: boolean;
-  messages: ApplicationDetailMessages;
-}) {
-  const hasConfiguration = Boolean(capabilities?.openConfiguration) && appKind !== "API_SERVICE";
-  return (
-    <div className="flex flex-wrap items-center gap-2" data-application-detail-actions>
-      {hasConfiguration ? (
-        <Button
-          onClick={() => capabilities?.openConfiguration?.(appId)}
-          type="button"
-          variant="outline"
-        >
-          <Settings2 className="h-4 w-4" />
-          {messages.actions.configure}
-        </Button>
-      ) : null}
-      {capabilities?.openAccessToken ? (
-        <Button onClick={() => capabilities.openAccessToken?.(appId)} type="button" variant="outline">
-          <Wrench className="h-4 w-4" />
-          {messages.actions.accessToken}
-        </Button>
-      ) : null}
-      {capabilities?.openSource && canReadSource ? (
-        <Button onClick={() => capabilities.openSource?.(appId)} type="button" variant="outline">
-          <Clock className="h-4 w-4" />
-          {messages.actions.source}
-        </Button>
-      ) : null}
-      {capabilities?.openKindCorrection ? (
-        <Button onClick={() => capabilities.openKindCorrection?.(appId)} type="button" variant="ghost">
-          {messages.actions.correctKind}
-        </Button>
-      ) : null}
-    </div>
+    </SectionCard>
   );
 }
 
 /* -------------------------------- primitives ------------------------------- */
 
-function PanelShell({
+function SectionCard({
+  action,
   children,
-  icon,
+  description,
   title,
 }: {
+  action?: ReactNode;
   children: ReactNode;
-  icon: ReactNode;
+  description?: string | undefined;
   title: string;
 }) {
   return (
-    <section className="space-y-3 rounded-[var(--sdk-radius-panel)] border border-[var(--sdk-color-border-default)] bg-[var(--sdk-color-surface-panel)] p-4">
-      <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--sdk-color-text-primary)]">
-        {icon}
-        {title}
-      </h2>
-      {children}
+    <section className="rounded-[var(--sdk-radius-panel)] border border-[var(--sdk-color-border-default)] bg-[var(--sdk-color-surface-panel)] px-5 pb-4 pt-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-[15px] font-semibold leading-6 text-[var(--sdk-color-text-primary)]">
+            {title}
+          </h2>
+          {description ? (
+            <p className="mt-0.5 text-xs text-[var(--sdk-color-text-muted)]">{description}</p>
+          ) : null}
+        </div>
+        {action}
+      </div>
+      <div className="mt-2">{children}</div>
     </section>
+  );
+}
+
+function ResourceRow({
+  children,
+  hint,
+  icon,
+  label,
+}: {
+  children: ReactNode;
+  hint: string;
+  icon: ReactNode;
+  label: string;
+}) {
+  return (
+    <li className="flex items-center gap-3 py-3.5">
+      <span
+        aria-hidden="true"
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-[var(--sdk-color-border-default)] bg-[var(--sdk-color-surface-panel-muted)] text-[var(--sdk-color-text-secondary)]"
+      >
+        {icon}
+      </span>
+      <div className="min-w-0">
+        <p className="text-sm text-[var(--sdk-color-text-primary)]">{label}</p>
+        <p className="truncate text-xs text-[var(--sdk-color-text-muted)]">{hint}</p>
+      </div>
+      <div className="ml-auto flex min-w-0 items-center justify-end gap-1 text-sm">{children}</div>
+    </li>
+  );
+}
+
+function ResourceValue({ children, unavailable }: { children: ReactNode; unavailable?: boolean }) {
+  return (
+    <span
+      className={
+        unavailable
+          ? "text-xs text-[var(--sdk-color-text-muted)]"
+          : "text-[13px] text-[var(--sdk-color-text-secondary)]"
+      }
+    >
+      {children}
+    </span>
+  );
+}
+
+function IconAction({
+  children,
+  href,
+  label,
+  onClick,
+}: {
+  children: ReactNode;
+  href?: string | undefined;
+  label: string;
+  onClick?: (() => void) | undefined;
+}) {
+  const className =
+    "inline-flex h-7 w-7 items-center justify-center rounded-[var(--sdk-radius-control)] text-[var(--sdk-color-text-muted)] transition-colors hover:bg-[var(--sdk-color-brand-primary-soft)] hover:text-[var(--sdk-color-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sdk-color-border-focus)]";
+  if (href) {
+    return (
+      <a aria-label={label} className={className} href={href} rel="noreferrer" target="_blank" title={label}>
+        {children}
+      </a>
+    );
+  }
+  return (
+    <button aria-label={label} className={className} onClick={onClick} title={label} type="button">
+      {children}
+    </button>
   );
 }
 
@@ -1334,6 +1658,19 @@ function BriefCell({
 }
 
 /* --------------------------------- helpers -------------------------------- */
+
+function toNumber(value: string | undefined): number {
+  if (!value) {
+    return 0;
+  }
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function initialOf(name: string): string {
+  const trimmed = name.trim();
+  return trimmed.length > 0 ? trimmed.charAt(0).toUpperCase() : "?";
+}
 
 function ownershipScopeOf(detail: DeployApplicationDetail): string {
   const scope = detail.ownershipScope ?? detail.ownerType;
