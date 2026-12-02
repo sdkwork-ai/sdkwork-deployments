@@ -13,17 +13,27 @@ use sqlx::{AssertSqlSafe, PgPool};
 const CATEGORIES: &str =
     include_str!("../../../database/seeds/common/015_deploy_application_scaffold_categories.sql");
 
-const EXPECTED_KEYS: [&str; 10] = [
-    "web-h5",
-    "pc-desktop",
-    "mobile-native",
-    "cross-platform",
-    "mini-program",
-    "api-service",
-    "full-stack",
-    "ai-agent",
-    "developer-tooling",
-    "other",
+const EXPECTED_KEYS: [&str; 20] = [
+    "apps",
+    "games",
+    "tools",
+    "productivity",
+    "education",
+    "entertainment",
+    "ai-assistants",
+    "ai-coding",
+    "ai-creative",
+    "ai-productivity",
+    "ai-games",
+    "ai-model-eval",
+    "edu-experiment",
+    "culture-tourism",
+    "healthcare",
+    "board-games",
+    "mini-games",
+    "mobile-games",
+    "office",
+    "utilities",
 ];
 
 async fn apply_seed(pool: &PgPool) {
@@ -47,7 +57,7 @@ async fn baseline_taxonomy_is_complete_and_reseed_is_idempotent() {
     .fetch_one(&pool)
     .await
     .expect("category count");
-    assert_eq!(total, 10);
+    assert_eq!(total, 20);
 
     let keys: Vec<String> = sqlx::query_scalar(
         "SELECT category_key FROM deploy_application_scaffold_category
@@ -70,10 +80,10 @@ async fn baseline_taxonomy_is_complete_and_reseed_is_idempotent() {
     .fetch_one(&pool)
     .await
     .expect("category invariants");
-    assert_eq!(active, 10);
+    assert_eq!(active, 20);
     assert_eq!(bad_scope, 0);
     assert_eq!(first_id, 910001300001);
-    assert_eq!(last_id, 910001300010);
+    assert_eq!(last_id, 910001300020);
 
     let uuids: i64 = sqlx::query_scalar(
         "SELECT COUNT(DISTINCT uuid) FROM deploy_application_scaffold_category
@@ -82,5 +92,5 @@ async fn baseline_taxonomy_is_complete_and_reseed_is_idempotent() {
     .fetch_one(&pool)
     .await
     .expect("category uuids");
-    assert_eq!(uuids, 10);
+    assert_eq!(uuids, 20);
 }
