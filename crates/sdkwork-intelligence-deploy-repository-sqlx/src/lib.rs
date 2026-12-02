@@ -40,6 +40,7 @@ mod scaffold_market;
 mod source_events;
 mod support;
 mod tls_control;
+mod update_targets;
 mod upload_sessions;
 mod usage;
 

@@ -70,3 +70,32 @@ pub const DOWNLOADS_ITEM: &str =
     "/backend/v3/api/downloads/catalogs/{catalogKey}/cards/{cardKey}/items/{itemKey}";
 pub const DOWNLOADS_UPDATE: &str =
     "/backend/v3/api/downloads/catalogs/{catalogKey}/cards/{cardKey}/items/{itemKey}/update";
+
+// -- application update targets (operator) -------------------------------------
+//
+// Targets are addressed by their natural `(platform, architecture)` identity
+// rather than an opaque row id: an operator reasons about "the Windows x64
+// target", and a generated SDK method taking two readable segments reads better
+// than one taking an unguessable uuid. The pair is unique per application, so
+// the path is a complete address.
+
+pub const APP_UPDATE_TARGETS: &str = "/backend/v3/api/apps/{appId}/update_targets";
+pub const APP_UPDATE_TARGETS_SUMMARY: &str = "/backend/v3/api/apps/{appId}/update_targets/summary";
+pub const APP_UPDATE_TARGET: &str =
+    "/backend/v3/api/apps/{appId}/update_targets/{platform}/{architecture}";
+pub const APP_UPDATE_TARGET_RELEASES: &str =
+    "/backend/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/releases";
+/// Publishing is a command, not a create of a collection member: the ledger
+/// row's identity is `(target, channel, version)`, so "create one more row" is
+/// not the operation an operator performs. The path carries the `publish`
+/// domain verb of API_SPEC §7.4, and the operation answers `200` with the
+/// published record rather than `201`.
+pub const APP_UPDATE_TARGET_RELEASE_PUBLISH: &str =
+    "/backend/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/releases/publish";
+pub const APP_UPDATE_TARGET_RELEASE_ROLLBACK: &str =
+    "/backend/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/releases/{version}/rollback";
+/// Rollout control is the same kind of operation as a release publication: the
+/// operator decision becomes effective for clients, and no new version is
+/// created. It therefore carries the same `publish` domain verb.
+pub const APP_UPDATE_TARGET_ROLLOUT: &str =
+    "/backend/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/rollout/publish";

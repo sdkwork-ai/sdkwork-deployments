@@ -46,6 +46,7 @@ pub mod repository;
 pub mod runtime_publication;
 mod scaffold_install;
 pub mod scaffold_market_access;
+pub mod update_targets;
 pub mod verification_file;
 pub mod wechat_channel_rules;
 

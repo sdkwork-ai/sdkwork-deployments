@@ -12,6 +12,1068 @@ List<dynamic>? _sdkworkAsList(dynamic value) {
   return value is List ? value : null;
 }
 
+class UpdateTargetResponse {
+  final String id;
+  final String appId;
+  final String platform;
+  final String architecture;
+  final String label;
+  final bool supported;
+  final bool enabled;
+  final String deliveryKind;
+  final String updateStandard;
+  final String provider;
+  final String? manifestUrl;
+  final String channel;
+  final List<String> allowedChannels;
+  final String? currentVersion;
+  final String? versionCode;
+  final String? downloadUrl;
+  final String? storeUrl;
+  final String? minOsVersion;
+  final String? sha256;
+  final String? sha512;
+  final String? sizeBytes;
+  final String? minimumSupportedVersion;
+  final bool forceUpdate;
+  final bool allowPrerelease;
+  final bool allowDowngrade;
+  final bool requireSignature;
+  final int checkIntervalMinutes;
+  final int rolloutPercentage;
+  final String rolloutState;
+  final String? releaseNotesUrl;
+  final String? publishedAt;
+  final String updatedAt;
+  final String version;
+
+  UpdateTargetResponse({
+    required this.id,
+    required this.appId,
+    required this.platform,
+    required this.architecture,
+    required this.label,
+    required this.supported,
+    required this.enabled,
+    required this.deliveryKind,
+    required this.updateStandard,
+    required this.provider,
+    this.manifestUrl,
+    required this.channel,
+    required this.allowedChannels,
+    this.currentVersion,
+    this.versionCode,
+    this.downloadUrl,
+    this.storeUrl,
+    this.minOsVersion,
+    this.sha256,
+    this.sha512,
+    this.sizeBytes,
+    this.minimumSupportedVersion,
+    required this.forceUpdate,
+    required this.allowPrerelease,
+    required this.allowDowngrade,
+    required this.requireSignature,
+    required this.checkIntervalMinutes,
+    required this.rolloutPercentage,
+    required this.rolloutState,
+    this.releaseNotesUrl,
+    this.publishedAt,
+    required this.updatedAt,
+    required this.version
+  });
+
+  factory UpdateTargetResponse.fromJson(Map<String, dynamic> json) {
+    return UpdateTargetResponse(
+      id: (() {
+        final value = json['id']?.toString();
+        if (value == null) {
+          throw FormatException('UpdateTargetResponse.id is required');
+        }
+        return value;
+      })(),
+      appId: (() {
+        final value = json['appId']?.toString();
+        if (value == null) {
+          throw FormatException('UpdateTargetResponse.appId is required');
+        }
+        return value;
+      })(),
+      platform: (() {
+        final value = json['platform']?.toString();
+        if (value == null) {
+          throw FormatException('UpdateTargetResponse.platform is required');
+        }
+        return value;
+      })(),
+      architecture: (() {
+        final value = json['architecture']?.toString();
+        if (value == null) {
+          throw FormatException('UpdateTargetResponse.architecture is required');
+        }
+        return value;
+      })(),
+      label: (() {
+        final value = json['label']?.toString();
+        if (value == null) {
+          throw FormatException('UpdateTargetResponse.label is required');
+        }
+        return value;
+      })(),
+      supported: (() {
+        final value = json['supported'];
+        if (value is! bool) {
+          throw FormatException('UpdateTargetResponse.supported is required');
+        }
+        return value;
+      })(),
+      enabled: (() {
+        final value = json['enabled'];
+        if (value is! bool) {
+          throw FormatException('UpdateTargetResponse.enabled is required');
+        }
+        return value;
+      })(),
+      deliveryKind: (() {
+        final value = json['deliveryKind']?.toString();
+        if (value == null) {
+          throw FormatException('UpdateTargetResponse.deliveryKind is required');
+        }
+        return value;
+      })(),
+      updateStandard: (() {
+        final value = json['updateStandard']?.toString();
+        if (value == null) {
+          throw FormatException('UpdateTargetResponse.updateStandard is required');
+        }
+        return value;
+      })(),
+      provider: (() {
+        final value = json['provider']?.toString();
+        if (value == null) {
+          throw FormatException('UpdateTargetResponse.provider is required');
+        }
+        return value;
+      })(),
+      manifestUrl: json['manifestUrl']?.toString(),
+      channel: (() {
+        final value = json['channel']?.toString();
+        if (value == null) {
+          throw FormatException('UpdateTargetResponse.channel is required');
+        }
+        return value;
+      })(),
+      allowedChannels: (() {
+        final list = _sdkworkAsList(json['allowedChannels']);
+        if (list == null) {
+          throw FormatException('UpdateTargetResponse.allowedChannels is required');
+        }
+        return list
+            .map((item) => item?.toString())
+            .whereType<String>()
+            .toList();
+      })(),
+      currentVersion: json['currentVersion']?.toString(),
+      versionCode: json['versionCode']?.toString(),
+      downloadUrl: json['downloadUrl']?.toString(),
+      storeUrl: json['storeUrl']?.toString(),
+      minOsVersion: json['minOsVersion']?.toString(),
+      sha256: json['sha256']?.toString(),
+      sha512: json['sha512']?.toString(),
+      sizeBytes: json['sizeBytes']?.toString(),
+      minimumSupportedVersion: json['minimumSupportedVersion']?.toString(),
+      forceUpdate: (() {
+        final value = json['forceUpdate'];
+        if (value is! bool) {
+          throw FormatException('UpdateTargetResponse.forceUpdate is required');
+        }
+        return value;
+      })(),
+      allowPrerelease: (() {
+        final value = json['allowPrerelease'];
+        if (value is! bool) {
+          throw FormatException('UpdateTargetResponse.allowPrerelease is required');
+        }
+        return value;
+      })(),
+      allowDowngrade: (() {
+        final value = json['allowDowngrade'];
+        if (value is! bool) {
+          throw FormatException('UpdateTargetResponse.allowDowngrade is required');
+        }
+        return value;
+      })(),
+      requireSignature: (() {
+        final value = json['requireSignature'];
+        if (value is! bool) {
+          throw FormatException('UpdateTargetResponse.requireSignature is required');
+        }
+        return value;
+      })(),
+      checkIntervalMinutes: (() {
+        final value = json['checkIntervalMinutes'];
+        if (value is! int) {
+          throw FormatException('UpdateTargetResponse.checkIntervalMinutes is required');
+        }
+        return value;
+      })(),
+      rolloutPercentage: (() {
+        final value = json['rolloutPercentage'];
+        if (value is! int) {
+          throw FormatException('UpdateTargetResponse.rolloutPercentage is required');
+        }
+        return value;
+      })(),
+      rolloutState: (() {
+        final value = json['rolloutState']?.toString();
+        if (value == null) {
+          throw FormatException('UpdateTargetResponse.rolloutState is required');
+        }
+        return value;
+      })(),
+      releaseNotesUrl: json['releaseNotesUrl']?.toString(),
+      publishedAt: json['publishedAt']?.toString(),
+      updatedAt: (() {
+        final value = json['updatedAt']?.toString();
+        if (value == null) {
+          throw FormatException('UpdateTargetResponse.updatedAt is required');
+        }
+        return value;
+      })(),
+      version: (() {
+        final value = json['version']?.toString();
+        if (value == null) {
+          throw FormatException('UpdateTargetResponse.version is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'id': id,
+      'appId': appId,
+      'platform': platform,
+      'architecture': architecture,
+      'label': label,
+      'supported': supported,
+      'enabled': enabled,
+      'deliveryKind': deliveryKind,
+      'updateStandard': updateStandard,
+      'provider': provider,
+      'manifestUrl': manifestUrl,
+      'channel': channel,
+      'allowedChannels': allowedChannels.map((item) => item).toList(),
+      'currentVersion': currentVersion,
+      'versionCode': versionCode,
+      'downloadUrl': downloadUrl,
+      'storeUrl': storeUrl,
+      'minOsVersion': minOsVersion,
+      'sha256': sha256,
+      'sha512': sha512,
+      'sizeBytes': sizeBytes,
+      'minimumSupportedVersion': minimumSupportedVersion,
+      'forceUpdate': forceUpdate,
+      'allowPrerelease': allowPrerelease,
+      'allowDowngrade': allowDowngrade,
+      'requireSignature': requireSignature,
+      'checkIntervalMinutes': checkIntervalMinutes,
+      'rolloutPercentage': rolloutPercentage,
+      'rolloutState': rolloutState,
+      'releaseNotesUrl': releaseNotesUrl,
+      'publishedAt': publishedAt,
+      'updatedAt': updatedAt,
+      'version': version,
+    };
+  }
+}
+
+class UpdateTargetUpsertRequest {
+  final String? label;
+  final bool? supported;
+  final bool? enabled;
+  final String? deliveryKind;
+  final String? updateStandard;
+  final String? provider;
+  final String? manifestUrl;
+  final String? channel;
+  final List<String>? allowedChannels;
+  final String? currentVersion;
+  final String? versionCode;
+  final String? downloadUrl;
+  final String? storeUrl;
+  final String? minOsVersion;
+  final String? sha256;
+  final String? sha512;
+  final String? sizeBytes;
+  final String? minimumSupportedVersion;
+  final bool? forceUpdate;
+  final bool? allowPrerelease;
+  final bool? allowDowngrade;
+  final bool? requireSignature;
+  final int? checkIntervalMinutes;
+  final int? rolloutPercentage;
+  final String? releaseNotesUrl;
+
+  UpdateTargetUpsertRequest({
+    this.label,
+    this.supported,
+    this.enabled,
+    this.deliveryKind,
+    this.updateStandard,
+    this.provider,
+    this.manifestUrl,
+    this.channel,
+    this.allowedChannels,
+    this.currentVersion,
+    this.versionCode,
+    this.downloadUrl,
+    this.storeUrl,
+    this.minOsVersion,
+    this.sha256,
+    this.sha512,
+    this.sizeBytes,
+    this.minimumSupportedVersion,
+    this.forceUpdate,
+    this.allowPrerelease,
+    this.allowDowngrade,
+    this.requireSignature,
+    this.checkIntervalMinutes,
+    this.rolloutPercentage,
+    this.releaseNotesUrl
+  });
+
+  factory UpdateTargetUpsertRequest.fromJson(Map<String, dynamic> json) {
+    return UpdateTargetUpsertRequest(
+      label: json['label']?.toString(),
+      supported: json['supported'] is bool ? json['supported'] : null,
+      enabled: json['enabled'] is bool ? json['enabled'] : null,
+      deliveryKind: json['deliveryKind']?.toString(),
+      updateStandard: json['updateStandard']?.toString(),
+      provider: json['provider']?.toString(),
+      manifestUrl: json['manifestUrl']?.toString(),
+      channel: json['channel']?.toString(),
+      allowedChannels: (() {
+        final list = _sdkworkAsList(json['allowedChannels']);
+        if (list == null) {
+          return null;
+        }
+        return list
+            .map((item) => item?.toString())
+            .whereType<String>()
+            .toList();
+      })(),
+      currentVersion: json['currentVersion']?.toString(),
+      versionCode: json['versionCode']?.toString(),
+      downloadUrl: json['downloadUrl']?.toString(),
+      storeUrl: json['storeUrl']?.toString(),
+      minOsVersion: json['minOsVersion']?.toString(),
+      sha256: json['sha256']?.toString(),
+      sha512: json['sha512']?.toString(),
+      sizeBytes: json['sizeBytes']?.toString(),
+      minimumSupportedVersion: json['minimumSupportedVersion']?.toString(),
+      forceUpdate: json['forceUpdate'] is bool ? json['forceUpdate'] : null,
+      allowPrerelease: json['allowPrerelease'] is bool ? json['allowPrerelease'] : null,
+      allowDowngrade: json['allowDowngrade'] is bool ? json['allowDowngrade'] : null,
+      requireSignature: json['requireSignature'] is bool ? json['requireSignature'] : null,
+      checkIntervalMinutes: json['checkIntervalMinutes'] is int ? json['checkIntervalMinutes'] : null,
+      rolloutPercentage: json['rolloutPercentage'] is int ? json['rolloutPercentage'] : null,
+      releaseNotesUrl: json['releaseNotesUrl']?.toString()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'label': label,
+      'supported': supported,
+      'enabled': enabled,
+      'deliveryKind': deliveryKind,
+      'updateStandard': updateStandard,
+      'provider': provider,
+      'manifestUrl': manifestUrl,
+      'channel': channel,
+      'allowedChannels': allowedChannels?.map((item) => item).toList(),
+      'currentVersion': currentVersion,
+      'versionCode': versionCode,
+      'downloadUrl': downloadUrl,
+      'storeUrl': storeUrl,
+      'minOsVersion': minOsVersion,
+      'sha256': sha256,
+      'sha512': sha512,
+      'sizeBytes': sizeBytes,
+      'minimumSupportedVersion': minimumSupportedVersion,
+      'forceUpdate': forceUpdate,
+      'allowPrerelease': allowPrerelease,
+      'allowDowngrade': allowDowngrade,
+      'requireSignature': requireSignature,
+      'checkIntervalMinutes': checkIntervalMinutes,
+      'rolloutPercentage': rolloutPercentage,
+      'releaseNotesUrl': releaseNotesUrl,
+    };
+  }
+}
+
+class UpdateReleaseResponse {
+  final String id;
+  final String version;
+  final String? versionCode;
+  final String channel;
+  final String? releaseNotes;
+  final String? releaseNotesUrl;
+  final String? downloadUrl;
+  final String? manifestUrl;
+  final String? sha256;
+  final String? sha512;
+  final String? sizeBytes;
+  final int rolloutPercentage;
+  final String? minimumSupportedVersion;
+  final bool mandatory;
+  final String status;
+  final String publishedAt;
+  final String? publishedBy;
+
+  UpdateReleaseResponse({
+    required this.id,
+    required this.version,
+    this.versionCode,
+    required this.channel,
+    this.releaseNotes,
+    this.releaseNotesUrl,
+    this.downloadUrl,
+    this.manifestUrl,
+    this.sha256,
+    this.sha512,
+    this.sizeBytes,
+    required this.rolloutPercentage,
+    this.minimumSupportedVersion,
+    required this.mandatory,
+    required this.status,
+    required this.publishedAt,
+    this.publishedBy
+  });
+
+  factory UpdateReleaseResponse.fromJson(Map<String, dynamic> json) {
+    return UpdateReleaseResponse(
+      id: (() {
+        final value = json['id']?.toString();
+        if (value == null) {
+          throw FormatException('UpdateReleaseResponse.id is required');
+        }
+        return value;
+      })(),
+      version: (() {
+        final value = json['version']?.toString();
+        if (value == null) {
+          throw FormatException('UpdateReleaseResponse.version is required');
+        }
+        return value;
+      })(),
+      versionCode: json['versionCode']?.toString(),
+      channel: (() {
+        final value = json['channel']?.toString();
+        if (value == null) {
+          throw FormatException('UpdateReleaseResponse.channel is required');
+        }
+        return value;
+      })(),
+      releaseNotes: json['releaseNotes']?.toString(),
+      releaseNotesUrl: json['releaseNotesUrl']?.toString(),
+      downloadUrl: json['downloadUrl']?.toString(),
+      manifestUrl: json['manifestUrl']?.toString(),
+      sha256: json['sha256']?.toString(),
+      sha512: json['sha512']?.toString(),
+      sizeBytes: json['sizeBytes']?.toString(),
+      rolloutPercentage: (() {
+        final value = json['rolloutPercentage'];
+        if (value is! int) {
+          throw FormatException('UpdateReleaseResponse.rolloutPercentage is required');
+        }
+        return value;
+      })(),
+      minimumSupportedVersion: json['minimumSupportedVersion']?.toString(),
+      mandatory: (() {
+        final value = json['mandatory'];
+        if (value is! bool) {
+          throw FormatException('UpdateReleaseResponse.mandatory is required');
+        }
+        return value;
+      })(),
+      status: (() {
+        final value = json['status']?.toString();
+        if (value == null) {
+          throw FormatException('UpdateReleaseResponse.status is required');
+        }
+        return value;
+      })(),
+      publishedAt: (() {
+        final value = json['publishedAt']?.toString();
+        if (value == null) {
+          throw FormatException('UpdateReleaseResponse.publishedAt is required');
+        }
+        return value;
+      })(),
+      publishedBy: json['publishedBy']?.toString()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'id': id,
+      'version': version,
+      'versionCode': versionCode,
+      'channel': channel,
+      'releaseNotes': releaseNotes,
+      'releaseNotesUrl': releaseNotesUrl,
+      'downloadUrl': downloadUrl,
+      'manifestUrl': manifestUrl,
+      'sha256': sha256,
+      'sha512': sha512,
+      'sizeBytes': sizeBytes,
+      'rolloutPercentage': rolloutPercentage,
+      'minimumSupportedVersion': minimumSupportedVersion,
+      'mandatory': mandatory,
+      'status': status,
+      'publishedAt': publishedAt,
+      'publishedBy': publishedBy,
+    };
+  }
+}
+
+class UpdateReleasePublishRequest {
+  final String version;
+  final String? versionCode;
+  final String? channel;
+  final String? releaseNotes;
+  final String? releaseNotesUrl;
+  final String? downloadUrl;
+  final String? manifestUrl;
+  final String? sha256;
+  final String? sha512;
+  final String? sizeBytes;
+  final int? rolloutPercentage;
+  final String? minimumSupportedVersion;
+  final bool? mandatory;
+
+  UpdateReleasePublishRequest({
+    required this.version,
+    this.versionCode,
+    this.channel,
+    this.releaseNotes,
+    this.releaseNotesUrl,
+    this.downloadUrl,
+    this.manifestUrl,
+    this.sha256,
+    this.sha512,
+    this.sizeBytes,
+    this.rolloutPercentage,
+    this.minimumSupportedVersion,
+    this.mandatory
+  });
+
+  factory UpdateReleasePublishRequest.fromJson(Map<String, dynamic> json) {
+    return UpdateReleasePublishRequest(
+      version: (() {
+        final value = json['version']?.toString();
+        if (value == null) {
+          throw FormatException('UpdateReleasePublishRequest.version is required');
+        }
+        return value;
+      })(),
+      versionCode: json['versionCode']?.toString(),
+      channel: json['channel']?.toString(),
+      releaseNotes: json['releaseNotes']?.toString(),
+      releaseNotesUrl: json['releaseNotesUrl']?.toString(),
+      downloadUrl: json['downloadUrl']?.toString(),
+      manifestUrl: json['manifestUrl']?.toString(),
+      sha256: json['sha256']?.toString(),
+      sha512: json['sha512']?.toString(),
+      sizeBytes: json['sizeBytes']?.toString(),
+      rolloutPercentage: json['rolloutPercentage'] is int ? json['rolloutPercentage'] : null,
+      minimumSupportedVersion: json['minimumSupportedVersion']?.toString(),
+      mandatory: json['mandatory'] is bool ? json['mandatory'] : null
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'version': version,
+      'versionCode': versionCode,
+      'channel': channel,
+      'releaseNotes': releaseNotes,
+      'releaseNotesUrl': releaseNotesUrl,
+      'downloadUrl': downloadUrl,
+      'manifestUrl': manifestUrl,
+      'sha256': sha256,
+      'sha512': sha512,
+      'sizeBytes': sizeBytes,
+      'rolloutPercentage': rolloutPercentage,
+      'minimumSupportedVersion': minimumSupportedVersion,
+      'mandatory': mandatory,
+    };
+  }
+}
+
+class UpdateReleaseRollbackRequest {
+  final String? version;
+  final String? releaseNotes;
+
+  UpdateReleaseRollbackRequest({
+    this.version,
+    this.releaseNotes
+  });
+
+  factory UpdateReleaseRollbackRequest.fromJson(Map<String, dynamic> json) {
+    return UpdateReleaseRollbackRequest(
+      version: json['version']?.toString(),
+      releaseNotes: json['releaseNotes']?.toString()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'version': version,
+      'releaseNotes': releaseNotes,
+    };
+  }
+}
+
+class UpdateRolloutRequest {
+  final int? rolloutPercentage;
+  final String? state;
+
+  UpdateRolloutRequest({
+    this.rolloutPercentage,
+    this.state
+  });
+
+  factory UpdateRolloutRequest.fromJson(Map<String, dynamic> json) {
+    return UpdateRolloutRequest(
+      rolloutPercentage: json['rolloutPercentage'] is int ? json['rolloutPercentage'] : null,
+      state: json['state']?.toString()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'rolloutPercentage': rolloutPercentage,
+      'state': state,
+    };
+  }
+}
+
+class UpdatePlatformSummaryResponse {
+  final String platform;
+  final int targetCount;
+  final int publishedCount;
+  final String? currentVersion;
+  final String rolloutState;
+  final int rolloutPercentage;
+  final bool supported;
+
+  UpdatePlatformSummaryResponse({
+    required this.platform,
+    required this.targetCount,
+    required this.publishedCount,
+    this.currentVersion,
+    required this.rolloutState,
+    required this.rolloutPercentage,
+    required this.supported
+  });
+
+  factory UpdatePlatformSummaryResponse.fromJson(Map<String, dynamic> json) {
+    return UpdatePlatformSummaryResponse(
+      platform: (() {
+        final value = json['platform']?.toString();
+        if (value == null) {
+          throw FormatException('UpdatePlatformSummaryResponse.platform is required');
+        }
+        return value;
+      })(),
+      targetCount: (() {
+        final value = json['targetCount'];
+        if (value is! int) {
+          throw FormatException('UpdatePlatformSummaryResponse.targetCount is required');
+        }
+        return value;
+      })(),
+      publishedCount: (() {
+        final value = json['publishedCount'];
+        if (value is! int) {
+          throw FormatException('UpdatePlatformSummaryResponse.publishedCount is required');
+        }
+        return value;
+      })(),
+      currentVersion: json['currentVersion']?.toString(),
+      rolloutState: (() {
+        final value = json['rolloutState']?.toString();
+        if (value == null) {
+          throw FormatException('UpdatePlatformSummaryResponse.rolloutState is required');
+        }
+        return value;
+      })(),
+      rolloutPercentage: (() {
+        final value = json['rolloutPercentage'];
+        if (value is! int) {
+          throw FormatException('UpdatePlatformSummaryResponse.rolloutPercentage is required');
+        }
+        return value;
+      })(),
+      supported: (() {
+        final value = json['supported'];
+        if (value is! bool) {
+          throw FormatException('UpdatePlatformSummaryResponse.supported is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'platform': platform,
+      'targetCount': targetCount,
+      'publishedCount': publishedCount,
+      'currentVersion': currentVersion,
+      'rolloutState': rolloutState,
+      'rolloutPercentage': rolloutPercentage,
+      'supported': supported,
+    };
+  }
+}
+
+class UpdateAppSummaryResponse {
+  final String appId;
+  final int targetCount;
+  final int publishedCount;
+  final List<String> missingPlatforms;
+  final List<UpdatePlatformSummaryResponse> platforms;
+
+  UpdateAppSummaryResponse({
+    required this.appId,
+    required this.targetCount,
+    required this.publishedCount,
+    required this.missingPlatforms,
+    required this.platforms
+  });
+
+  factory UpdateAppSummaryResponse.fromJson(Map<String, dynamic> json) {
+    return UpdateAppSummaryResponse(
+      appId: (() {
+        final value = json['appId']?.toString();
+        if (value == null) {
+          throw FormatException('UpdateAppSummaryResponse.appId is required');
+        }
+        return value;
+      })(),
+      targetCount: (() {
+        final value = json['targetCount'];
+        if (value is! int) {
+          throw FormatException('UpdateAppSummaryResponse.targetCount is required');
+        }
+        return value;
+      })(),
+      publishedCount: (() {
+        final value = json['publishedCount'];
+        if (value is! int) {
+          throw FormatException('UpdateAppSummaryResponse.publishedCount is required');
+        }
+        return value;
+      })(),
+      missingPlatforms: (() {
+        final list = _sdkworkAsList(json['missingPlatforms']);
+        if (list == null) {
+          throw FormatException('UpdateAppSummaryResponse.missingPlatforms is required');
+        }
+        return list
+            .map((item) => item?.toString())
+            .whereType<String>()
+            .toList();
+      })(),
+      platforms: (() {
+        final list = _sdkworkAsList(json['platforms']);
+        if (list == null) {
+          throw FormatException('UpdateAppSummaryResponse.platforms is required');
+        }
+        return list
+            .map((item) => (() {
+        final map = _sdkworkAsMap(item);
+        return map == null ? null : UpdatePlatformSummaryResponse.fromJson(map);
+      })())
+            .whereType<UpdatePlatformSummaryResponse>()
+            .toList();
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'appId': appId,
+      'targetCount': targetCount,
+      'publishedCount': publishedCount,
+      'missingPlatforms': missingPlatforms.map((item) => item).toList(),
+      'platforms': platforms.map((item) => item.toJson()).toList(),
+    };
+  }
+}
+
+class UpdateTargetDocument {
+  final String schemaVersion;
+  final String productKey;
+  final String appId;
+  final String platform;
+  final String architecture;
+  final bool supported;
+  final bool enabled;
+  final String deliveryKind;
+  final String updateStandard;
+  final String provider;
+  final String channel;
+  final List<String> allowedChannels;
+  final String? currentVersion;
+  final String? versionCode;
+  final String? releaseNotes;
+  final String? releaseNotesUrl;
+  final String? downloadUrl;
+  final String? manifestUrl;
+  final String? storeUrl;
+  final String? minOsVersion;
+  final String? sha256;
+  final String? sizeBytes;
+  final String? minimumSupportedVersion;
+  final bool forceUpdate;
+  final bool allowPrerelease;
+  final bool allowDowngrade;
+  final int checkIntervalMinutes;
+  final int rolloutPercentage;
+  final String rolloutState;
+  final String? publishedAt;
+  final String revision;
+
+  UpdateTargetDocument({
+    required this.schemaVersion,
+    required this.productKey,
+    required this.appId,
+    required this.platform,
+    required this.architecture,
+    required this.supported,
+    required this.enabled,
+    required this.deliveryKind,
+    required this.updateStandard,
+    required this.provider,
+    required this.channel,
+    required this.allowedChannels,
+    this.currentVersion,
+    this.versionCode,
+    this.releaseNotes,
+    this.releaseNotesUrl,
+    this.downloadUrl,
+    this.manifestUrl,
+    this.storeUrl,
+    this.minOsVersion,
+    this.sha256,
+    this.sizeBytes,
+    this.minimumSupportedVersion,
+    required this.forceUpdate,
+    required this.allowPrerelease,
+    required this.allowDowngrade,
+    required this.checkIntervalMinutes,
+    required this.rolloutPercentage,
+    required this.rolloutState,
+    this.publishedAt,
+    required this.revision
+  });
+
+  factory UpdateTargetDocument.fromJson(Map<String, dynamic> json) {
+    return UpdateTargetDocument(
+      schemaVersion: (() {
+        final value = json['schemaVersion']?.toString();
+        if (value == null) {
+          throw FormatException('UpdateTargetDocument.schemaVersion is required');
+        }
+        return value;
+      })(),
+      productKey: (() {
+        final value = json['productKey']?.toString();
+        if (value == null) {
+          throw FormatException('UpdateTargetDocument.productKey is required');
+        }
+        return value;
+      })(),
+      appId: (() {
+        final value = json['appId']?.toString();
+        if (value == null) {
+          throw FormatException('UpdateTargetDocument.appId is required');
+        }
+        return value;
+      })(),
+      platform: (() {
+        final value = json['platform']?.toString();
+        if (value == null) {
+          throw FormatException('UpdateTargetDocument.platform is required');
+        }
+        return value;
+      })(),
+      architecture: (() {
+        final value = json['architecture']?.toString();
+        if (value == null) {
+          throw FormatException('UpdateTargetDocument.architecture is required');
+        }
+        return value;
+      })(),
+      supported: (() {
+        final value = json['supported'];
+        if (value is! bool) {
+          throw FormatException('UpdateTargetDocument.supported is required');
+        }
+        return value;
+      })(),
+      enabled: (() {
+        final value = json['enabled'];
+        if (value is! bool) {
+          throw FormatException('UpdateTargetDocument.enabled is required');
+        }
+        return value;
+      })(),
+      deliveryKind: (() {
+        final value = json['deliveryKind']?.toString();
+        if (value == null) {
+          throw FormatException('UpdateTargetDocument.deliveryKind is required');
+        }
+        return value;
+      })(),
+      updateStandard: (() {
+        final value = json['updateStandard']?.toString();
+        if (value == null) {
+          throw FormatException('UpdateTargetDocument.updateStandard is required');
+        }
+        return value;
+      })(),
+      provider: (() {
+        final value = json['provider']?.toString();
+        if (value == null) {
+          throw FormatException('UpdateTargetDocument.provider is required');
+        }
+        return value;
+      })(),
+      channel: (() {
+        final value = json['channel']?.toString();
+        if (value == null) {
+          throw FormatException('UpdateTargetDocument.channel is required');
+        }
+        return value;
+      })(),
+      allowedChannels: (() {
+        final list = _sdkworkAsList(json['allowedChannels']);
+        if (list == null) {
+          throw FormatException('UpdateTargetDocument.allowedChannels is required');
+        }
+        return list
+            .map((item) => item?.toString())
+            .whereType<String>()
+            .toList();
+      })(),
+      currentVersion: json['currentVersion']?.toString(),
+      versionCode: json['versionCode']?.toString(),
+      releaseNotes: json['releaseNotes']?.toString(),
+      releaseNotesUrl: json['releaseNotesUrl']?.toString(),
+      downloadUrl: json['downloadUrl']?.toString(),
+      manifestUrl: json['manifestUrl']?.toString(),
+      storeUrl: json['storeUrl']?.toString(),
+      minOsVersion: json['minOsVersion']?.toString(),
+      sha256: json['sha256']?.toString(),
+      sizeBytes: json['sizeBytes']?.toString(),
+      minimumSupportedVersion: json['minimumSupportedVersion']?.toString(),
+      forceUpdate: (() {
+        final value = json['forceUpdate'];
+        if (value is! bool) {
+          throw FormatException('UpdateTargetDocument.forceUpdate is required');
+        }
+        return value;
+      })(),
+      allowPrerelease: (() {
+        final value = json['allowPrerelease'];
+        if (value is! bool) {
+          throw FormatException('UpdateTargetDocument.allowPrerelease is required');
+        }
+        return value;
+      })(),
+      allowDowngrade: (() {
+        final value = json['allowDowngrade'];
+        if (value is! bool) {
+          throw FormatException('UpdateTargetDocument.allowDowngrade is required');
+        }
+        return value;
+      })(),
+      checkIntervalMinutes: (() {
+        final value = json['checkIntervalMinutes'];
+        if (value is! int) {
+          throw FormatException('UpdateTargetDocument.checkIntervalMinutes is required');
+        }
+        return value;
+      })(),
+      rolloutPercentage: (() {
+        final value = json['rolloutPercentage'];
+        if (value is! int) {
+          throw FormatException('UpdateTargetDocument.rolloutPercentage is required');
+        }
+        return value;
+      })(),
+      rolloutState: (() {
+        final value = json['rolloutState']?.toString();
+        if (value == null) {
+          throw FormatException('UpdateTargetDocument.rolloutState is required');
+        }
+        return value;
+      })(),
+      publishedAt: json['publishedAt']?.toString(),
+      revision: (() {
+        final value = json['revision']?.toString();
+        if (value == null) {
+          throw FormatException('UpdateTargetDocument.revision is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'schemaVersion': schemaVersion,
+      'productKey': productKey,
+      'appId': appId,
+      'platform': platform,
+      'architecture': architecture,
+      'supported': supported,
+      'enabled': enabled,
+      'deliveryKind': deliveryKind,
+      'updateStandard': updateStandard,
+      'provider': provider,
+      'channel': channel,
+      'allowedChannels': allowedChannels.map((item) => item).toList(),
+      'currentVersion': currentVersion,
+      'versionCode': versionCode,
+      'releaseNotes': releaseNotes,
+      'releaseNotesUrl': releaseNotesUrl,
+      'downloadUrl': downloadUrl,
+      'manifestUrl': manifestUrl,
+      'storeUrl': storeUrl,
+      'minOsVersion': minOsVersion,
+      'sha256': sha256,
+      'sizeBytes': sizeBytes,
+      'minimumSupportedVersion': minimumSupportedVersion,
+      'forceUpdate': forceUpdate,
+      'allowPrerelease': allowPrerelease,
+      'allowDowngrade': allowDowngrade,
+      'checkIntervalMinutes': checkIntervalMinutes,
+      'rolloutPercentage': rolloutPercentage,
+      'rolloutState': rolloutState,
+      'publishedAt': publishedAt,
+      'revision': revision,
+    };
+  }
+}
+
 class ScaffoldCategoryResponse {
   final String id;
   final String categoryKey;
@@ -5733,6 +6795,45 @@ class SdkWorkApiResponse {
   }
 }
 
+class SdkWorkPageData {
+  final List<Map<String, dynamic>> items;
+  final PageInfo pageInfo;
+
+  SdkWorkPageData({
+    required this.items,
+    required this.pageInfo
+  });
+
+  factory SdkWorkPageData.fromJson(Map<String, dynamic> json) {
+    return SdkWorkPageData(
+      items: (() {
+        final list = _sdkworkAsList(json['items']);
+        if (list == null) {
+          throw FormatException('SdkWorkPageData.items is required');
+        }
+        return list
+            .map((item) => _sdkworkAsMap(item))
+            .whereType<Map<String, dynamic>>()
+            .toList();
+      })(),
+      pageInfo: (() {
+        final map = _sdkworkAsMap(json['pageInfo']);
+        if (map == null) {
+          throw FormatException('SdkWorkPageData.pageInfo is required');
+        }
+        return PageInfo.fromJson(map);
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'items': items.map((item) => item).toList(),
+      'pageInfo': pageInfo.toJson(),
+    };
+  }
+}
+
 class PageInfo {
   final String mode;
   final int? page;
@@ -7766,6 +8867,7 @@ class RegisterPackageRequest {
   final String packageSizeBytes;
   final String checksumSha256;
   final String manifestSha256;
+  final String? runtimeReference;
   final String driveNodeId;
   final String? driveNodeVersionId;
   final String? driveSpaceId;
@@ -7784,6 +8886,7 @@ class RegisterPackageRequest {
     required this.packageSizeBytes,
     required this.checksumSha256,
     required this.manifestSha256,
+    this.runtimeReference,
     required this.driveNodeId,
     this.driveNodeVersionId,
     this.driveSpaceId,
@@ -7846,6 +8949,7 @@ class RegisterPackageRequest {
         }
         return value;
       })(),
+      runtimeReference: json['runtimeReference']?.toString(),
       driveNodeId: (() {
         final value = json['driveNodeId']?.toString();
         if (value == null) {
@@ -7882,6 +8986,7 @@ class RegisterPackageRequest {
       'packageSizeBytes': packageSizeBytes,
       'checksumSha256': checksumSha256,
       'manifestSha256': manifestSha256,
+      'runtimeReference': runtimeReference,
       'driveNodeId': driveNodeId,
       'driveNodeVersionId': driveNodeVersionId,
       'driveSpaceId': driveSpaceId,
@@ -7905,6 +9010,7 @@ class PackageResponse {
   final String packageSizeBytes;
   final String checksumSha256;
   final String manifestSha256;
+  final String? runtimeReference;
   final String? driveNodeId;
   final String? driveNodeVersionId;
   final String? signingIdentityId;
@@ -7925,6 +9031,7 @@ class PackageResponse {
     required this.packageSizeBytes,
     required this.checksumSha256,
     required this.manifestSha256,
+    this.runtimeReference,
     this.driveNodeId,
     this.driveNodeVersionId,
     this.signingIdentityId,
@@ -8001,6 +9108,7 @@ class PackageResponse {
         }
         return value;
       })(),
+      runtimeReference: json['runtimeReference']?.toString(),
       driveNodeId: json['driveNodeId']?.toString(),
       driveNodeVersionId: json['driveNodeVersionId']?.toString(),
       signingIdentityId: json['signingIdentityId']?.toString(),
@@ -8057,6 +9165,7 @@ class PackageResponse {
       'packageSizeBytes': packageSizeBytes,
       'checksumSha256': checksumSha256,
       'manifestSha256': manifestSha256,
+      'runtimeReference': runtimeReference,
       'driveNodeId': driveNodeId,
       'driveNodeVersionId': driveNodeVersionId,
       'signingIdentityId': signingIdentityId,
@@ -9167,6 +10276,784 @@ class AppDeploymentResponse {
       'createdAt': createdAt,
       'updatedAt': updatedAt,
       'version': version,
+    };
+  }
+}
+
+class VmDeploymentDispatchRequest {
+  final String subjectId;
+  final String? projectId;
+  final String taskId;
+  final String operationId;
+  final String idempotencyKey;
+  final String fencingGeneration;
+  final String deadlineUnixMs;
+  final String runtimeProfile;
+
+  VmDeploymentDispatchRequest({
+    required this.subjectId,
+    this.projectId,
+    required this.taskId,
+    required this.operationId,
+    required this.idempotencyKey,
+    required this.fencingGeneration,
+    required this.deadlineUnixMs,
+    required this.runtimeProfile
+  });
+
+  factory VmDeploymentDispatchRequest.fromJson(Map<String, dynamic> json) {
+    return VmDeploymentDispatchRequest(
+      subjectId: (() {
+        final value = json['subjectId']?.toString();
+        if (value == null) {
+          throw FormatException('VmDeploymentDispatchRequest.subjectId is required');
+        }
+        return value;
+      })(),
+      projectId: json['projectId']?.toString(),
+      taskId: (() {
+        final value = json['taskId']?.toString();
+        if (value == null) {
+          throw FormatException('VmDeploymentDispatchRequest.taskId is required');
+        }
+        return value;
+      })(),
+      operationId: (() {
+        final value = json['operationId']?.toString();
+        if (value == null) {
+          throw FormatException('VmDeploymentDispatchRequest.operationId is required');
+        }
+        return value;
+      })(),
+      idempotencyKey: (() {
+        final value = json['idempotencyKey']?.toString();
+        if (value == null) {
+          throw FormatException('VmDeploymentDispatchRequest.idempotencyKey is required');
+        }
+        return value;
+      })(),
+      fencingGeneration: (() {
+        final value = json['fencingGeneration']?.toString();
+        if (value == null) {
+          throw FormatException('VmDeploymentDispatchRequest.fencingGeneration is required');
+        }
+        return value;
+      })(),
+      deadlineUnixMs: (() {
+        final value = json['deadlineUnixMs']?.toString();
+        if (value == null) {
+          throw FormatException('VmDeploymentDispatchRequest.deadlineUnixMs is required');
+        }
+        return value;
+      })(),
+      runtimeProfile: (() {
+        final value = json['runtimeProfile']?.toString();
+        if (value == null) {
+          throw FormatException('VmDeploymentDispatchRequest.runtimeProfile is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'subjectId': subjectId,
+      'projectId': projectId,
+      'taskId': taskId,
+      'operationId': operationId,
+      'idempotencyKey': idempotencyKey,
+      'fencingGeneration': fencingGeneration,
+      'deadlineUnixMs': deadlineUnixMs,
+      'runtimeProfile': runtimeProfile,
+    };
+  }
+}
+
+class VmDeploymentArtifactTarget {
+  final String appId;
+  final String platformTargetId;
+  final String deploymentId;
+  final String releaseId;
+  final String packageId;
+  final String packageFormat;
+  final String runtimeProfile;
+  final String driveNodeId;
+  final String driveNodeVersionId;
+  final String? driveSpaceId;
+  final String digestSha256;
+  final String manifestSha256;
+  final String? runtimeReference;
+  final String contentLengthBytes;
+
+  VmDeploymentArtifactTarget({
+    required this.appId,
+    required this.platformTargetId,
+    required this.deploymentId,
+    required this.releaseId,
+    required this.packageId,
+    required this.packageFormat,
+    required this.runtimeProfile,
+    required this.driveNodeId,
+    required this.driveNodeVersionId,
+    this.driveSpaceId,
+    required this.digestSha256,
+    required this.manifestSha256,
+    this.runtimeReference,
+    required this.contentLengthBytes
+  });
+
+  factory VmDeploymentArtifactTarget.fromJson(Map<String, dynamic> json) {
+    return VmDeploymentArtifactTarget(
+      appId: (() {
+        final value = json['appId']?.toString();
+        if (value == null) {
+          throw FormatException('VmDeploymentArtifactTarget.appId is required');
+        }
+        return value;
+      })(),
+      platformTargetId: (() {
+        final value = json['platformTargetId']?.toString();
+        if (value == null) {
+          throw FormatException('VmDeploymentArtifactTarget.platformTargetId is required');
+        }
+        return value;
+      })(),
+      deploymentId: (() {
+        final value = json['deploymentId']?.toString();
+        if (value == null) {
+          throw FormatException('VmDeploymentArtifactTarget.deploymentId is required');
+        }
+        return value;
+      })(),
+      releaseId: (() {
+        final value = json['releaseId']?.toString();
+        if (value == null) {
+          throw FormatException('VmDeploymentArtifactTarget.releaseId is required');
+        }
+        return value;
+      })(),
+      packageId: (() {
+        final value = json['packageId']?.toString();
+        if (value == null) {
+          throw FormatException('VmDeploymentArtifactTarget.packageId is required');
+        }
+        return value;
+      })(),
+      packageFormat: (() {
+        final value = json['packageFormat']?.toString();
+        if (value == null) {
+          throw FormatException('VmDeploymentArtifactTarget.packageFormat is required');
+        }
+        return value;
+      })(),
+      runtimeProfile: (() {
+        final value = json['runtimeProfile']?.toString();
+        if (value == null) {
+          throw FormatException('VmDeploymentArtifactTarget.runtimeProfile is required');
+        }
+        return value;
+      })(),
+      driveNodeId: (() {
+        final value = json['driveNodeId']?.toString();
+        if (value == null) {
+          throw FormatException('VmDeploymentArtifactTarget.driveNodeId is required');
+        }
+        return value;
+      })(),
+      driveNodeVersionId: (() {
+        final value = json['driveNodeVersionId']?.toString();
+        if (value == null) {
+          throw FormatException('VmDeploymentArtifactTarget.driveNodeVersionId is required');
+        }
+        return value;
+      })(),
+      driveSpaceId: json['driveSpaceId']?.toString(),
+      digestSha256: (() {
+        final value = json['digestSha256']?.toString();
+        if (value == null) {
+          throw FormatException('VmDeploymentArtifactTarget.digestSha256 is required');
+        }
+        return value;
+      })(),
+      manifestSha256: (() {
+        final value = json['manifestSha256']?.toString();
+        if (value == null) {
+          throw FormatException('VmDeploymentArtifactTarget.manifestSha256 is required');
+        }
+        return value;
+      })(),
+      runtimeReference: json['runtimeReference']?.toString(),
+      contentLengthBytes: (() {
+        final value = json['contentLengthBytes']?.toString();
+        if (value == null) {
+          throw FormatException('VmDeploymentArtifactTarget.contentLengthBytes is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'appId': appId,
+      'platformTargetId': platformTargetId,
+      'deploymentId': deploymentId,
+      'releaseId': releaseId,
+      'packageId': packageId,
+      'packageFormat': packageFormat,
+      'runtimeProfile': runtimeProfile,
+      'driveNodeId': driveNodeId,
+      'driveNodeVersionId': driveNodeVersionId,
+      'driveSpaceId': driveSpaceId,
+      'digestSha256': digestSha256,
+      'manifestSha256': manifestSha256,
+      'runtimeReference': runtimeReference,
+      'contentLengthBytes': contentLengthBytes,
+    };
+  }
+}
+
+class VmArtifactReadDelegation {
+  final String issuer;
+  final String tenantId;
+  final String subjectId;
+  final String? projectId;
+  final String appId;
+  final String platformTargetId;
+  final String deploymentId;
+  final String releaseId;
+  final String packageId;
+  final String driveNodeId;
+  final String driveNodeVersionId;
+  final String format;
+  final String? runtimeReference;
+  final String digestSha256;
+  final String? manifestSha256;
+  final String operationId;
+  final String audience;
+  final String issuedAtUnixMs;
+  final String expiresAtUnixMs;
+  final String replayId;
+  final String contentLengthBytes;
+  final String signedToken;
+
+  VmArtifactReadDelegation({
+    required this.issuer,
+    required this.tenantId,
+    required this.subjectId,
+    this.projectId,
+    required this.appId,
+    required this.platformTargetId,
+    required this.deploymentId,
+    required this.releaseId,
+    required this.packageId,
+    required this.driveNodeId,
+    required this.driveNodeVersionId,
+    required this.format,
+    this.runtimeReference,
+    required this.digestSha256,
+    this.manifestSha256,
+    required this.operationId,
+    required this.audience,
+    required this.issuedAtUnixMs,
+    required this.expiresAtUnixMs,
+    required this.replayId,
+    required this.contentLengthBytes,
+    required this.signedToken
+  });
+
+  factory VmArtifactReadDelegation.fromJson(Map<String, dynamic> json) {
+    return VmArtifactReadDelegation(
+      issuer: (() {
+        final value = json['issuer']?.toString();
+        if (value == null) {
+          throw FormatException('VmArtifactReadDelegation.issuer is required');
+        }
+        return value;
+      })(),
+      tenantId: (() {
+        final value = json['tenantId']?.toString();
+        if (value == null) {
+          throw FormatException('VmArtifactReadDelegation.tenantId is required');
+        }
+        return value;
+      })(),
+      subjectId: (() {
+        final value = json['subjectId']?.toString();
+        if (value == null) {
+          throw FormatException('VmArtifactReadDelegation.subjectId is required');
+        }
+        return value;
+      })(),
+      projectId: json['projectId']?.toString(),
+      appId: (() {
+        final value = json['appId']?.toString();
+        if (value == null) {
+          throw FormatException('VmArtifactReadDelegation.appId is required');
+        }
+        return value;
+      })(),
+      platformTargetId: (() {
+        final value = json['platformTargetId']?.toString();
+        if (value == null) {
+          throw FormatException('VmArtifactReadDelegation.platformTargetId is required');
+        }
+        return value;
+      })(),
+      deploymentId: (() {
+        final value = json['deploymentId']?.toString();
+        if (value == null) {
+          throw FormatException('VmArtifactReadDelegation.deploymentId is required');
+        }
+        return value;
+      })(),
+      releaseId: (() {
+        final value = json['releaseId']?.toString();
+        if (value == null) {
+          throw FormatException('VmArtifactReadDelegation.releaseId is required');
+        }
+        return value;
+      })(),
+      packageId: (() {
+        final value = json['packageId']?.toString();
+        if (value == null) {
+          throw FormatException('VmArtifactReadDelegation.packageId is required');
+        }
+        return value;
+      })(),
+      driveNodeId: (() {
+        final value = json['driveNodeId']?.toString();
+        if (value == null) {
+          throw FormatException('VmArtifactReadDelegation.driveNodeId is required');
+        }
+        return value;
+      })(),
+      driveNodeVersionId: (() {
+        final value = json['driveNodeVersionId']?.toString();
+        if (value == null) {
+          throw FormatException('VmArtifactReadDelegation.driveNodeVersionId is required');
+        }
+        return value;
+      })(),
+      format: (() {
+        final value = json['format']?.toString();
+        if (value == null) {
+          throw FormatException('VmArtifactReadDelegation.format is required');
+        }
+        return value;
+      })(),
+      runtimeReference: json['runtimeReference']?.toString(),
+      digestSha256: (() {
+        final value = json['digestSha256']?.toString();
+        if (value == null) {
+          throw FormatException('VmArtifactReadDelegation.digestSha256 is required');
+        }
+        return value;
+      })(),
+      manifestSha256: json['manifestSha256']?.toString(),
+      operationId: (() {
+        final value = json['operationId']?.toString();
+        if (value == null) {
+          throw FormatException('VmArtifactReadDelegation.operationId is required');
+        }
+        return value;
+      })(),
+      audience: (() {
+        final value = json['audience']?.toString();
+        if (value == null) {
+          throw FormatException('VmArtifactReadDelegation.audience is required');
+        }
+        return value;
+      })(),
+      issuedAtUnixMs: (() {
+        final value = json['issuedAtUnixMs']?.toString();
+        if (value == null) {
+          throw FormatException('VmArtifactReadDelegation.issuedAtUnixMs is required');
+        }
+        return value;
+      })(),
+      expiresAtUnixMs: (() {
+        final value = json['expiresAtUnixMs']?.toString();
+        if (value == null) {
+          throw FormatException('VmArtifactReadDelegation.expiresAtUnixMs is required');
+        }
+        return value;
+      })(),
+      replayId: (() {
+        final value = json['replayId']?.toString();
+        if (value == null) {
+          throw FormatException('VmArtifactReadDelegation.replayId is required');
+        }
+        return value;
+      })(),
+      contentLengthBytes: (() {
+        final value = json['contentLengthBytes']?.toString();
+        if (value == null) {
+          throw FormatException('VmArtifactReadDelegation.contentLengthBytes is required');
+        }
+        return value;
+      })(),
+      signedToken: (() {
+        final value = json['signedToken']?.toString();
+        if (value == null) {
+          throw FormatException('VmArtifactReadDelegation.signedToken is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'issuer': issuer,
+      'tenantId': tenantId,
+      'subjectId': subjectId,
+      'projectId': projectId,
+      'appId': appId,
+      'platformTargetId': platformTargetId,
+      'deploymentId': deploymentId,
+      'releaseId': releaseId,
+      'packageId': packageId,
+      'driveNodeId': driveNodeId,
+      'driveNodeVersionId': driveNodeVersionId,
+      'format': format,
+      'runtimeReference': runtimeReference,
+      'digestSha256': digestSha256,
+      'manifestSha256': manifestSha256,
+      'operationId': operationId,
+      'audience': audience,
+      'issuedAtUnixMs': issuedAtUnixMs,
+      'expiresAtUnixMs': expiresAtUnixMs,
+      'replayId': replayId,
+      'contentLengthBytes': contentLengthBytes,
+      'signedToken': signedToken,
+    };
+  }
+}
+
+class VmDeploymentDispatchResponse {
+  final bool accepted;
+  final String tenantId;
+  final String subjectId;
+  final String? projectId;
+  final String taskId;
+  final String operationId;
+  final String idempotencyKey;
+  final String fencingGeneration;
+  final String deadlineUnixMs;
+  final VmDeploymentArtifactTarget target;
+  final VmArtifactReadDelegation artifactDelegation;
+
+  VmDeploymentDispatchResponse({
+    required this.accepted,
+    required this.tenantId,
+    required this.subjectId,
+    this.projectId,
+    required this.taskId,
+    required this.operationId,
+    required this.idempotencyKey,
+    required this.fencingGeneration,
+    required this.deadlineUnixMs,
+    required this.target,
+    required this.artifactDelegation
+  });
+
+  factory VmDeploymentDispatchResponse.fromJson(Map<String, dynamic> json) {
+    return VmDeploymentDispatchResponse(
+      accepted: (() {
+        final value = json['accepted'];
+        if (value is! bool) {
+          throw FormatException('VmDeploymentDispatchResponse.accepted is required');
+        }
+        return value;
+      })(),
+      tenantId: (() {
+        final value = json['tenantId']?.toString();
+        if (value == null) {
+          throw FormatException('VmDeploymentDispatchResponse.tenantId is required');
+        }
+        return value;
+      })(),
+      subjectId: (() {
+        final value = json['subjectId']?.toString();
+        if (value == null) {
+          throw FormatException('VmDeploymentDispatchResponse.subjectId is required');
+        }
+        return value;
+      })(),
+      projectId: json['projectId']?.toString(),
+      taskId: (() {
+        final value = json['taskId']?.toString();
+        if (value == null) {
+          throw FormatException('VmDeploymentDispatchResponse.taskId is required');
+        }
+        return value;
+      })(),
+      operationId: (() {
+        final value = json['operationId']?.toString();
+        if (value == null) {
+          throw FormatException('VmDeploymentDispatchResponse.operationId is required');
+        }
+        return value;
+      })(),
+      idempotencyKey: (() {
+        final value = json['idempotencyKey']?.toString();
+        if (value == null) {
+          throw FormatException('VmDeploymentDispatchResponse.idempotencyKey is required');
+        }
+        return value;
+      })(),
+      fencingGeneration: (() {
+        final value = json['fencingGeneration']?.toString();
+        if (value == null) {
+          throw FormatException('VmDeploymentDispatchResponse.fencingGeneration is required');
+        }
+        return value;
+      })(),
+      deadlineUnixMs: (() {
+        final value = json['deadlineUnixMs']?.toString();
+        if (value == null) {
+          throw FormatException('VmDeploymentDispatchResponse.deadlineUnixMs is required');
+        }
+        return value;
+      })(),
+      target: (() {
+        final map = _sdkworkAsMap(json['target']);
+        if (map == null) {
+          throw FormatException('VmDeploymentDispatchResponse.target is required');
+        }
+        return VmDeploymentArtifactTarget.fromJson(map);
+      })(),
+      artifactDelegation: (() {
+        final map = _sdkworkAsMap(json['artifactDelegation']);
+        if (map == null) {
+          throw FormatException('VmDeploymentDispatchResponse.artifactDelegation is required');
+        }
+        return VmArtifactReadDelegation.fromJson(map);
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'accepted': accepted,
+      'tenantId': tenantId,
+      'subjectId': subjectId,
+      'projectId': projectId,
+      'taskId': taskId,
+      'operationId': operationId,
+      'idempotencyKey': idempotencyKey,
+      'fencingGeneration': fencingGeneration,
+      'deadlineUnixMs': deadlineUnixMs,
+      'target': target.toJson(),
+      'artifactDelegation': artifactDelegation.toJson(),
+    };
+  }
+}
+
+class VmDeploymentObservationRequest {
+  final String subjectId;
+  final String? projectId;
+  final String taskId;
+  final String operationId;
+  final String idempotencyKey;
+  final String fencingGeneration;
+  final String sequence;
+  final String observationIdempotencyKey;
+  final String status;
+  final String executionRef;
+  final String resultDigestSha256;
+  final String observedAt;
+
+  VmDeploymentObservationRequest({
+    required this.subjectId,
+    this.projectId,
+    required this.taskId,
+    required this.operationId,
+    required this.idempotencyKey,
+    required this.fencingGeneration,
+    required this.sequence,
+    required this.observationIdempotencyKey,
+    required this.status,
+    required this.executionRef,
+    required this.resultDigestSha256,
+    required this.observedAt
+  });
+
+  factory VmDeploymentObservationRequest.fromJson(Map<String, dynamic> json) {
+    return VmDeploymentObservationRequest(
+      subjectId: (() {
+        final value = json['subjectId']?.toString();
+        if (value == null) {
+          throw FormatException('VmDeploymentObservationRequest.subjectId is required');
+        }
+        return value;
+      })(),
+      projectId: json['projectId']?.toString(),
+      taskId: (() {
+        final value = json['taskId']?.toString();
+        if (value == null) {
+          throw FormatException('VmDeploymentObservationRequest.taskId is required');
+        }
+        return value;
+      })(),
+      operationId: (() {
+        final value = json['operationId']?.toString();
+        if (value == null) {
+          throw FormatException('VmDeploymentObservationRequest.operationId is required');
+        }
+        return value;
+      })(),
+      idempotencyKey: (() {
+        final value = json['idempotencyKey']?.toString();
+        if (value == null) {
+          throw FormatException('VmDeploymentObservationRequest.idempotencyKey is required');
+        }
+        return value;
+      })(),
+      fencingGeneration: (() {
+        final value = json['fencingGeneration']?.toString();
+        if (value == null) {
+          throw FormatException('VmDeploymentObservationRequest.fencingGeneration is required');
+        }
+        return value;
+      })(),
+      sequence: (() {
+        final value = json['sequence']?.toString();
+        if (value == null) {
+          throw FormatException('VmDeploymentObservationRequest.sequence is required');
+        }
+        return value;
+      })(),
+      observationIdempotencyKey: (() {
+        final value = json['observationIdempotencyKey']?.toString();
+        if (value == null) {
+          throw FormatException('VmDeploymentObservationRequest.observationIdempotencyKey is required');
+        }
+        return value;
+      })(),
+      status: (() {
+        final value = json['status']?.toString();
+        if (value == null) {
+          throw FormatException('VmDeploymentObservationRequest.status is required');
+        }
+        return value;
+      })(),
+      executionRef: (() {
+        final value = json['executionRef']?.toString();
+        if (value == null) {
+          throw FormatException('VmDeploymentObservationRequest.executionRef is required');
+        }
+        return value;
+      })(),
+      resultDigestSha256: (() {
+        final value = json['resultDigestSha256']?.toString();
+        if (value == null) {
+          throw FormatException('VmDeploymentObservationRequest.resultDigestSha256 is required');
+        }
+        return value;
+      })(),
+      observedAt: (() {
+        final value = json['observedAt']?.toString();
+        if (value == null) {
+          throw FormatException('VmDeploymentObservationRequest.observedAt is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'subjectId': subjectId,
+      'projectId': projectId,
+      'taskId': taskId,
+      'operationId': operationId,
+      'idempotencyKey': idempotencyKey,
+      'fencingGeneration': fencingGeneration,
+      'sequence': sequence,
+      'observationIdempotencyKey': observationIdempotencyKey,
+      'status': status,
+      'executionRef': executionRef,
+      'resultDigestSha256': resultDigestSha256,
+      'observedAt': observedAt,
+    };
+  }
+}
+
+class VmDeploymentObservationResponse {
+  final bool accepted;
+  final AppDeploymentResponse deployment;
+  final String sequence;
+  final String executionRef;
+  final String resultDigestSha256;
+  final String observedAt;
+
+  VmDeploymentObservationResponse({
+    required this.accepted,
+    required this.deployment,
+    required this.sequence,
+    required this.executionRef,
+    required this.resultDigestSha256,
+    required this.observedAt
+  });
+
+  factory VmDeploymentObservationResponse.fromJson(Map<String, dynamic> json) {
+    return VmDeploymentObservationResponse(
+      accepted: (() {
+        final value = json['accepted'];
+        if (value is! bool) {
+          throw FormatException('VmDeploymentObservationResponse.accepted is required');
+        }
+        return value;
+      })(),
+      deployment: (() {
+        final map = _sdkworkAsMap(json['deployment']);
+        if (map == null) {
+          throw FormatException('VmDeploymentObservationResponse.deployment is required');
+        }
+        return AppDeploymentResponse.fromJson(map);
+      })(),
+      sequence: (() {
+        final value = json['sequence']?.toString();
+        if (value == null) {
+          throw FormatException('VmDeploymentObservationResponse.sequence is required');
+        }
+        return value;
+      })(),
+      executionRef: (() {
+        final value = json['executionRef']?.toString();
+        if (value == null) {
+          throw FormatException('VmDeploymentObservationResponse.executionRef is required');
+        }
+        return value;
+      })(),
+      resultDigestSha256: (() {
+        final value = json['resultDigestSha256']?.toString();
+        if (value == null) {
+          throw FormatException('VmDeploymentObservationResponse.resultDigestSha256 is required');
+        }
+        return value;
+      })(),
+      observedAt: (() {
+        final value = json['observedAt']?.toString();
+        if (value == null) {
+          throw FormatException('VmDeploymentObservationResponse.observedAt is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'accepted': accepted,
+      'deployment': deployment.toJson(),
+      'sequence': sequence,
+      'executionRef': executionRef,
+      'resultDigestSha256': resultDigestSha256,
+      'observedAt': observedAt,
     };
   }
 }
@@ -16356,6 +18243,98 @@ class DeploymentsRetrieveResponse {
   }
 }
 
+class DeploymentsVmDispatchCreateResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  DeploymentsVmDispatchCreateResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory DeploymentsVmDispatchCreateResponse.fromJson(Map<String, dynamic> json) {
+    return DeploymentsVmDispatchCreateResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('DeploymentsVmDispatchCreateResponse.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('DeploymentsVmDispatchCreateResponse.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('DeploymentsVmDispatchCreateResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class DeploymentsVmObservationsCreateResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  DeploymentsVmObservationsCreateResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory DeploymentsVmObservationsCreateResponse.fromJson(Map<String, dynamic> json) {
+    return DeploymentsVmObservationsCreateResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('DeploymentsVmObservationsCreateResponse.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('DeploymentsVmObservationsCreateResponse.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('DeploymentsVmObservationsCreateResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
 class SigningIdentitiesListResponse {
   final int code;
   final dynamic data;
@@ -18031,6 +20010,378 @@ class AppsCapabilityRevisionsRetrieveResponse {
         final value = json['traceId']?.toString();
         if (value == null) {
           throw FormatException('AppsCapabilityRevisionsRetrieveResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class UpdateConfigRetrieveResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  UpdateConfigRetrieveResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory UpdateConfigRetrieveResponse.fromJson(Map<String, dynamic> json) {
+    return UpdateConfigRetrieveResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('UpdateConfigRetrieveResponse.code is required');
+        }
+        return value;
+      })(),
+      data: json['data'],
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('UpdateConfigRetrieveResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class UpdateTargetsListResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  UpdateTargetsListResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory UpdateTargetsListResponse.fromJson(Map<String, dynamic> json) {
+    return UpdateTargetsListResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('UpdateTargetsListResponse.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('UpdateTargetsListResponse.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('UpdateTargetsListResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class UpdateTargetsSummaryRetrieveResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  UpdateTargetsSummaryRetrieveResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory UpdateTargetsSummaryRetrieveResponse.fromJson(Map<String, dynamic> json) {
+    return UpdateTargetsSummaryRetrieveResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('UpdateTargetsSummaryRetrieveResponse.code is required');
+        }
+        return value;
+      })(),
+      data: json['data'],
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('UpdateTargetsSummaryRetrieveResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class UpdateTargetsRetrieveResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  UpdateTargetsRetrieveResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory UpdateTargetsRetrieveResponse.fromJson(Map<String, dynamic> json) {
+    return UpdateTargetsRetrieveResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('UpdateTargetsRetrieveResponse.code is required');
+        }
+        return value;
+      })(),
+      data: json['data'],
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('UpdateTargetsRetrieveResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class UpdateTargetsResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  UpdateTargetsResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory UpdateTargetsResponse.fromJson(Map<String, dynamic> json) {
+    return UpdateTargetsResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('UpdateTargetsResponse.code is required');
+        }
+        return value;
+      })(),
+      data: json['data'],
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('UpdateTargetsResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class UpdateTargetsReleasesListResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  UpdateTargetsReleasesListResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory UpdateTargetsReleasesListResponse.fromJson(Map<String, dynamic> json) {
+    return UpdateTargetsReleasesListResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('UpdateTargetsReleasesListResponse.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('UpdateTargetsReleasesListResponse.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('UpdateTargetsReleasesListResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class UpdateTargetsReleasePublishResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  UpdateTargetsReleasePublishResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory UpdateTargetsReleasePublishResponse.fromJson(Map<String, dynamic> json) {
+    return UpdateTargetsReleasePublishResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('UpdateTargetsReleasePublishResponse.code is required');
+        }
+        return value;
+      })(),
+      data: json['data'],
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('UpdateTargetsReleasePublishResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class UpdateTargetsReleasesRollbackResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  UpdateTargetsReleasesRollbackResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory UpdateTargetsReleasesRollbackResponse.fromJson(Map<String, dynamic> json) {
+    return UpdateTargetsReleasesRollbackResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('UpdateTargetsReleasesRollbackResponse.code is required');
+        }
+        return value;
+      })(),
+      data: json['data'],
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('UpdateTargetsReleasesRollbackResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class UpdateTargetsRolloutPublishResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  UpdateTargetsRolloutPublishResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory UpdateTargetsRolloutPublishResponse.fromJson(Map<String, dynamic> json) {
+    return UpdateTargetsRolloutPublishResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('UpdateTargetsRolloutPublishResponse.code is required');
+        }
+        return value;
+      })(),
+      data: json['data'],
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('UpdateTargetsRolloutPublishResponse.traceId is required');
         }
         return value;
       })()

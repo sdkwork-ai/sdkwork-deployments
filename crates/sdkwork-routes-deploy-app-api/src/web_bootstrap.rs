@@ -19,7 +19,13 @@ use crate::paths;
 pub fn deploy_app_api_public_path_prefixes() -> Vec<String> {
     // The download catalog, update configuration, feed and artifact endpoints
     // are read by anonymous visitors and by desktop clients without a session.
-    vec!["/app/v3/api/downloads/".to_owned()]
+    // The application update surface is anonymous for the same reason: an
+    // installed client checks for and downloads updates before any user session
+    // exists.
+    vec![
+        "/app/v3/api/downloads/".to_owned(),
+        "/app/v3/api/updates/".to_owned(),
+    ]
 }
 
 pub fn deploy_app_api_prefixes() -> Vec<String> {

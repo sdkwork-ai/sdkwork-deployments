@@ -63,6 +63,8 @@ client.setHeader('X-Custom-Header', 'value');
 - `client.appDatabase` - app_database API
 - `client.appEnvironment` - app_environment API
 - `client.downloads` - downloads API
+- `client.updates` - updates API
+- `client.apps` - apps API
 
 ## Usage Examples
 
@@ -234,6 +236,28 @@ print(result);
 // Published download catalog rendered by the download page
 final catalogKey = 'catalogKey';
 final result = await client.downloads.downloadCatalogPublicRetrieve(catalogKey);
+print(result);
+```
+
+### updates
+```dart
+// Public update configuration for one client identity
+final params = <String, dynamic>{
+  'product_key': 'product-key',
+  'platform': 'windows',
+  'architecture': 'x64',
+  'channel': 'internal',
+  'current_version': 'current-version',
+};
+final result = await client.updates.updateConfigRetrieve(params);
+print(result);
+```
+
+### apps
+```dart
+// Per-platform update rollup rendered on the application list row
+final appId = '1';
+final result = await client.apps.updateTargetsSummaryRetrieve(appId);
 print(result);
 ```
 

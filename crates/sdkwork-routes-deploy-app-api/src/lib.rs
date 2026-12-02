@@ -8,6 +8,8 @@ pub mod http_route_manifest;
 pub mod paths;
 pub mod routes;
 pub mod scaffold_market_routes;
+pub mod update_targets_routes;
+pub mod updates_routes;
 pub mod web_bootstrap;
 
 pub use domain_certificate_manifest::domain_certificate_route_manifest;
@@ -20,6 +22,8 @@ pub use routes::{
 };
 pub use scaffold_market_routes::build_scaffold_market_router;
 pub use sdkwork_deploy_contract::{DeployAppApi, DeployAppRequestContext};
+pub use update_targets_routes::{build_update_targets_app_router, UpdateTargetsAppState};
+pub use updates_routes::{build_updates_public_router, UpdatesReadState};
 pub use web_bootstrap::{
     deploy_app_api_domain_context_injectors, deploy_app_api_prefixes,
     deploy_app_api_public_path_prefixes, wrap_router_with_web_framework_from_env,

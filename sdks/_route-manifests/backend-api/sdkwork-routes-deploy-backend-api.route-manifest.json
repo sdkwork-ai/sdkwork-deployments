@@ -1358,6 +1358,222 @@
       "apiSurface": "backend-api",
       "permission": null,
       "idempotent": true
+    },
+    {
+      "method": "GET",
+      "path": "/backend/v3/api/apps/{appId}/update_targets",
+      "operationId": "apps.updateTarget.list",
+      "tags": [
+        "updateTargets"
+      ],
+      "auth": {
+        "mode": "dual-token",
+        "required": true
+      },
+      "handler": {
+        "module": "crate::update_targets_routes",
+        "name": null
+      },
+      "ownership": {
+        "owner": "sdkwork-deploy",
+        "apiAuthority": "sdkwork-deploy-backend-api"
+      },
+      "requestContext": "WebRequestContext",
+      "apiSurface": "backend-api",
+      "permission": "deploy.apps.read",
+      "idempotent": false
+    },
+    {
+      "method": "GET",
+      "path": "/backend/v3/api/apps/{appId}/update_targets/summary",
+      "operationId": "apps.updateTargetsSummary.retrieve",
+      "tags": [
+        "updateTargets"
+      ],
+      "auth": {
+        "mode": "dual-token",
+        "required": true
+      },
+      "handler": {
+        "module": "crate::update_targets_routes",
+        "name": null
+      },
+      "ownership": {
+        "owner": "sdkwork-deploy",
+        "apiAuthority": "sdkwork-deploy-backend-api"
+      },
+      "requestContext": "WebRequestContext",
+      "apiSurface": "backend-api",
+      "permission": "deploy.apps.read",
+      "idempotent": false
+    },
+    {
+      "method": "GET",
+      "path": "/backend/v3/api/apps/{appId}/update_targets/{platform}/{architecture}",
+      "operationId": "apps.updateTarget.retrieve",
+      "tags": [
+        "updateTargets"
+      ],
+      "auth": {
+        "mode": "dual-token",
+        "required": true
+      },
+      "handler": {
+        "module": "crate::update_targets_routes",
+        "name": null
+      },
+      "ownership": {
+        "owner": "sdkwork-deploy",
+        "apiAuthority": "sdkwork-deploy-backend-api"
+      },
+      "requestContext": "WebRequestContext",
+      "apiSurface": "backend-api",
+      "permission": "deploy.apps.read",
+      "idempotent": false
+    },
+    {
+      "method": "PUT",
+      "path": "/backend/v3/api/apps/{appId}/update_targets/{platform}/{architecture}",
+      "operationId": "apps.updateTarget.update",
+      "tags": [
+        "updateTargets"
+      ],
+      "auth": {
+        "mode": "dual-token",
+        "required": true
+      },
+      "handler": {
+        "module": "crate::update_targets_routes",
+        "name": null
+      },
+      "ownership": {
+        "owner": "sdkwork-deploy",
+        "apiAuthority": "sdkwork-deploy-backend-api"
+      },
+      "requestContext": "WebRequestContext",
+      "apiSurface": "backend-api",
+      "permission": "deploy.apps.write",
+      "idempotent": true
+    },
+    {
+      "method": "DELETE",
+      "path": "/backend/v3/api/apps/{appId}/update_targets/{platform}/{architecture}",
+      "operationId": "apps.updateTarget.delete",
+      "tags": [
+        "updateTargets"
+      ],
+      "auth": {
+        "mode": "dual-token",
+        "required": true
+      },
+      "handler": {
+        "module": "crate::update_targets_routes",
+        "name": null
+      },
+      "ownership": {
+        "owner": "sdkwork-deploy",
+        "apiAuthority": "sdkwork-deploy-backend-api"
+      },
+      "requestContext": "WebRequestContext",
+      "apiSurface": "backend-api",
+      "permission": "deploy.apps.write",
+      "idempotent": false
+    },
+    {
+      "method": "GET",
+      "path": "/backend/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/releases",
+      "operationId": "apps.updateTarget.releases.list",
+      "tags": [
+        "updateTargets"
+      ],
+      "auth": {
+        "mode": "dual-token",
+        "required": true
+      },
+      "handler": {
+        "module": "crate::update_targets_routes",
+        "name": null
+      },
+      "ownership": {
+        "owner": "sdkwork-deploy",
+        "apiAuthority": "sdkwork-deploy-backend-api"
+      },
+      "requestContext": "WebRequestContext",
+      "apiSurface": "backend-api",
+      "permission": "deploy.apps.read",
+      "idempotent": false
+    },
+    {
+      "method": "POST",
+      "path": "/backend/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/releases/publish",
+      "operationId": "apps.updateTarget.releases.publish",
+      "tags": [
+        "updateTargets"
+      ],
+      "auth": {
+        "mode": "dual-token",
+        "required": true
+      },
+      "handler": {
+        "module": "crate::update_targets_routes",
+        "name": null
+      },
+      "ownership": {
+        "owner": "sdkwork-deploy",
+        "apiAuthority": "sdkwork-deploy-backend-api"
+      },
+      "requestContext": "WebRequestContext",
+      "apiSurface": "backend-api",
+      "permission": "deploy.apps.write",
+      "idempotent": true
+    },
+    {
+      "method": "POST",
+      "path": "/backend/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/releases/{version}/rollback",
+      "operationId": "apps.updateTarget.releases.rollback",
+      "tags": [
+        "updateTargets"
+      ],
+      "auth": {
+        "mode": "dual-token",
+        "required": true
+      },
+      "handler": {
+        "module": "crate::update_targets_routes",
+        "name": null
+      },
+      "ownership": {
+        "owner": "sdkwork-deploy",
+        "apiAuthority": "sdkwork-deploy-backend-api"
+      },
+      "requestContext": "WebRequestContext",
+      "apiSurface": "backend-api",
+      "permission": "deploy.apps.write",
+      "idempotent": true
+    },
+    {
+      "method": "POST",
+      "path": "/backend/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/rollout/publish",
+      "operationId": "apps.updateTargetsRollout.publish",
+      "tags": [
+        "updateTargets"
+      ],
+      "auth": {
+        "mode": "dual-token",
+        "required": true
+      },
+      "handler": {
+        "module": "crate::update_targets_routes",
+        "name": null
+      },
+      "ownership": {
+        "owner": "sdkwork-deploy",
+        "apiAuthority": "sdkwork-deploy-backend-api"
+      },
+      "requestContext": "WebRequestContext",
+      "apiSurface": "backend-api",
+      "permission": "deploy.apps.write",
+      "idempotent": true
     }
   ]
 }

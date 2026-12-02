@@ -100,7 +100,7 @@ import { DataTable, type DataTableColumn } from "@sdkwork/ui-pc-react";
 import type { AppKind, AppOwnerType, AppResponse, AppStatus, SdkworkDeployAppClient } from "@sdkwork/deployments-pc-console-core/sdk";
 import type { SdkworkDriveAppClient } from "@sdkwork/deployments-pc-console-core/sdk";
 import type { DeploymentsLocale } from "@sdkwork/deployments-pc-commons";
-import { Archive, CirclePause, CirclePlay, Globe, History, Info, Layers, Pencil, Rocket, Search, Upload, X, type LucideIcon } from "lucide-react";
+import { Archive, ArrowUpCircle, CirclePause, CirclePlay, Globe, History, Info, Layers, Pencil, Rocket, Search, Upload, X, type LucideIcon } from "lucide-react";
 import {
   publishingTranslator,
   APP_KIND_LABEL_KEYS,
@@ -124,6 +124,7 @@ import { AppDetailDrawer } from "./AppDetailDrawer.tsx";
 import { AppAvatar } from "./AppAvatar.tsx";
 import { AppDomainDialog } from "./AppDomainDialog.tsx";
 import { AppReleaseHistoryDrawer } from "./AppReleaseHistoryDrawer.tsx";
+import { AppUpdateMaintenanceDialog } from "./AppUpdateMaintenanceDialog.tsx";
 import { AppSourceSpecsDrawer } from "./AppSourceSpecsDrawer.tsx";
 import { CreateAppDialog } from "./CreateAppDialog.tsx";
 import { UploadSourceDialog } from "./UploadSourceDialog.tsx";
@@ -277,6 +278,9 @@ export function PublishingAppsPage({ deployClient, driveClient, locale, surface 
   const [editTarget, setEditTarget] = useState<AppResponse>()
   const [uploadTarget, setUploadTarget] = useState<AppResponse>()
   const [historyTarget, setHistoryTarget] = useState<AppResponse>()
+  /** 「更新维护」的当前应用。它维护的是 (平台 × 架构) 更新台账，与「发布历史」
+   * 的区别是：历史回答「发布过什么」，更新维护回答「每个平台当前给客户端什么」。 */
+  const [updateTarget, setUpdateTarget] = useState<AppResponse>()
   const [sourceSpecsTarget, setSourceSpecsTarget] = useState<AppResponse>()
   const [domainTarget, setDomainTarget] = useState<AppResponse>()
   const [detailTarget, setDetailTarget] = useState<AppResponse>()
@@ -538,6 +542,9 @@ export function PublishingAppsPage({ deployClient, driveClient, locale, surface 
       // 发布历史紧跟在「发布」之后（见文件头注释）：一次发布做完，下一个问题必然是
       // 「刚才那一版是什么、上一版是什么、退不退得回去」。
       { key: "releaseHistoryAction", icon: History, onSelect: () => { setNotice(undefined); setHistoryTarget(app) } },
+      // 更新维护紧跟「发布历史」：一次发布做完，运维要回答的下一组问题是「每个平台
+      // 的客户端现在拿到哪一版、放量多少、要不要回滚」，那正是这个入口。
+      { key: "updateMaintenanceAction", icon: ArrowUpCircle, onSelect: () => { setNotice(undefined); setUpdateTarget(app) } },
       { key: "domainSettingsAction", icon: Globe, onSelect: () => { setNotice(undefined); setDomainTarget(app) } },
       { key: "appDetailAction", icon: Info, onSelect: () => { setNotice(undefined); setDetailTarget(app) } },
       ...(app.appStatus === "ACTIVE"
@@ -826,6 +833,17 @@ export function PublishingAppsPage({ deployClient, driveClient, locale, surface 
           locale={locale}
           app={historyTarget}
           onClose={() => { setHistoryTarget(undefined); refreshList() }}
+        />
+      )}
+      {updateTarget !== undefined && (
+        // 更新维护会写发布台账与放量状态，列表上的版本/状态列要跟着走，所以关框
+        // 时刷新；与历史抽屉同一条理由。
+        <AppUpdateMaintenanceDialog
+          client={deployClient}
+          locale={locale}
+          app={updateTarget}
+          onClose={() => { setUpdateTarget(undefined); refreshList() }}
+          onChanged={(summary) => { setNotice(summary) }}
         />
       )}
       {domainTarget !== undefined && (

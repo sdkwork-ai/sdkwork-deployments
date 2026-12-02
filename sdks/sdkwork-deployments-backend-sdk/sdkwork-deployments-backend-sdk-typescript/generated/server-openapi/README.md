@@ -68,6 +68,7 @@ const client = new SdkworkDeployBackendClient({
 - `client.signingHealth` - signing_health API
 - `client.sourceEvents` - source_events API
 - `client.downloads` - downloads API
+- `client.updateTargets` - update_targets API
 
 ## Usage Examples
 
@@ -223,6 +224,14 @@ const result = await client.sourceEvents.list(params);
 ```typescript
 // List download catalogs
 const result = await client.downloads.downloadCatalog.list();
+```
+
+### update_targets
+
+```typescript
+// Per-platform update rollup rendered on the application list row
+const appId = '1';
+const result = await client.updateTargets.apps.updateTargetsSummary.retrieve(appId);
 ```
 
 ## Error Handling

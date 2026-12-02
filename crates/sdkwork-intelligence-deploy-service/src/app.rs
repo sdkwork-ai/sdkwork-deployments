@@ -2,12 +2,12 @@
 
 use async_trait::async_trait;
 use sdkwork_deploy_contract::{
-    AppDatabaseMigrationPage, AppDatabaseMigrationResponse, AppDatabaseProfilePage,
-    AppDatabaseProfileResponse, AppDeploymentPage, AppDeploymentResponse, AppDomainPage,
-    AppEnvironmentPage, AppEnvironmentResponse, AppPage, AppReleasePage, AppReleaseResponse,
-    AppRemixResponse, AppResponse, AppSourceResponse, AppSourceSpecPage, AppSourceSpecResponse,
-    BindAppSourceSpecSourceRequest, BuildPage, BuildResponse, BuildTemplatePage,
-    BuildTemplateResponse, ChannelPage, ChannelResponse, ChannelRolloutPage,
+    is_deploy_package_artifact_type, AppDatabaseMigrationPage, AppDatabaseMigrationResponse,
+    AppDatabaseProfilePage, AppDatabaseProfileResponse, AppDeploymentPage, AppDeploymentResponse,
+    AppDomainPage, AppEnvironmentPage, AppEnvironmentResponse, AppPage, AppReleasePage,
+    AppReleaseResponse, AppRemixResponse, AppResponse, AppSourceResponse, AppSourceSpecPage,
+    AppSourceSpecResponse, BindAppSourceSpecSourceRequest, BuildPage, BuildResponse,
+    BuildTemplatePage, BuildTemplateResponse, ChannelPage, ChannelResponse, ChannelRolloutPage,
     ChannelRolloutResponse, CompleteDeployUploadSessionRequest, CreateAppDatabaseMigrationRequest,
     CreateAppDatabaseProfileRequest, CreateAppDeploymentRequest, CreateAppEnvironmentRequest,
     CreateAppReleaseRequest, CreateAppRequest, CreateAppSourceSpecRequest, CreateArtifactRequest,
@@ -21,19 +21,18 @@ use sdkwork_deploy_contract::{
     PlatformTargetResponse, PromoteChannelRequest, PromoteEnvironmentRequest,
     RegisterPackageRequest, ReleaseStatus, RequestCertificateOrderRequest, SigningIdentityPage,
     SigningIdentityResponse, SourceRepositoryPage, SourceRepositoryResponse,
-    UPLOAD_SESSION_STATUS_CANCELLED, UPLOAD_SESSION_STATUS_COMPLETED,
     UpdateAppDatabaseProfileRequest, UpdateAppEnvironmentRequest, UpdateAppRemixRequest,
     UpdateAppRequest, UpdateAppSourceRequest, UpdateAppSourceSpecRequest, UpdateBuildStateRequest,
     UpdateDomainHostnameRequest, UpdateDomainZoneRequest, UsageEventPage, UsageEventQuery,
-    is_deploy_package_artifact_type,
+    UPLOAD_SESSION_STATUS_CANCELLED, UPLOAD_SESSION_STATUS_COMPLETED,
 };
 use sdkwork_deploy_drive_port::{
     DeployDriveActor, DeployDriveScope, DriveRequestCredentials, PrepareDeployUploadCommand,
 };
 
-use crate::DeployService;
 use crate::app_delivery::assert_app_reachable;
-use crate::scaffold_market_access::{ScaffoldReadAccess, scaffold_read_access};
+use crate::scaffold_market_access::{scaffold_read_access, ScaffoldReadAccess};
+use crate::DeployService;
 
 impl DeployService {
     pub(crate) fn require_tenant(context: &DeployAppRequestContext) -> DeployServiceResult<i64> {
@@ -506,11 +505,9 @@ mod domain_zone_filing_tests {
                 .and_then(|value| value.record_number.as_deref()),
             Some("ICP-1")
         );
-        assert!(
-            normalized
-                .as_ref()
-                .is_some_and(|value| value.entity_name.is_none())
-        );
+        assert!(normalized
+            .as_ref()
+            .is_some_and(|value| value.entity_name.is_none()));
         let empty = normalize_domain_zone_filing(&DomainZoneFiling::default())
             .expect("empty filing is valid");
         assert!(empty.is_none());
@@ -571,11 +568,9 @@ mod domain_zone_police_filing_tests {
             record_number: Some(" \t ".to_owned()),
             record_url: Some("  ".to_owned()),
         };
-        assert!(
-            normalize_domain_zone_police_filing(&blank)
-                .expect("blank police filing is valid")
-                .is_none()
-        );
+        assert!(normalize_domain_zone_police_filing(&blank)
+            .expect("blank police filing is valid")
+            .is_none());
         assert!(
             normalize_domain_zone_police_filing(&DomainZonePoliceFiling::default())
                 .expect("empty police filing is valid")
@@ -1342,7 +1337,7 @@ impl DeployAppApi for DeployService {
         query: &sdkwork_deploy_contract::ListCloudAccountsQuery,
     ) -> DeployServiceResult<sdkwork_deploy_contract::CloudAccountPage> {
         use sdkwork_deploy_cloud_account_port::{
-            CAPABILITY_DNS, CLOUD_ACCOUNT_SCOPES, ListCloudAccountsCommand, dns_provider,
+            dns_provider, ListCloudAccountsCommand, CAPABILITY_DNS, CLOUD_ACCOUNT_SCOPES,
         };
 
         let tenant_id = Self::require_tenant(context)?;
@@ -1432,7 +1427,7 @@ impl DeployAppApi for DeployService {
         context: &DeployAppRequestContext,
         request: &sdkwork_deploy_contract::CreateCloudAccountRequest,
     ) -> DeployServiceResult<sdkwork_deploy_contract::CloudAccountRegistrationResponse> {
-        use sdkwork_deploy_cloud_account_port::{RegisterCloudAccountCommand, dns_provider};
+        use sdkwork_deploy_cloud_account_port::{dns_provider, RegisterCloudAccountCommand};
 
         let tenant_id = Self::require_tenant(context)?;
         let display_name = crate::cloud_accounts::required_text(

@@ -342,7 +342,11 @@ pub fn cursor_page<T>(
     }
 }
 
-fn offset_page<T>(items: Vec<T>, page: i32, page_size: i32, total: i64) -> SdkWorkPageData<T> {
+/// Renders one offset page in the standard `data.items` + `data.pageInfo` shape.
+///
+/// Feature modules that carry their own list DTOs in the contract crate call this
+/// directly instead of adding a typed wrapper per collection.
+pub fn offset_page<T>(items: Vec<T>, page: i32, page_size: i32, total: i64) -> SdkWorkPageData<T> {
     let (page, page_size) = normalize_pagination(page, page_size);
     let total_pages = if page_size > 0 {
         Some(((total as f64) / page_size as f64).ceil() as i32)

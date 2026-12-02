@@ -16,3 +16,5 @@ export { UsageApi, createUsageApi } from './usage';
 export { AppDatabaseApi, createAppDatabaseApi } from './app-database';
 export { AppEnvironmentApi, createAppEnvironmentApi } from './app-environment';
 export { DownloadsApi, createDownloadsApi } from './downloads';
+export { UpdatesApi, createUpdatesApi } from './updates';
+export { AppsApi, createAppsApi } from './apps';

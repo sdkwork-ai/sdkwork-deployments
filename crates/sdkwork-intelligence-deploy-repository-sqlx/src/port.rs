@@ -2621,6 +2621,186 @@ impl DeployRepositoryPort for DeployRepository {
     > {
         self.published_download_record_by_item_repo(item_uuid).await
     }
+
+    // -- application update targets ---------------------------------------------
+
+    async fn list_update_targets(
+        &self,
+        tenant_id: Option<i64>,
+        app_id: &str,
+        platform: Option<&str>,
+        limit: i64,
+        offset: i64,
+    ) -> sdkwork_deploy_contract::DeployServiceResult<sdkwork_deploy_contract::UpdateTargetPage>
+    {
+        let app_id = self.update_app_internal_id(tenant_id, app_id).await?;
+        self.list_update_targets_repo(tenant_id, app_id, platform, limit, offset)
+            .await
+    }
+
+    async fn retrieve_update_target(
+        &self,
+        tenant_id: Option<i64>,
+        app_id: &str,
+        platform: &str,
+        architecture: &str,
+    ) -> sdkwork_deploy_contract::DeployServiceResult<sdkwork_deploy_contract::UpdateTargetDto>
+    {
+        let app_id = self.update_app_internal_id(tenant_id, app_id).await?;
+        let targets = self
+            .list_update_targets_repo(tenant_id, app_id, Some(platform), 200, 0)
+            .await?;
+        targets
+            .items
+            .into_iter()
+            .find(|target| target.architecture == architecture)
+            .ok_or_else(|| {
+                sdkwork_deploy_contract::DeployServiceError::not_found("update target not found")
+            })
+    }
+
+    async fn upsert_update_target(
+        &self,
+        tenant_id: i64,
+        operator_id: Option<i64>,
+        app_id: &str,
+        platform: &str,
+        architecture: &str,
+        request: &sdkwork_deploy_contract::UpsertUpdateTargetRequest,
+    ) -> sdkwork_deploy_contract::DeployServiceResult<sdkwork_deploy_contract::UpdateTargetDto>
+    {
+        let app_id = self.update_app_internal_id(Some(tenant_id), app_id).await?;
+        self.upsert_update_target_repo(
+            tenant_id,
+            operator_id,
+            app_id,
+            platform,
+            architecture,
+            request,
+        )
+        .await
+    }
+
+    async fn delete_update_target(
+        &self,
+        tenant_id: i64,
+        app_id: &str,
+        platform: &str,
+        architecture: &str,
+    ) -> sdkwork_deploy_contract::DeployServiceResult<()> {
+        let app_id = self.update_app_internal_id(Some(tenant_id), app_id).await?;
+        self.delete_update_target_repo(tenant_id, app_id, platform, architecture)
+            .await
+    }
+
+    async fn list_update_releases(
+        &self,
+        tenant_id: Option<i64>,
+        target_id: &str,
+        limit: i64,
+        offset: i64,
+    ) -> sdkwork_deploy_contract::DeployServiceResult<sdkwork_deploy_contract::UpdateReleasePage>
+    {
+        let target_id = self.update_target_internal_id_by_uuid(target_id).await?;
+        self.list_update_releases_repo(tenant_id, target_id, limit, offset)
+            .await
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn publish_update_release(
+        &self,
+        tenant_id: i64,
+        operator_id: Option<i64>,
+        app_id: &str,
+        platform: &str,
+        architecture: &str,
+        channel: &str,
+        request: &sdkwork_deploy_contract::PublishUpdateReleaseRequest,
+        status: &str,
+        manifest_override: Option<String>,
+    ) -> sdkwork_deploy_contract::DeployServiceResult<sdkwork_deploy_contract::UpdateReleaseDto>
+    {
+        let app_id = self.update_app_internal_id(Some(tenant_id), app_id).await?;
+        self.publish_update_release_repo(
+            tenant_id,
+            operator_id,
+            app_id,
+            platform,
+            architecture,
+            channel,
+            request,
+            status,
+            manifest_override,
+        )
+        .await
+    }
+
+    async fn rollback_update_release(
+        &self,
+        tenant_id: i64,
+        operator_id: Option<i64>,
+        app_id: &str,
+        platform: &str,
+        architecture: &str,
+        version: &str,
+        request: &sdkwork_deploy_contract::RollbackUpdateReleaseRequest,
+    ) -> sdkwork_deploy_contract::DeployServiceResult<sdkwork_deploy_contract::UpdateReleaseDto>
+    {
+        let app_id = self.update_app_internal_id(Some(tenant_id), app_id).await?;
+        self.rollback_update_release_repo(
+            tenant_id,
+            operator_id,
+            app_id,
+            platform,
+            architecture,
+            version,
+            request,
+        )
+        .await
+    }
+
+    async fn update_update_rollout(
+        &self,
+        tenant_id: i64,
+        operator_id: Option<i64>,
+        app_id: &str,
+        platform: &str,
+        architecture: &str,
+        request: &sdkwork_deploy_contract::UpdateRolloutRequest,
+    ) -> sdkwork_deploy_contract::DeployServiceResult<sdkwork_deploy_contract::UpdateTargetDto>
+    {
+        let app_id = self.update_app_internal_id(Some(tenant_id), app_id).await?;
+        self.update_update_rollout_repo(
+            tenant_id,
+            operator_id,
+            app_id,
+            platform,
+            architecture,
+            request,
+        )
+        .await
+    }
+
+    async fn update_target_counts(
+        &self,
+        tenant_id: Option<i64>,
+        app_id: &str,
+    ) -> sdkwork_deploy_contract::DeployServiceResult<Vec<(String, i64, i64, i64)>> {
+        let app_id = self.update_app_internal_id(tenant_id, app_id).await?;
+        self.update_target_counts_repo(tenant_id, app_id).await
+    }
+
+    async fn public_update_target(
+        &self,
+        product_key: &str,
+        platform: &str,
+        architecture: &str,
+    ) -> sdkwork_deploy_contract::DeployServiceResult<
+        sdkwork_intelligence_deploy_service::repository::PublishedUpdateTargetRecord,
+    > {
+        self.public_update_target_repo(product_key, platform, architecture)
+            .await
+    }
 }
 #[async_trait]
 impl DeployRuntimeAssignmentRepositoryPort for DeployRepository {

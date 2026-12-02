@@ -1,8 +1,56 @@
 import { appApiPath } from './paths';
 import type { ApiRequestOptions, HttpClient } from '../http/client';
 
-import type { AppDeploymentResponse, CreateAppDeploymentRequest, PageInfo } from '../types';
+import type { AppDeploymentResponse, CreateAppDeploymentRequest, PageInfo, VmDeploymentDispatchRequest, VmDeploymentDispatchResponse, VmDeploymentObservationRequest, VmDeploymentObservationResponse } from '../types';
 
+
+export interface DeploymentVmObservationsCreateParams {
+  idempotencyKey: string;
+}
+
+export class DeploymentVmObservationsApi {
+  private client: HttpClient;
+
+  constructor(client: HttpClient) {
+    this.client = client;
+  }
+
+
+/** Record a fenced VM deployment execution observation */
+  async create(appId: string, deploymentId: string, body: VmDeploymentObservationRequest, params: DeploymentVmObservationsCreateParams, requestOptions?: ApiRequestOptions): Promise<VmDeploymentObservationResponse> {
+    const requestHeaders = buildRequestHeaders(
+      {
+        'Idempotency-Key': { value: params.idempotencyKey, style: 'simple', explode: false },
+      },
+      {}
+    );
+    return this.client.request<VmDeploymentObservationResponse>(appApiPath(`/apps/${serializePathParameter(appId, { name: 'appId', style: 'simple', explode: false })}/deployments/${serializePathParameter(deploymentId, { name: 'deploymentId', style: 'simple', explode: false })}/vm_observations`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'POST' as any, body, contentType: 'application/json', ...(requestHeaders !== undefined ? { headers: requestHeaders } : {}), sdkworkUnwrapKind: 'item' });
+  }
+}
+
+export interface DeploymentVmDispatchCreateParams {
+  idempotencyKey: string;
+}
+
+export class DeploymentVmDispatchApi {
+  private client: HttpClient;
+
+  constructor(client: HttpClient) {
+    this.client = client;
+  }
+
+
+/** Resolve and authorize one VM deployment target */
+  async create(appId: string, deploymentId: string, body: VmDeploymentDispatchRequest, params: DeploymentVmDispatchCreateParams, requestOptions?: ApiRequestOptions): Promise<VmDeploymentDispatchResponse> {
+    const requestHeaders = buildRequestHeaders(
+      {
+        'Idempotency-Key': { value: params.idempotencyKey, style: 'simple', explode: false },
+      },
+      {}
+    );
+    return this.client.request<VmDeploymentDispatchResponse>(appApiPath(`/apps/${serializePathParameter(appId, { name: 'appId', style: 'simple', explode: false })}/deployments/${serializePathParameter(deploymentId, { name: 'deploymentId', style: 'simple', explode: false })}/vm_dispatch`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'POST' as any, body, contentType: 'application/json', ...(requestHeaders !== undefined ? { headers: requestHeaders } : {}), sdkworkUnwrapKind: 'item' });
+  }
+}
 
 export interface DeploymentListParams {
   page?: number;
@@ -15,9 +63,13 @@ export interface DeploymentCreateParams {
 
 export class DeploymentApi {
   private client: HttpClient;
+  public readonly vmDispatch: DeploymentVmDispatchApi;
+  public readonly vmObservations: DeploymentVmObservationsApi;
 
   constructor(client: HttpClient) {
     this.client = client;
+    this.vmDispatch = new DeploymentVmDispatchApi(client);
+    this.vmObservations = new DeploymentVmObservationsApi(client);
   }
 
 

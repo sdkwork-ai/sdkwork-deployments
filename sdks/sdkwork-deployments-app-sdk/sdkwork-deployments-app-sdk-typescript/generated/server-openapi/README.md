@@ -73,6 +73,8 @@ const client = new SdkworkDeployAppClient({
 - `client.appDatabase` - app_database API
 - `client.appEnvironment` - app_environment API
 - `client.downloads` - downloads API
+- `client.updates` - updates API
+- `client.apps` - apps API
 
 ## Usage Examples
 
@@ -245,6 +247,28 @@ const result = await client.appEnvironment.list(appId, params);
 // Published download catalog rendered by the download page
 const catalogKey = 'catalogKey';
 const result = await client.downloads.downloadCatalog.public.retrieve(catalogKey);
+```
+
+### updates
+
+```typescript
+// Public update configuration for one client identity
+const params = {
+  product_key: 'product_key',
+  platform: 'windows',
+  architecture: 'x64',
+  channel: 'internal',
+  current_version: 'current_version',
+};
+const result = await client.updates.updateConfig.retrieve(params);
+```
+
+### apps
+
+```typescript
+// Per-platform update rollup rendered on the application list row
+const appId = '1';
+const result = await client.apps.updateTargets.summary.retrieve(appId);
 ```
 
 ## Error Handling

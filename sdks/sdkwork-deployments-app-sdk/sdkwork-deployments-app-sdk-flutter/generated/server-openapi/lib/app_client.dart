@@ -16,6 +16,8 @@ import 'src/api/usage.dart';
 import 'src/api/app_database.dart';
 import 'src/api/app_environment.dart';
 import 'src/api/downloads.dart';
+import 'src/api/updates.dart';
+import 'src/api/apps.dart';
 
 class SdkworkAppClient {
   final HttpClient _httpClient;
@@ -36,6 +38,8 @@ class SdkworkAppClient {
   late final AppDatabaseApi appDatabase;
   late final AppEnvironmentApi appEnvironment;
   late final DownloadsApi downloads;
+  late final UpdatesApi updates;
+  late final AppsApi apps;
 
   SdkworkAppClient({
     required SdkConfig config,
@@ -56,6 +60,8 @@ class SdkworkAppClient {
     appDatabase = AppDatabaseApi(_httpClient);
     appEnvironment = AppEnvironmentApi(_httpClient);
     downloads = DownloadsApi(_httpClient);
+    updates = UpdatesApi(_httpClient);
+    apps = AppsApi(_httpClient);
   }
 
   factory SdkworkAppClient.withBaseUrl({

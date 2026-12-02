@@ -8,987 +8,811 @@ const HTTP_ROUTES: &[HttpRoute] = &[
         "/app/v3/api/domain_zones",
         "domain",
         "domainZones.list",
-    )
-    .with_required_permission("deploy.domainZones.read"),
+    ).with_required_permission("deploy.domainZones.read"),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/app/v3/api/domain_zones",
         "domain",
         "domainZones.create",
-    )
-    .with_required_permission("deploy.domainZones.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.domainZones.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/domain_zones/{zoneId}",
         "domain",
         "domainZones.retrieve",
-    )
-    .with_required_permission("deploy.domainZones.read"),
+    ).with_required_permission("deploy.domainZones.read"),
     HttpRoute::dual_token(
         HttpMethod::Patch,
         "/app/v3/api/domain_zones/{zoneId}",
         "domain",
         "domainZones.update",
-    )
-    .with_required_permission("deploy.domainZones.write"),
+    ).with_required_permission("deploy.domainZones.write"),
     HttpRoute::dual_token(
         HttpMethod::Delete,
         "/app/v3/api/domain_zones/{zoneId}",
         "domain",
         "domainZones.delete",
-    )
-    .with_required_permission("deploy.domainZones.write"),
+    ).with_required_permission("deploy.domainZones.write"),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/domain_zones/{zoneId}/verification_files",
         "domain",
         "domainZones.verificationFiles.list",
-    )
-    .with_required_permission("deploy.domainZones.read"),
+    ).with_required_permission("deploy.domainZones.read"),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/app/v3/api/domain_zones/{zoneId}/verification_files",
         "domain",
         "domainZones.verificationFiles.create",
-    )
-    .with_required_permission("deploy.domainZones.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.domainZones.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Delete,
         "/app/v3/api/domain_zones/{zoneId}/verification_files/{fileId}",
         "domain",
         "domainZones.verificationFiles.delete",
-    )
-    .with_required_permission("deploy.domainZones.write"),
+    ).with_required_permission("deploy.domainZones.write"),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/app/v3/api/domain_zones/{zoneId}/verification_files/{fileId}/check",
         "domain",
         "domainZones.verificationFiles.check",
-    )
-    .with_required_permission("deploy.domainZones.write"),
+    ).with_required_permission("deploy.domainZones.write"),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/domain_zones/{zoneId}/hostnames",
         "domain",
         "domainZones.hostnames.list",
-    )
-    .with_required_permission("deploy.domainZones.read"),
+    ).with_required_permission("deploy.domainZones.read"),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/app/v3/api/domain_zones/{zoneId}/hostnames",
         "domain",
         "domainZones.hostnames.create",
-    )
-    .with_required_permission("deploy.domainZones.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.domainZones.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/domain_zones/{zoneId}/hostnames/{hostnameId}",
         "domain",
         "domainZones.hostnames.retrieve",
-    )
-    .with_required_permission("deploy.domainZones.read"),
+    ).with_required_permission("deploy.domainZones.read"),
     HttpRoute::dual_token(
         HttpMethod::Patch,
         "/app/v3/api/domain_zones/{zoneId}/hostnames/{hostnameId}",
         "domain",
         "domainZones.hostnames.update",
-    )
-    .with_required_permission("deploy.domainZones.write"),
+    ).with_required_permission("deploy.domainZones.write"),
     HttpRoute::dual_token(
         HttpMethod::Delete,
         "/app/v3/api/domain_zones/{zoneId}/hostnames/{hostnameId}",
         "domain",
         "domainZones.hostnames.delete",
-    )
-    .with_required_permission("deploy.domainZones.write"),
+    ).with_required_permission("deploy.domainZones.write"),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/app/v3/api/domain_zones/{zoneId}/hostnames/{hostnameId}/verify",
         "domain",
         "domainZones.hostnames.verify",
-    )
-    .with_required_permission("deploy.domainZones.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.domainZones.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/app/v3/api/domain_zones/{zoneId}/hostname_claims/ensure",
         "domain",
         "domainZones.hostnameClaims.ensure",
-    )
-    .with_required_permission("deploy.domainZones.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.domainZones.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/app/v3/api/domain_zones/{zoneId}/dns_records",
         "domain",
         "domainZones.dnsRecords.create",
-    )
-    .with_required_permission("deploy.domainZones.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.domainZones.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/domain_zones/{zoneId}/dns_records",
         "domain",
         "domainZones.dnsRecords.list",
-    )
-    .with_required_permission("deploy.domainZones.read"),
+    ).with_required_permission("deploy.domainZones.read"),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/app/v3/api/domain_zones/{zoneId}/dns_records/sync",
         "domain",
         "domainZones.dnsRecords.sync",
-    )
-    .with_required_permission("deploy.domainZones.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.domainZones.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Patch,
         "/app/v3/api/domain_zones/{zoneId}/dns_records/{recordId}",
         "domain",
         "domainZones.dnsRecords.update",
-    )
-    .with_required_permission("deploy.domainZones.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.domainZones.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Delete,
         "/app/v3/api/domain_zones/{zoneId}/dns_records/{recordId}",
         "domain",
         "domainZones.dnsRecords.delete",
-    )
-    .with_required_permission("deploy.domainZones.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.domainZones.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Patch,
         "/app/v3/api/domain_zones/{zoneId}/dns_records/{recordId}/status",
         "domain",
         "domainZones.dnsRecords.status.update",
-    )
-    .with_required_permission("deploy.domainZones.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.domainZones.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/cloud_accounts",
         "domain",
         "cloudAccounts.list",
-    )
-    .with_required_permission("deploy.cloudAccounts.read"),
+    ).with_required_permission("deploy.cloudAccounts.read"),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/app/v3/api/cloud_accounts",
         "domain",
         "cloudAccounts.create",
-    )
-    .with_required_permission("deploy.cloudAccounts.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.cloudAccounts.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/certificates",
         "certificate",
         "certificates.list",
-    )
-    .with_required_permission("deploy.certificates.read"),
+    ).with_required_permission("deploy.certificates.read"),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/app/v3/api/certificates",
         "certificate",
         "certificates.create",
-    )
-    .with_required_permission("deploy.certificates.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.certificates.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/certificates/{certificateId}",
         "certificate",
         "certificates.retrieve",
-    )
-    .with_required_permission("deploy.certificates.read"),
+    ).with_required_permission("deploy.certificates.read"),
     HttpRoute::dual_token(
         HttpMethod::Delete,
         "/app/v3/api/certificates/{certificateId}",
         "certificate",
         "certificates.delete",
-    )
-    .with_required_permission("deploy.certificates.write"),
+    ).with_required_permission("deploy.certificates.write"),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/certificates/{certificateId}/artifact",
         "certificate",
         "certificates.artifacts.retrieve",
-    )
-    .with_required_permission("deploy.certificates.read"),
+    ).with_required_permission("deploy.certificates.read"),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/app/v3/api/certificates/{certificateId}/renew",
         "certificate",
         "certificates.renew",
-    )
-    .with_required_permission("deploy.certificates.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.certificates.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/certificates/{certificateId}/renewals",
         "certificate",
         "certificates.renewals.list",
-    )
-    .with_required_permission("deploy.certificates.read"),
+    ).with_required_permission("deploy.certificates.read"),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/app/v3/api/certificates/{certificateId}/refresh",
         "certificate",
         "certificates.refresh",
-    )
-    .with_required_permission("deploy.certificates.write"),
+    ).with_required_permission("deploy.certificates.write"),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/certificates/{certificateId}/challenges",
         "certificate",
         "certificates.challenges.list",
-    )
-    .with_required_permission("deploy.certificates.read"),
+    ).with_required_permission("deploy.certificates.read"),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/app/v3/api/certificates/{certificateId}/challenge/verify",
         "certificate",
         "certificates.challenge.verify",
-    )
-    .with_required_permission("deploy.certificates.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.certificates.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/app/v3/api/certificates/{certificateId}/archive/retry",
         "certificate",
         "certificates.archive.retry",
-    )
-    .with_required_permission("deploy.certificates.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.certificates.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/app/v3/api/upload_sessions",
         "uploadSession",
         "uploadSessions.create",
-    )
-    .with_required_permission("deploy.uploadSessions.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.uploadSessions.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/upload_sessions/{uploadSessionId}",
         "uploadSession",
         "uploadSessions.retrieve",
-    )
-    .with_required_permission("deploy.uploadSessions.read"),
+    ).with_required_permission("deploy.uploadSessions.read"),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/app/v3/api/upload_sessions/{uploadSessionId}/complete",
         "uploadSession",
         "uploadSessions.complete",
-    )
-    .with_required_permission("deploy.uploadSessions.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.uploadSessions.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/app/v3/api/upload_sessions/{uploadSessionId}/cancel",
         "uploadSession",
         "uploadSessions.cancel",
-    )
-    .with_required_permission("deploy.uploadSessions.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.uploadSessions.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/app/v3/api/artifacts",
         "artifact",
         "artifacts.create",
-    )
-    .with_required_permission("deploy.artifacts.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.artifacts.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/artifacts",
         "artifact",
         "artifacts.list",
-    )
-    .with_required_permission("deploy.artifacts.read"),
+    ).with_required_permission("deploy.artifacts.read"),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/artifacts/{artifactId}",
         "artifact",
         "artifacts.retrieve",
-    )
-    .with_required_permission("deploy.artifacts.read"),
+    ).with_required_permission("deploy.artifacts.read"),
     HttpRoute::dual_token(
         HttpMethod::Delete,
         "/app/v3/api/artifacts/{artifactId}",
         "artifact",
         "artifacts.delete",
-    )
-    .with_required_permission("deploy.artifacts.write"),
-    HttpRoute::dual_token(HttpMethod::Get, "/app/v3/api/apps", "app", "apps.list")
-        .with_required_permission("deploy.apps.read"),
-    HttpRoute::dual_token(HttpMethod::Post, "/app/v3/api/apps", "app", "apps.create")
-        .with_required_permission("deploy.apps.write")
-        .with_idempotent(true),
+    ).with_required_permission("deploy.artifacts.write"),
+    HttpRoute::dual_token(
+        HttpMethod::Get,
+        "/app/v3/api/apps",
+        "app",
+        "apps.list",
+    ).with_required_permission("deploy.apps.read"),
+    HttpRoute::dual_token(
+        HttpMethod::Post,
+        "/app/v3/api/apps",
+        "app",
+        "apps.create",
+    ).with_required_permission("deploy.apps.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/apps/{appId}/readiness",
         "app",
         "apps.readiness.retrieve",
-    )
-    .with_required_permission("deploy.apps.read"),
+    ).with_required_permission("deploy.apps.read"),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/app/v3/api/apps/{appId}/uninstall",
         "app",
         "apps.uninstall",
-    )
-    .with_required_permission("deploy.apps.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.apps.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/apps/{appId}",
         "app",
         "apps.retrieve",
-    )
-    .with_required_permission("deploy.apps.read"),
+    ).with_required_permission("deploy.apps.read"),
     HttpRoute::dual_token(
         HttpMethod::Patch,
         "/app/v3/api/apps/{appId}",
         "app",
         "apps.update",
-    )
-    .with_required_permission("deploy.apps.write"),
+    ).with_required_permission("deploy.apps.write"),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/app/v3/api/apps/{appId}/activate",
         "app",
         "apps.activate",
-    )
-    .with_required_permission("deploy.apps.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.apps.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/apps/{appId}/domains",
         "app",
         "apps.domains.list",
-    )
-    .with_required_permission("deploy.apps.read"),
+    ).with_required_permission("deploy.apps.read"),
     HttpRoute::dual_token(
         HttpMethod::Put,
         "/app/v3/api/apps/{appId}/composition",
         "app",
         "apps.composition.update",
-    )
-    .with_required_permission("deploy.apps.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.apps.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/app/v3/api/apps/{appId}/pause",
         "app",
         "apps.pause",
-    )
-    .with_required_permission("deploy.apps.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.apps.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/apps/{appId}/env_variables",
         "envVariable",
         "apps.envVariables.list",
-    )
-    .with_required_permission("deploy.apps.read"),
+    ).with_required_permission("deploy.apps.read"),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/app/v3/api/apps/{appId}/env_variables",
         "envVariable",
         "apps.envVariables.create",
-    )
-    .with_required_permission("deploy.apps.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.apps.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/apps/{appId}/health_checks",
         "monitor",
         "apps.healthChecks.list",
-    )
-    .with_required_permission("deploy.apps.read"),
+    ).with_required_permission("deploy.apps.read"),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/app/v3/api/apps/{appId}/health_checks",
         "monitor",
         "apps.healthChecks.create",
-    )
-    .with_required_permission("deploy.apps.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.apps.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/apps/{appId}/source_specs",
         "app",
         "apps.sourceSpecs.list",
-    )
-    .with_required_permission("deploy.apps.read"),
+    ).with_required_permission("deploy.apps.read"),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/app/v3/api/apps/{appId}/source_specs",
         "app",
         "apps.sourceSpecs.create",
-    )
-    .with_required_permission("deploy.apps.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.apps.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/apps/{appId}/source_specs/{specId}",
         "app",
         "apps.sourceSpecs.retrieve",
-    )
-    .with_required_permission("deploy.apps.read"),
+    ).with_required_permission("deploy.apps.read"),
     HttpRoute::dual_token(
         HttpMethod::Patch,
         "/app/v3/api/apps/{appId}/source_specs/{specId}",
         "app",
         "apps.sourceSpecs.update",
-    )
-    .with_required_permission("deploy.apps.write"),
+    ).with_required_permission("deploy.apps.write"),
     HttpRoute::dual_token(
         HttpMethod::Delete,
         "/app/v3/api/apps/{appId}/source_specs/{specId}",
         "app",
         "apps.sourceSpecs.delete",
-    )
-    .with_required_permission("deploy.apps.write"),
+    ).with_required_permission("deploy.apps.write"),
     HttpRoute::dual_token(
         HttpMethod::Put,
         "/app/v3/api/apps/{appId}/source_specs/{specId}/source",
         "app",
         "apps.sourceSpecs.source.update",
-    )
-    .with_required_permission("deploy.apps.write"),
+    ).with_required_permission("deploy.apps.write"),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/apps/{appId}/source",
         "app",
         "apps.source.retrieve",
-    )
-    .with_required_permission("deploy.apps.read"),
+    ).with_required_permission("deploy.apps.read"),
     HttpRoute::dual_token(
         HttpMethod::Put,
         "/app/v3/api/apps/{appId}/source",
         "app",
         "apps.source.update",
-    )
-    .with_required_permission("deploy.apps.write"),
+    ).with_required_permission("deploy.apps.write"),
     HttpRoute::dual_token(
         HttpMethod::Delete,
         "/app/v3/api/apps/{appId}/source",
         "app",
         "apps.source.delete",
-    )
-    .with_required_permission("deploy.apps.write"),
+    ).with_required_permission("deploy.apps.write"),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/app/v3/api/apps/{appId}/source/validate",
         "app",
         "apps.source.validate",
-    )
-    .with_required_permission("deploy.apps.write"),
+    ).with_required_permission("deploy.apps.write"),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/apps/{appId}/remix",
         "app",
         "apps.remix.retrieve",
-    )
-    .with_required_permission("deploy.apps.read"),
+    ).with_required_permission("deploy.apps.read"),
     HttpRoute::dual_token(
         HttpMethod::Put,
         "/app/v3/api/apps/{appId}/remix",
         "app",
         "apps.remix.update",
-    )
-    .with_required_permission("deploy.apps.write"),
+    ).with_required_permission("deploy.apps.write"),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/apps/{appId}/resource_links",
         "app",
         "apps.resourceLinks.list",
-    )
-    .with_required_permission("deploy.apps.read"),
+    ).with_required_permission("deploy.apps.read"),
     HttpRoute::dual_token(
         HttpMethod::Put,
         "/app/v3/api/apps/{appId}/resource_links",
         "app",
         "apps.resourceLinks.update",
-    )
-    .with_required_permission("deploy.apps.write"),
+    ).with_required_permission("deploy.apps.write"),
     HttpRoute::dual_token(
         HttpMethod::Delete,
         "/app/v3/api/apps/{appId}/resource_links/{resourceLinkId}",
         "app",
         "apps.resourceLinks.delete",
-    )
-    .with_required_permission("deploy.apps.write"),
+    ).with_required_permission("deploy.apps.write"),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/apps/{appId}/platform_targets",
         "app",
         "platformTargets.list",
-    )
-    .with_required_permission("deploy.platformTargets.read"),
+    ).with_required_permission("deploy.platformTargets.read"),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/app/v3/api/apps/{appId}/platform_targets",
         "app",
         "platformTargets.create",
-    )
-    .with_required_permission("deploy.platformTargets.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.platformTargets.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/apps/{appId}/platform_targets/{platformTargetId}",
         "app",
         "platformTargets.retrieve",
-    )
-    .with_required_permission("deploy.platformTargets.read"),
+    ).with_required_permission("deploy.platformTargets.read"),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/apps/{appId}/source_repositories",
         "app",
         "sourceRepositories.list",
-    )
-    .with_required_permission("deploy.sourceRepositories.read"),
+    ).with_required_permission("deploy.sourceRepositories.read"),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/app/v3/api/apps/{appId}/source_repositories",
         "app",
         "sourceRepositories.create",
-    )
-    .with_required_permission("deploy.sourceRepositories.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.sourceRepositories.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/apps/{appId}/source_repositories/{sourceRepositoryId}",
         "app",
         "sourceRepositories.retrieve",
-    )
-    .with_required_permission("deploy.sourceRepositories.read"),
+    ).with_required_permission("deploy.sourceRepositories.read"),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/build_templates",
         "build",
         "buildTemplates.list",
-    )
-    .with_required_permission("deploy.buildTemplates.read"),
+    ).with_required_permission("deploy.buildTemplates.read"),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/app/v3/api/build_templates",
         "build",
         "buildTemplates.create",
-    )
-    .with_required_permission("deploy.buildTemplates.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.buildTemplates.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/build_templates/{buildTemplateId}",
         "build",
         "buildTemplates.retrieve",
-    )
-    .with_required_permission("deploy.buildTemplates.read"),
+    ).with_required_permission("deploy.buildTemplates.read"),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/apps/{appId}/builds",
         "build",
         "builds.list",
-    )
-    .with_required_permission("deploy.builds.read"),
+    ).with_required_permission("deploy.builds.read"),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/app/v3/api/apps/{appId}/builds",
         "build",
         "builds.create",
-    )
-    .with_required_permission("deploy.builds.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.builds.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/apps/{appId}/builds/{buildId}",
         "build",
         "builds.retrieve",
-    )
-    .with_required_permission("deploy.builds.read"),
+    ).with_required_permission("deploy.builds.read"),
     HttpRoute::dual_token(
         HttpMethod::Patch,
         "/app/v3/api/apps/{appId}/builds/{buildId}/state",
         "build",
         "builds.update",
-    )
-    .with_required_permission("deploy.builds.write"),
+    ).with_required_permission("deploy.builds.write"),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/apps/{appId}/packages",
         "package",
         "packages.list",
-    )
-    .with_required_permission("deploy.packages.read"),
+    ).with_required_permission("deploy.packages.read"),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/app/v3/api/apps/{appId}/packages",
         "package",
         "packages.create",
-    )
-    .with_required_permission("deploy.packages.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.packages.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/apps/{appId}/packages/{packageId}",
         "package",
         "packages.retrieve",
-    )
-    .with_required_permission("deploy.packages.read"),
+    ).with_required_permission("deploy.packages.read"),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/apps/{appId}/releases",
         "release",
         "releases.list",
-    )
-    .with_required_permission("deploy.releases.read"),
+    ).with_required_permission("deploy.releases.read"),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/app/v3/api/apps/{appId}/releases",
         "release",
         "releases.create",
-    )
-    .with_required_permission("deploy.releases.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.releases.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/apps/{appId}/releases/{releaseId}",
         "release",
         "releases.retrieve",
-    )
-    .with_required_permission("deploy.releases.read"),
+    ).with_required_permission("deploy.releases.read"),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/apps/{appId}/channel_releases",
         "release",
         "channelReleases.list",
-    )
-    .with_required_permission("deploy.channelReleases.read"),
+    ).with_required_permission("deploy.channelReleases.read"),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/app/v3/api/apps/{appId}/channel_releases",
         "release",
         "channelReleases.create",
-    )
-    .with_required_permission("deploy.channelReleases.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.channelReleases.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/apps/{appId}/channel_releases/{channelReleaseId}",
         "release",
         "channelReleases.retrieve",
-    )
-    .with_required_permission("deploy.channelReleases.read"),
+    ).with_required_permission("deploy.channelReleases.read"),
     HttpRoute::dual_token(
         HttpMethod::Patch,
         "/app/v3/api/apps/{appId}/channel_releases/{channelReleaseId}",
         "release",
         "channelReleases.update",
-    )
-    .with_required_permission("deploy.channelReleases.write"),
+    ).with_required_permission("deploy.channelReleases.write"),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/app/v3/api/apps/{appId}/channel_releases/{channelReleaseId}/publish_commands",
         "release",
         "channelReleases.publishCommands.create",
-    )
-    .with_required_permission("deploy.channelReleases.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.channelReleases.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/app/v3/api/apps/{appId}/channel_direct_upload_plans",
         "release",
         "channelDirectUploadPlans.create",
-    )
-    .with_required_permission("deploy.channelDirectUploadPlans.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.channelDirectUploadPlans.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/apps/{appId}/channels",
         "release",
         "channels.list",
-    )
-    .with_required_permission("deploy.channels.read"),
+    ).with_required_permission("deploy.channels.read"),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/apps/{appId}/channels/{channelId}",
         "release",
         "channels.retrieve",
-    )
-    .with_required_permission("deploy.channels.read"),
+    ).with_required_permission("deploy.channels.read"),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/app/v3/api/apps/{appId}/channels/{channelId}/promotions",
         "release",
         "channels.create",
-    )
-    .with_required_permission("deploy.channels.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.channels.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/apps/{appId}/channels/{channelId}/rollouts",
         "release",
         "channels.rollouts.list",
-    )
-    .with_required_permission("deploy.channels.read"),
+    ).with_required_permission("deploy.channels.read"),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/apps/{appId}/deployments",
         "deployment",
         "deployments.list",
-    )
-    .with_required_permission("deploy.deployments.read"),
+    ).with_required_permission("deploy.deployments.read"),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/app/v3/api/apps/{appId}/deployments",
         "deployment",
         "deployments.create",
-    )
-    .with_required_permission("deploy.deployments.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.deployments.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/apps/{appId}/deployments/{deploymentId}",
         "deployment",
         "deployments.retrieve",
-    )
-    .with_required_permission("deploy.deployments.read"),
+    ).with_required_permission("deploy.deployments.read"),
     HttpRoute::dual_token(
         HttpMethod::Post,
-        "/app/v3/api/apps/{appId}/deployments/{deploymentId}/vm-dispatch",
+        "/app/v3/api/apps/{appId}/deployments/{deploymentId}/vm_dispatch",
         "deployment",
         "deployments.vmDispatch.create",
-    )
-    .with_required_permission("deploy.vm.dispatch")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.vm.dispatch").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Post,
-        "/app/v3/api/apps/{appId}/deployments/{deploymentId}/vm-observations",
+        "/app/v3/api/apps/{appId}/deployments/{deploymentId}/vm_observations",
         "deployment",
         "deployments.vmObservations.create",
-    )
-    .with_required_permission("deploy.vm.observe")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.vm.observe").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/signing_identities",
         "signing",
         "signingIdentities.list",
-    )
-    .with_required_permission("deploy.signingIdentities.read"),
+    ).with_required_permission("deploy.signingIdentities.read"),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/app/v3/api/signing_identities",
         "signing",
         "signingIdentities.create",
-    )
-    .with_required_permission("deploy.signingIdentities.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.signingIdentities.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/signing_identities/{signingIdentityId}",
         "signing",
         "signingIdentities.retrieve",
-    )
-    .with_required_permission("deploy.signingIdentities.read"),
+    ).with_required_permission("deploy.signingIdentities.read"),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/usage_events",
         "usage",
         "usageEvents.list",
-    )
-    .with_required_permission("deploy.usageEvents.read"),
+    ).with_required_permission("deploy.usageEvents.read"),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/apps/{appId}/database_profiles",
         "appDatabase",
         "appDatabaseProfiles.list",
-    )
-    .with_required_permission("deploy.appDatabaseProfiles.read"),
+    ).with_required_permission("deploy.appDatabaseProfiles.read"),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/app/v3/api/apps/{appId}/database_profiles",
         "appDatabase",
         "appDatabaseProfiles.create",
-    )
-    .with_required_permission("deploy.appDatabaseProfiles.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.appDatabaseProfiles.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/apps/{appId}/database_profiles/{profileId}",
         "appDatabase",
         "appDatabaseProfiles.retrieve",
-    )
-    .with_required_permission("deploy.appDatabaseProfiles.read"),
+    ).with_required_permission("deploy.appDatabaseProfiles.read"),
     HttpRoute::dual_token(
         HttpMethod::Patch,
         "/app/v3/api/apps/{appId}/database_profiles/{profileId}",
         "appDatabase",
         "appDatabaseProfiles.update",
-    )
-    .with_required_permission("deploy.appDatabaseProfiles.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.appDatabaseProfiles.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/apps/{appId}/database_profiles/{profileId}/migrations",
         "appDatabase",
         "appDatabaseMigrations.list",
-    )
-    .with_required_permission("deploy.appDatabaseMigrations.read"),
+    ).with_required_permission("deploy.appDatabaseMigrations.read"),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/app/v3/api/apps/{appId}/database_profiles/{profileId}/migrations",
         "appDatabase",
         "appDatabaseMigrations.create",
-    )
-    .with_required_permission("deploy.appDatabaseMigrations.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.appDatabaseMigrations.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/apps/{appId}/database_profiles/{profileId}/migrations/{migrationId}",
         "appDatabase",
         "appDatabaseMigrations.retrieve",
-    )
-    .with_required_permission("deploy.appDatabaseMigrations.read"),
+    ).with_required_permission("deploy.appDatabaseMigrations.read"),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/apps/{appId}/environments",
         "appEnvironment",
         "appEnvironments.list",
-    )
-    .with_required_permission("deploy.appEnvironments.read"),
+    ).with_required_permission("deploy.appEnvironments.read"),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/app/v3/api/apps/{appId}/environments",
         "appEnvironment",
         "appEnvironments.create",
-    )
-    .with_required_permission("deploy.appEnvironments.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.appEnvironments.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/apps/{appId}/environments/{environmentId}",
         "appEnvironment",
         "appEnvironments.retrieve",
-    )
-    .with_required_permission("deploy.appEnvironments.read"),
+    ).with_required_permission("deploy.appEnvironments.read"),
     HttpRoute::dual_token(
         HttpMethod::Patch,
         "/app/v3/api/apps/{appId}/environments/{environmentId}",
         "appEnvironment",
         "appEnvironments.update",
-    )
-    .with_required_permission("deploy.appEnvironments.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.appEnvironments.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/apps/{appId}/environments/{environmentId}/promotions",
         "appEnvironment",
         "appEnvironmentPromotions.list",
-    )
-    .with_required_permission("deploy.appEnvironmentPromotions.read"),
+    ).with_required_permission("deploy.appEnvironmentPromotions.read"),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/app/v3/api/apps/{appId}/environments/{environmentId}/promotions",
         "appEnvironment",
         "appEnvironmentPromotions.create",
-    )
-    .with_required_permission("deploy.appEnvironmentPromotions.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.appEnvironmentPromotions.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/scaffold_categories",
         "app",
         "scaffolds.categories.list",
-    )
-    .with_required_permission("deploy.scaffoldCategories.read"),
+    ).with_required_permission("deploy.scaffoldCategories.read"),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/marketplace/scaffolds",
         "app",
         "marketplace.scaffolds.list",
-    )
-    .with_required_permission("deploy.marketplaceScaffolds.read"),
+    ).with_required_permission("deploy.marketplaceScaffolds.read"),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/marketplace/scaffolds/{scaffoldUuid}",
         "app",
         "marketplace.scaffolds.retrieve",
-    )
-    .with_required_permission("deploy.marketplaceScaffolds.read"),
+    ).with_required_permission("deploy.marketplaceScaffolds.read"),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/app/v3/api/marketplace/scaffolds/{scaffoldUuid}/install",
         "app",
         "marketplace.scaffolds.install",
-    )
-    .with_required_permission("deploy.apps.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.apps.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/scaffolds",
         "app",
         "scaffolds.list",
-    )
-    .with_required_permission("deploy.scaffolds.read"),
+    ).with_required_permission("deploy.scaffolds.read"),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/app/v3/api/scaffolds",
         "app",
         "scaffolds.create",
-    )
-    .with_required_permission("deploy.scaffolds.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.scaffolds.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/scaffolds/{scaffoldUuid}",
         "app",
         "scaffolds.retrieve",
-    )
-    .with_required_permission("deploy.scaffolds.read"),
+    ).with_required_permission("deploy.scaffolds.read"),
     HttpRoute::dual_token(
         HttpMethod::Patch,
         "/app/v3/api/scaffolds/{scaffoldUuid}",
         "app",
         "scaffolds.update",
-    )
-    .with_required_permission("deploy.scaffolds.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.scaffolds.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Delete,
         "/app/v3/api/scaffolds/{scaffoldUuid}",
         "app",
         "scaffolds.delete",
-    )
-    .with_required_permission("deploy.scaffolds.write"),
+    ).with_required_permission("deploy.scaffolds.write"),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/app/v3/api/scaffolds/{scaffoldUuid}/submit",
         "app",
         "scaffolds.submit",
-    )
-    .with_required_permission("deploy.scaffolds.write"),
+    ).with_required_permission("deploy.scaffolds.write"),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/scaffolds/{scaffoldUuid}/versions",
         "app",
         "scaffolds.versions.list",
-    )
-    .with_required_permission("deploy.scaffolds.read"),
+    ).with_required_permission("deploy.scaffolds.read"),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/app/v3/api/scaffolds/{scaffoldUuid}/versions",
         "app",
         "scaffolds.versions.create",
-    )
-    .with_required_permission("deploy.scaffolds.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.scaffolds.write").with_idempotent(true),
     HttpRoute::public(
         HttpMethod::Get,
         "/app/v3/api/downloads/catalog/{catalogKey}",
@@ -1018,50 +842,115 @@ const HTTP_ROUTES: &[HttpRoute] = &[
         "/app/v3/api/apps/{appId}/capability",
         "app",
         "apps.capability.retrieve",
-    )
-    .with_required_permission("deploy.apps.read"),
+    ).with_required_permission("deploy.apps.read"),
     HttpRoute::dual_token(
         HttpMethod::Put,
         "/app/v3/api/apps/{appId}/capability",
         "app",
         "apps.capability.update",
-    )
-    .with_required_permission("deploy.apps.write"),
+    ).with_required_permission("deploy.apps.write"),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/apps/{appId}/capability/reviews",
         "app",
         "apps.capability.reviews.list",
-    )
-    .with_required_permission("deploy.apps.read"),
+    ).with_required_permission("deploy.apps.read"),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/app/v3/api/apps/{appId}/capability/submit",
         "app",
         "apps.capability.submit",
-    )
-    .with_required_permission("deploy.apps.write"),
+    ).with_required_permission("deploy.apps.write"),
     HttpRoute::dual_token(
         HttpMethod::Put,
         "/app/v3/api/apps/{appId}/capability/reviews/{reviewId}/decision",
         "app",
         "apps.capability.reviews.decision.update",
-    )
-    .with_required_permission("deploy.apps.write"),
+    ).with_required_permission("deploy.apps.write"),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/apps/{appId}/capability/revisions",
         "app",
         "apps.capability.revisions.list",
-    )
-    .with_required_permission("deploy.apps.read"),
+    ).with_required_permission("deploy.apps.read"),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/apps/{appId}/capability/revisions/{revisionId}",
         "app",
         "apps.capability.revisions.retrieve",
-    )
-    .with_required_permission("deploy.apps.read"),
+    ).with_required_permission("deploy.apps.read"),
+    HttpRoute::public(
+        HttpMethod::Get,
+        "/app/v3/api/updates/config",
+        "updates",
+        "updateConfig.retrieve",
+    ),
+    HttpRoute::public(
+        HttpMethod::Get,
+        "/app/v3/api/updates/feed/{productKey}/{platform}/{architecture}/{channelFile}",
+        "updates",
+        "updateFeed.retrieve",
+    ),
+    HttpRoute::public(
+        HttpMethod::Get,
+        "/app/v3/api/updates/download/{productKey}/{platform}/{architecture}/{channel}",
+        "updates",
+        "updateDownload.redirect",
+    ),
+    HttpRoute::dual_token(
+        HttpMethod::Get,
+        "/app/v3/api/apps/{appId}/update_targets",
+        "apps",
+        "updateTargets.list",
+    ).with_required_permission("deploy.updateTargets.read"),
+    HttpRoute::dual_token(
+        HttpMethod::Get,
+        "/app/v3/api/apps/{appId}/update_targets/summary",
+        "apps",
+        "updateTargets.summary.retrieve",
+    ).with_required_permission("deploy.updateTargets.read"),
+    HttpRoute::dual_token(
+        HttpMethod::Get,
+        "/app/v3/api/apps/{appId}/update_targets/{platform}/{architecture}",
+        "apps",
+        "updateTargets.retrieve",
+    ).with_required_permission("deploy.updateTargets.read"),
+    HttpRoute::dual_token(
+        HttpMethod::Put,
+        "/app/v3/api/apps/{appId}/update_targets/{platform}/{architecture}",
+        "apps",
+        "updateTargets.update",
+    ).with_required_permission("deploy.updateTargets.write").with_idempotent(true),
+    HttpRoute::dual_token(
+        HttpMethod::Delete,
+        "/app/v3/api/apps/{appId}/update_targets/{platform}/{architecture}",
+        "apps",
+        "updateTargets.delete",
+    ).with_required_permission("deploy.updateTargets.write"),
+    HttpRoute::dual_token(
+        HttpMethod::Get,
+        "/app/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/releases",
+        "apps",
+        "updateTargets.releases.list",
+    ).with_required_permission("deploy.updateTargets.read"),
+    HttpRoute::dual_token(
+        HttpMethod::Post,
+        "/app/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/releases/publish",
+        "apps",
+        "updateTargets.release.publish",
+    ).with_required_permission("deploy.updateTargets.write").with_idempotent(true),
+    HttpRoute::dual_token(
+        HttpMethod::Post,
+        "/app/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/releases/{version}/rollback",
+        "apps",
+        "updateTargets.releases.rollback",
+    ).with_required_permission("deploy.updateTargets.write").with_idempotent(true),
+    HttpRoute::dual_token(
+        HttpMethod::Post,
+        "/app/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/rollout/publish",
+        "apps",
+        "updateTargets.rollout.publish",
+    ).with_required_permission("deploy.updateTargets.write").with_idempotent(true),
 ];
 
 pub fn app_route_manifest() -> HttpRouteManifest {

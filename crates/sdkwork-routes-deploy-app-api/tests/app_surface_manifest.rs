@@ -23,12 +23,18 @@ use axum::body::Body;
 use axum::http::{Method, Request, StatusCode};
 use sdkwork_deploy_contract::{
     DeployAppApi, DeployDownloadsReadApi, DeployServiceError, DeployServiceResult,
-    DownloadArtifactTarget, DownloadFeedDocument, DownloadUpdateConfigDocument,
+    DeployUpdateTargetsApi, DeployUpdateTargetsReadApi, DownloadArtifactTarget,
+    DownloadFeedDocument, DownloadUpdateConfigDocument, ListUpdateTargetsQuery,
     PublicDownloadArtifactQuery, PublicDownloadCatalogDocument, PublicDownloadCatalogQuery,
-    PublicDownloadFeedQuery, PublicDownloadUpdateQuery,
+    PublicDownloadFeedQuery, PublicDownloadUpdateQuery, PublicUpdateDownloadQuery,
+    PublicUpdateFeedQuery, PublicUpdateTargetQuery, PublishUpdateReleaseRequest,
+    RollbackUpdateReleaseRequest, UpdateAppSummaryDto, UpdateDownloadTarget, UpdateReleaseDto,
+    UpdateReleasePage, UpdateRolloutRequest, UpdateTargetDocument, UpdateTargetDto,
+    UpdateTargetPage, UpsertUpdateTargetRequest,
 };
 use sdkwork_routes_deploy_app_api::{
     app_route_manifest, build_downloads_public_router, build_router_with_shared_app_api,
+    build_update_targets_app_router, build_updates_public_router,
 };
 use sdkwork_web_core::HttpMethod;
 use std::sync::Arc;
@@ -96,7 +102,12 @@ fn concrete_path(path: &str) -> String {
 
 async fn probe(method: Method, path: &str) -> StatusCode {
     let router = build_router_with_shared_app_api(Arc::new(StubAppApi))
-        .merge(build_downloads_public_router(Arc::new(StubDownloads)));
+        .merge(build_downloads_public_router(Arc::new(StubDownloads)))
+        // The application update surface is contributed by its own routers, so the
+        // probe must mount them too — the same reason the downloads block is
+        // merged above. Without this, every update route reports a false 404.
+        .merge(build_updates_public_router(Arc::new(StubUpdateTargets)))
+        .merge(build_update_targets_app_router(Arc::new(StubUpdateTargets)));
     let request = Request::builder()
         .method(method)
         .uri(path)
@@ -175,6 +186,130 @@ async fn the_application_lifecycle_routes_are_mounted() {
 }
 
 struct StubAppApi;
+
+/// The application update surface is mounted by two additional routers; this
+/// stub satisfies both, so the probe reaches the handler instead of a 404.
+struct StubUpdateTargets;
+
+#[async_trait]
+impl DeployUpdateTargetsReadApi for StubUpdateTargets {
+    async fn public_update_target(
+        &self,
+        _query: &PublicUpdateTargetQuery,
+    ) -> DeployServiceResult<UpdateTargetDocument> {
+        Err(DeployServiceError::Internal("update stub".to_owned()))
+    }
+
+    async fn public_update_feed(
+        &self,
+        _query: &PublicUpdateFeedQuery,
+    ) -> DeployServiceResult<DownloadFeedDocument> {
+        Err(DeployServiceError::Internal("update stub".to_owned()))
+    }
+
+    async fn public_update_download(
+        &self,
+        _query: &PublicUpdateDownloadQuery,
+    ) -> DeployServiceResult<UpdateDownloadTarget> {
+        Err(DeployServiceError::Internal("update stub".to_owned()))
+    }
+}
+
+#[async_trait]
+impl DeployUpdateTargetsApi for StubUpdateTargets {
+    async fn list_update_targets(
+        &self,
+        _context: &sdkwork_deploy_contract::DeployBackendRequestContext,
+        _app_id: &str,
+        _query: &ListUpdateTargetsQuery,
+    ) -> DeployServiceResult<UpdateTargetPage> {
+        Err(DeployServiceError::Internal("update stub".to_owned()))
+    }
+
+    async fn retrieve_update_target(
+        &self,
+        _context: &sdkwork_deploy_contract::DeployBackendRequestContext,
+        _app_id: &str,
+        _platform: &str,
+        _architecture: &str,
+    ) -> DeployServiceResult<UpdateTargetDto> {
+        Err(DeployServiceError::Internal("update stub".to_owned()))
+    }
+
+    async fn upsert_update_target(
+        &self,
+        _context: &sdkwork_deploy_contract::DeployBackendRequestContext,
+        _app_id: &str,
+        _platform: &str,
+        _architecture: &str,
+        _request: &UpsertUpdateTargetRequest,
+    ) -> DeployServiceResult<UpdateTargetDto> {
+        Err(DeployServiceError::Internal("update stub".to_owned()))
+    }
+
+    async fn delete_update_target(
+        &self,
+        _context: &sdkwork_deploy_contract::DeployBackendRequestContext,
+        _app_id: &str,
+        _platform: &str,
+        _architecture: &str,
+    ) -> DeployServiceResult<()> {
+        Err(DeployServiceError::Internal("update stub".to_owned()))
+    }
+
+    async fn list_update_releases(
+        &self,
+        _context: &sdkwork_deploy_contract::DeployBackendRequestContext,
+        _app_id: &str,
+        _platform: &str,
+        _architecture: &str,
+        _query: &ListUpdateTargetsQuery,
+    ) -> DeployServiceResult<UpdateReleasePage> {
+        Err(DeployServiceError::Internal("update stub".to_owned()))
+    }
+
+    async fn publish_update_release(
+        &self,
+        _context: &sdkwork_deploy_contract::DeployBackendRequestContext,
+        _app_id: &str,
+        _platform: &str,
+        _architecture: &str,
+        _request: &PublishUpdateReleaseRequest,
+    ) -> DeployServiceResult<UpdateReleaseDto> {
+        Err(DeployServiceError::Internal("update stub".to_owned()))
+    }
+
+    async fn rollback_update_release(
+        &self,
+        _context: &sdkwork_deploy_contract::DeployBackendRequestContext,
+        _app_id: &str,
+        _platform: &str,
+        _architecture: &str,
+        _version: &str,
+        _request: &RollbackUpdateReleaseRequest,
+    ) -> DeployServiceResult<UpdateReleaseDto> {
+        Err(DeployServiceError::Internal("update stub".to_owned()))
+    }
+
+    async fn update_update_rollout(
+        &self,
+        _context: &sdkwork_deploy_contract::DeployBackendRequestContext,
+        _app_id: &str,
+        _platform: &str,
+        _architecture: &str,
+        _request: &UpdateRolloutRequest,
+    ) -> DeployServiceResult<UpdateTargetDto> {
+        Err(DeployServiceError::Internal("update stub".to_owned()))
+    }
+
+    async fn retrieve_update_targets_summary(
+        &self,
+        _context: &sdkwork_deploy_contract::DeployBackendRequestContext,
+        _app_id: &str,
+    ) -> DeployServiceResult<UpdateAppSummaryDto> {
+        Err(DeployServiceError::Internal("update stub".to_owned()))
+    }
+}
 
 #[async_trait]
 impl DeployAppApi for StubAppApi {

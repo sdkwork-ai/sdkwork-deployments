@@ -14,3 +14,4 @@ export { UsageApi, createUsageApi } from './usage';
 export { SigningHealthApi, createSigningHealthApi } from './signing-health';
 export { SourceEventsApi, createSourceEventsApi } from './source-events';
 export { DownloadsApi, createDownloadsApi } from './downloads';
+export { UpdateTargetsApi, createUpdateTargetsApi } from './update-targets';

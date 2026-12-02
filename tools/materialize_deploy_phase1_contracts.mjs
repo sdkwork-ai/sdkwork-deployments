@@ -273,7 +273,13 @@ function extractRoutes(openapi, profile) {
           mode: operation["x-sdkwork-auth-mode"] ?? "dual-token",
           required: true,
         },
-        handler: { module: "crate::routes", name: null },
+        // Update-target routes are served by their own router
+        // (`build_update_targets_backend_router`, merged by the assembly), not by
+        // the composed `/routes` module. The manifest names the real owner so a
+        // reader is not told a module serves a route it cannot serve.
+        handler: pathKey.includes("/update_targets")
+          ? { module: "crate::update_targets_routes", name: null }
+          : { module: "crate::routes", name: null },
         ownership: {
           owner: "sdkwork-deploy",
           apiAuthority: profile.apiAuthority,
@@ -308,6 +314,13 @@ function writeHttpRouteManifestRust(crateDir, fnName, routes) {
     "const HTTP_ROUTES: &[HttpRoute] = &[",
   ];
   for (const route of routes) {
+    // Update-target routes are served by their own router
+    // (`build_update_targets_backend_router`, merged by the assembly), so the
+    // manifest must attribute them to their real owner. A `null` handler name
+    // there would state that the composed `/routes` module serves them, which it
+    // does not.
+    const handlerName =
+      route.path.includes("/update_targets") ? "crate::update_targets_routes" : null;
     const auth = httpRouteAuthHelper(route.auth?.mode ?? "dual-token");
     const suffix = [
       route.permission ? `.with_required_permission("${route.permission}")` : "",

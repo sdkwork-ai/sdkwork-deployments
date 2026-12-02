@@ -11,6 +11,7 @@ export interface PackageResponse {
   packageSizeBytes: string;
   checksumSha256: string;
   manifestSha256: string;
+  runtimeReference?: string;
   driveNodeId?: string;
   driveNodeVersionId?: string;
   signingIdentityId?: string;

@@ -13,33 +13,33 @@ use sdkwork_deploy_contract::{
     CreateAppReleaseRequest, CreateAppRequest, CreateBuildRequest, CreateBuildTemplateRequest,
     CreatePlatformTargetRequest, CreateSigningIdentityRequest, CreateSourceRepositoryRequest,
     DeployAppRequestContext, DeployServiceError, DeployServiceResult, DeploymentStatus,
-    ENTITLEMENT_DIMENSION_ACTIVE_APPS, ENTITLEMENT_DIMENSION_BUILD_CONCURRENCY,
-    ENTITLEMENT_DIMENSION_DEPLOYMENT_COUNT, ENTITLEMENT_DIMENSION_PACKAGE_STORAGE_BYTES,
-    ENTITLEMENT_DIMENSION_PLATFORM_TARGETS, ENTITLEMENT_DIMENSION_RELEASE_COUNT,
     EnvironmentPromotionPage, EnvironmentPromotionResponse, ListAppsQuery, PackagePage,
     PackageResponse, PlatformTargetPage, PlatformTargetResponse, PromoteChannelRequest,
     PromoteEnvironmentRequest, RegisterPackageRequest, ReleaseStatus, SigningIdentityPage,
     SigningIdentityResponse, SourceRepositoryPage, SourceRepositoryResponse,
+    UpdateAppDatabaseProfileRequest, UpdateAppEnvironmentRequest, UpdateAppRequest,
+    UpdateBuildStateRequest, UsageEventPage, UsageEventQuery, VmArtifactReadDelegation,
+    VmArtifactReadDelegationClaims, VmDeploymentArtifactTarget, VmDeploymentDispatchRequest,
+    VmDeploymentDispatchResponse, VmDeploymentObservationRequest, VmDeploymentObservationResponse,
+    VmRuntimeProfile, ENTITLEMENT_DIMENSION_ACTIVE_APPS, ENTITLEMENT_DIMENSION_BUILD_CONCURRENCY,
+    ENTITLEMENT_DIMENSION_DEPLOYMENT_COUNT, ENTITLEMENT_DIMENSION_PACKAGE_STORAGE_BYTES,
+    ENTITLEMENT_DIMENSION_PLATFORM_TARGETS, ENTITLEMENT_DIMENSION_RELEASE_COUNT,
     USAGE_DIMENSION_BUILD_MINUTES, USAGE_DIMENSION_DEPLOYMENT_COUNT,
-    USAGE_DIMENSION_PACKAGE_STORAGE_BYTES, UpdateAppDatabaseProfileRequest,
-    UpdateAppEnvironmentRequest, UpdateAppRequest, UpdateBuildStateRequest, UsageEventPage,
-    UsageEventQuery, VmArtifactReadDelegation, VmArtifactReadDelegationClaims,
-    VmDeploymentArtifactTarget, VmDeploymentDispatchRequest, VmDeploymentDispatchResponse,
-    VmDeploymentObservationRequest, VmDeploymentObservationResponse, VmRuntimeProfile,
+    USAGE_DIMENSION_PACKAGE_STORAGE_BYTES,
 };
 use sdkwork_deploy_core::{
-    RequiredIdentityField, SemanticVersion, required_identity_field, validate_app_kind_platform,
-    validate_catalog_name, validate_database_engine, validate_migration_name,
-    validate_migration_strategy, validate_migration_version, validate_package_format_for_platform,
-    validate_package_size, validate_platform_identity, validate_profile_key,
-    validate_profile_status, validate_sha256_hex,
+    required_identity_field, validate_app_kind_platform, validate_catalog_name,
+    validate_database_engine, validate_migration_name, validate_migration_strategy,
+    validate_migration_version, validate_package_format_for_platform, validate_package_size,
+    validate_platform_identity, validate_profile_key, validate_profile_status, validate_sha256_hex,
+    RequiredIdentityField, SemanticVersion,
 };
 use sdkwork_deploy_identity_provisioning_port::{
     DeployApplicationProvisioningCommand, ProvisioningOutcome,
 };
 
-use crate::DeployService;
 use crate::repository::{InsertAuditLogCommand, InsertUsageEventCommand};
+use crate::DeployService;
 
 const CHANNEL_KEYS: &[&str] = &["stable", "beta", "alpha", "qa"];
 const REPO_PROVIDERS: &[&str] = &["GITHUB", "GITEE", "GITLAB", "SELF_HOSTED"];
@@ -1717,8 +1717,8 @@ impl DeployService {
             .await
     }
 } // ---------------------------------------------------------------------------
-// Validation helpers
-// ---------------------------------------------------------------------------
+  // Validation helpers
+  // ---------------------------------------------------------------------------
 
 fn validate_environment_key(key: &str) -> DeployServiceResult<()> {
     if key.is_empty() || key.len() > 32 {
@@ -2050,16 +2050,14 @@ mod kind_correction_tests {
         assert!(
             validate_app_kind_correction("API_SERVICE", "DRAFT", 0, 0, AppKind::FlutterApp).is_ok()
         );
-        assert!(
-            validate_app_kind_correction(
-                "WECHAT_MINIPROGRAM",
-                "DRAFT",
-                0,
-                0,
-                AppKind::HarmonyosApp
-            )
-            .is_ok()
-        );
+        assert!(validate_app_kind_correction(
+            "WECHAT_MINIPROGRAM",
+            "DRAFT",
+            0,
+            0,
+            AppKind::HarmonyosApp
+        )
+        .is_ok());
         // Idempotent: naming the stored kind is not a correction.
         assert!(
             validate_app_kind_correction("FLUTTER_APP", "ACTIVE", 3, 2, AppKind::FlutterApp)
@@ -2094,8 +2092,8 @@ mod kind_correction_tests {
 #[cfg(test)]
 mod identity_provisioning_tests {
     use super::{
-        IdentityProvisioningAction, IdentityProvisioningAttempt, identity_application_type,
-        identity_provisioning_action, identity_status_after_attempt, normalize_identity_status,
+        identity_application_type, identity_provisioning_action, identity_status_after_attempt,
+        normalize_identity_status, IdentityProvisioningAction, IdentityProvisioningAttempt,
     };
 
     #[test]
@@ -2255,20 +2253,16 @@ mod app_scope_row_tests {
     /// do (decimal claim versus uuid address).
     #[test]
     fn machine_credential_matches_its_anchor_or_uuid() {
-        assert!(
-            assert_app_reachable(
-                &context(DeployCredentialKind::Application, &APP_ANCHOR.to_string()),
-                &app()
-            )
-            .is_ok()
-        );
-        assert!(
-            assert_app_reachable(
-                &context(DeployCredentialKind::Application, APP_UUID),
-                &app()
-            )
-            .is_ok()
-        );
+        assert!(assert_app_reachable(
+            &context(DeployCredentialKind::Application, &APP_ANCHOR.to_string()),
+            &app()
+        )
+        .is_ok());
+        assert!(assert_app_reachable(
+            &context(DeployCredentialKind::Application, APP_UUID),
+            &app()
+        )
+        .is_ok());
     }
 
     /// A machine credential of another application is refused at the row, before
@@ -2289,12 +2283,10 @@ mod app_scope_row_tests {
     /// console application, and the tenant/owner gate decides reach.
     #[test]
     fn user_session_is_decided_by_the_owner_gate() {
-        assert!(
-            assert_app_reachable(
-                &context(DeployCredentialKind::UserSession, OTHER_ANCHOR),
-                &app()
-            )
-            .is_ok()
-        );
+        assert!(assert_app_reachable(
+            &context(DeployCredentialKind::UserSession, OTHER_ANCHOR),
+            &app()
+        )
+        .is_ok());
     }
 }

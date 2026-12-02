@@ -16,6 +16,7 @@ import { UsageApi, createUsageApi } from './api/usage';
 import { SigningHealthApi, createSigningHealthApi } from './api/signing-health';
 import { SourceEventsApi, createSourceEventsApi } from './api/source-events';
 import { DownloadsApi, createDownloadsApi } from './api/downloads';
+import { UpdateTargetsApi, createUpdateTargetsApi } from './api/update-targets';
 
 export class SdkworkDeployBackendClient {
   private httpClient: HttpClient;
@@ -34,6 +35,7 @@ export class SdkworkDeployBackendClient {
   public readonly signingHealth: SigningHealthApi;
   public readonly sourceEvents: SourceEventsApi;
   public readonly downloads: DownloadsApi;
+  public readonly updateTargets: UpdateTargetsApi;
 
   constructor(config: SdkworkBackendConfig) {
     this.httpClient = createHttpClient(config);
@@ -64,6 +66,8 @@ export class SdkworkDeployBackendClient {
     this.sourceEvents = createSourceEventsApi(this.httpClient);
 
     this.downloads = createDownloadsApi(this.httpClient);
+
+    this.updateTargets = createUpdateTargetsApi(this.httpClient);
   }
   setAuthToken(token: string): this {
     this.httpClient.setAuthToken(token);

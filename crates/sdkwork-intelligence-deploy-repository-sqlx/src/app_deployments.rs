@@ -10,13 +10,13 @@ use sdkwork_deploy_contract::{
 use sdkwork_intelligence_deploy_service::repository::{
     VmDeploymentDispatchBinding, VmDeploymentDispatchCandidate, VmDeploymentObservationState,
 };
-use sqlx::{AssertSqlSafe, Row, postgres::PgRow};
+use sqlx::{postgres::PgRow, AssertSqlSafe, Row};
 
-use crate::DeployRepository;
 use crate::support::{
     new_uuid, next_id, optional_datetime, pagination, required_datetime, resolve_app_internal_id,
     resolve_platform_target_internal_id, store_error,
 };
+use crate::DeployRepository;
 
 const APP_DEPLOYMENT_SELECT: &str = "d.uuid, d.deployment_kind, d.deployment_target,
     d.environment, d.strategy, d.percentage, d.platform_review_ref, d.deployment_status,

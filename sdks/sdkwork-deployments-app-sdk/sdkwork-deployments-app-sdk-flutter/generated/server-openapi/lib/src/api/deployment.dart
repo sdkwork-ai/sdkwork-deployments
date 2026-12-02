@@ -48,6 +48,38 @@ class DeploymentApi {
       return map == null ? null : DeploymentsRetrieveResponse.fromJson(map);
     })();
   }
+
+  /// Resolve and authorize one VM deployment target
+  Future<DeploymentsVmDispatchCreateResponse?> deploymentsVmDispatchCreate(String appId, String deploymentId, VmDeploymentDispatchRequest body, String idempotencyKey) async {
+    final requestHeaders = buildRequestHeaders(
+      <String, HeaderParameterSpec>{
+        'Idempotency-Key': HeaderParameterSpec(idempotencyKey, 'simple', false, null),
+      },
+      <String, HeaderParameterSpec>{},
+    );
+    final payload = body.toJson();
+    final response = await _client.post(ApiPaths.appPath('/apps/${serializePathParameter(appId, const PathParameterSpec('appId', 'simple', false))}/deployments/${serializePathParameter(deploymentId, const PathParameterSpec('deploymentId', 'simple', false))}/vm_dispatch'), body: payload, headers: requestHeaders, contentType: 'application/json');
+    return (() {
+      final map = sdkworkResponseAsMap(response);
+      return map == null ? null : DeploymentsVmDispatchCreateResponse.fromJson(map);
+    })();
+  }
+
+  /// Record a fenced VM deployment execution observation
+  Future<DeploymentsVmObservationsCreateResponse?> deploymentsVmObservationsCreate(String appId, String deploymentId, VmDeploymentObservationRequest body, String idempotencyKey) async {
+    final requestHeaders = buildRequestHeaders(
+      <String, HeaderParameterSpec>{
+        'Idempotency-Key': HeaderParameterSpec(idempotencyKey, 'simple', false, null),
+      },
+      <String, HeaderParameterSpec>{},
+    );
+    final payload = body.toJson();
+    final response = await _client.post(ApiPaths.appPath('/apps/${serializePathParameter(appId, const PathParameterSpec('appId', 'simple', false))}/deployments/${serializePathParameter(deploymentId, const PathParameterSpec('deploymentId', 'simple', false))}/vm_observations'), body: payload, headers: requestHeaders, contentType: 'application/json');
+    return (() {
+      final map = sdkworkResponseAsMap(response);
+      return map == null ? null : DeploymentsVmObservationsCreateResponse.fromJson(map);
+    })();
+  }
 }
 
 class PathParameterSpec {

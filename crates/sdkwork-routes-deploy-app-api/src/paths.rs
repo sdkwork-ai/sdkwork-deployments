@@ -150,9 +150,9 @@ pub const APP_CHANNEL_ROLLOUTS: &str = "/app/v3/api/apps/{appId}/channels/{chann
 pub const APP_DEPLOYMENTS: &str = "/app/v3/api/apps/{appId}/deployments";
 pub const APP_DEPLOYMENT: &str = "/app/v3/api/apps/{appId}/deployments/{deploymentId}";
 pub const APP_DEPLOYMENT_VM_DISPATCH: &str =
-    "/app/v3/api/apps/{appId}/deployments/{deploymentId}/vm-dispatch";
+    "/app/v3/api/apps/{appId}/deployments/{deploymentId}/vm_dispatch";
 pub const APP_DEPLOYMENT_VM_OBSERVATIONS: &str =
-    "/app/v3/api/apps/{appId}/deployments/{deploymentId}/vm-observations";
+    "/app/v3/api/apps/{appId}/deployments/{deploymentId}/vm_observations";
 pub const SIGNING_IDENTITIES: &str = "/app/v3/api/signing_identities";
 pub const SIGNING_IDENTITY: &str = "/app/v3/api/signing_identities/{signingIdentityId}";
 pub const USAGE_EVENTS: &str = "/app/v3/api/usage_events";
@@ -186,3 +186,36 @@ pub const DOWNLOAD_CONFIG: &str = "/app/v3/api/downloads/config";
 pub const DOWNLOAD_FEED: &str =
     "/app/v3/api/downloads/feed/{productKey}/{platform}/{architecture}/{channelFile}";
 pub const DOWNLOAD_ARTIFACT: &str = "/app/v3/api/downloads/artifact/{itemUuid}";
+
+// -- application update surface (public) ---------------------------------------
+//
+// Anonymous by necessity: a client checks for and downloads updates before any
+// user session exists. The manifest and the download are separate routes because
+// an updater fetches the manifest first and the artifact second, and only the
+// artifact is a redirect (so the real CDN or store URL never has to be stable).
+
+pub const UPDATE_CONFIG: &str = "/app/v3/api/updates/config";
+pub const UPDATE_FEED: &str =
+    "/app/v3/api/updates/feed/{productKey}/{platform}/{architecture}/{channelFile}";
+pub const UPDATE_DOWNLOAD: &str =
+    "/app/v3/api/updates/download/{productKey}/{platform}/{architecture}/{channel}";
+
+// -- application update targets (tenant console) -------------------------------
+//
+// The console maintains the same ledger the platform operator maintains through
+// the backend surface. Both mount the one `DeployUpdateTargetsApi` service, so
+// the validation rules cannot diverge between the two callers; only the
+// authentication surface differs (app-plane here, dual-token there).
+
+pub const APP_UPDATE_TARGETS: &str = "/app/v3/api/apps/{appId}/update_targets";
+pub const APP_UPDATE_TARGETS_SUMMARY: &str = "/app/v3/api/apps/{appId}/update_targets/summary";
+pub const APP_UPDATE_TARGET: &str =
+    "/app/v3/api/apps/{appId}/update_targets/{platform}/{architecture}";
+pub const APP_UPDATE_TARGET_RELEASES: &str =
+    "/app/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/releases";
+pub const APP_UPDATE_TARGET_RELEASE_PUBLISH: &str =
+    "/app/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/releases/publish";
+pub const APP_UPDATE_TARGET_RELEASE_ROLLBACK: &str =
+    "/app/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/releases/{version}/rollback";
+pub const APP_UPDATE_TARGET_ROLLOUT: &str =
+    "/app/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/rollout/publish";

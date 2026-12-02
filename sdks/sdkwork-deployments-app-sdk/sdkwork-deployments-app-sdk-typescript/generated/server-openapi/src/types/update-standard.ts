@@ -1,0 +1,1 @@
+export type UpdateStandard = 'electron-updater' | 'nsis' | 'msi' | 'sparkle' | 'appimage-update' | 'deb-apt' | 'rpm-yum' | 'flatpak' | 'oci-registry' | 'helm-repository' | 'play-store' | 'apk-direct' | 'huawei-appgallery' | 'app-store' | 'testflight' | 'appgallery' | 'hap-direct' | 'generic-in-app';

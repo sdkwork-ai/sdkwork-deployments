@@ -5296,7 +5296,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
       parameters: []
-  /app/v3/api/apps/{appId}/deployments/{deploymentId}/vm-dispatch:
+  /app/v3/api/apps/{appId}/deployments/{deploymentId}/vm_dispatch:
     parameters:
     - name: appId
       in: path
@@ -5379,7 +5379,7 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
-  /app/v3/api/apps/{appId}/deployments/{deploymentId}/vm-observations:
+  /app/v3/api/apps/{appId}/deployments/{deploymentId}/vm_observations:
     parameters:
     - name: appId
       in: path
@@ -7546,6 +7546,606 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
+  /app/v3/api/updates/config:
+    get:
+      operationId: updateConfig.retrieve
+      summary: Public update configuration for one client identity
+      description: 'Anonymous by design: an installed client checks for updates on its own schedule,
+        before any user session exists. The document carries the target''s channel, delivery
+        standard, current version, artifact facts and rollout controls, so a client needs no
+        embedded URLs. Rejected channels and unknown targets answer 422/404 rather than
+        silently serving another platform''s release.
+
+        '
+      tags:
+      - updates
+      security: []
+      x-sdkwork-auth-mode: anonymous
+      x-sdkwork-permission: false
+      parameters:
+      - name: product_key
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: platform
+        in: query
+        required: true
+        schema:
+          $ref: '#/components/schemas/UpdatePlatform'
+      - name: architecture
+        in: query
+        required: true
+        schema:
+          $ref: '#/components/schemas/UpdateArchitecture'
+      - name: channel
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/UpdateChannel'
+      - name: current_version
+        in: query
+        required: false
+        description: 'The version the client runs. When it is below the release''s floor, the answer
+          sets `forceUpdate`, so a client does not have to compare versions itself.
+
+          '
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/SdkWorkApiResponse'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/UpdateTargetDocument'
+        '404':
+          description: Resource not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '422':
+          description: 校验错误
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /app/v3/api/updates/feed/{productKey}/{platform}/{architecture}/{channelFile}:
+    get:
+      operationId: updateFeed.retrieve
+      x-sdkwork-wire-protocol: external
+      x-sdkwork-external-protocol-id: electron-updater-feed
+      summary: electron-updater manifest for one application update target
+      description: 'Returned as raw YAML, not wrapped in the JSON envelope: this is the document
+        electron-updater parses. A paused, halted or unsupported target answers 404 so a client
+        stops being offered a release the operator withdrew.
+
+        '
+      tags:
+      - updates
+      security: []
+      x-sdkwork-auth-mode: anonymous
+      x-sdkwork-permission: false
+      parameters:
+      - name: productKey
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: platform
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UpdatePlatform'
+      - name: architecture
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UpdateArchitecture'
+      - name: channelFile
+        in: path
+        required: true
+        description: '`<channel>.yml`, or `<channel>-mac.yml` on macOS.'
+        schema:
+          type: string
+      responses:
+        '200':
+          description: electron-updater channel document
+          content:
+            text/yaml:
+              schema:
+                type: string
+        '404':
+          description: Resource not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /app/v3/api/updates/download/{productKey}/{platform}/{architecture}/{channel}:
+    get:
+      operationId: updateDownload.redirect
+      x-sdkwork-wire-protocol: external
+      x-sdkwork-external-protocol-id: download-artifact
+      summary: Stable redirect to the installer or store page for one update target
+      description: 'Answers 302 so the artifact''s real location — a CDN path, a store page or a
+        signed link — never has to be stable, and so the download surface can be rotated without
+        changing what clients call. The redirect is `no-cache`: a stale one would hand a client
+        the version an operator just withdrew.
+
+        '
+      tags:
+      - updates
+      security: []
+      x-sdkwork-auth-mode: anonymous
+      x-sdkwork-permission: false
+      parameters:
+      - name: productKey
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: platform
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UpdatePlatform'
+      - name: architecture
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UpdateArchitecture'
+      - name: channel
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UpdateChannel'
+      responses:
+        '302':
+          description: Redirect to the installer or store page
+          headers:
+            Location:
+              schema:
+                type: string
+        '404':
+          description: Resource not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+
+
+  /app/v3/api/apps/{appId}/update_targets:
+    get:
+      operationId: updateTargets.list
+      summary: List one application's update targets
+      description: 'One row per (platform, architecture). The console maintains the same ledger the
+        platform operator maintains through the backend surface, with the tenant taken from the
+        verified principal.
+
+        '
+      tags:
+      - apps
+      security:
+      - AuthToken: []
+        AccessToken: []
+      parameters:
+      - $ref: '#/components/parameters/UpdateAppIdParam'
+      - name: platform
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/UpdatePlatform'
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+          default: 20
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/SdkWorkApiResponse'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      allOf:
+                      - $ref: '#/components/schemas/SdkWorkPageData'
+                      - type: object
+                        properties:
+                          items:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/UpdateTargetResponse'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '422':
+          description: 校验错误
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /app/v3/api/apps/{appId}/update_targets/summary:
+    get:
+      operationId: updateTargets.summary.retrieve
+      summary: Per-platform update rollup rendered on the application list row
+      tags:
+      - apps
+      security:
+      - AuthToken: []
+        AccessToken: []
+      parameters:
+      - $ref: '#/components/parameters/UpdateAppIdParam'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/SdkWorkApiResponse'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/UpdateAppSummaryResponse'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /app/v3/api/apps/{appId}/update_targets/{platform}/{architecture}:
+    get:
+      operationId: updateTargets.retrieve
+      summary: Read one update target
+      tags:
+      - apps
+      security:
+      - AuthToken: []
+        AccessToken: []
+      parameters:
+      - $ref: '#/components/parameters/UpdateAppIdParam'
+      - $ref: '#/components/parameters/UpdatePlatformParam'
+      - $ref: '#/components/parameters/UpdateArchitectureParam'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/SdkWorkApiResponse'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/UpdateTargetResponse'
+        '404':
+          description: Resource not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+    put:
+      operationId: updateTargets.update
+      summary: Create the target when absent and patch the supplied fields otherwise
+      description: 'A delivery standard is only accepted when its (platform, deliveryKind) pairing can
+        carry it, and a mandatory platform keeps at least one supported target.
+
+        '
+      tags:
+      - apps
+      security:
+      - AuthToken: []
+        AccessToken: []
+      x-sdkwork-idempotent: true
+      parameters:
+      - $ref: '#/components/parameters/UpdateAppIdParam'
+      - $ref: '#/components/parameters/UpdatePlatformParam'
+      - $ref: '#/components/parameters/UpdateArchitectureParam'
+      - $ref: '#/components/parameters/IdempotencyKeyParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateTargetUpsertRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/SdkWorkApiResponse'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/UpdateTargetResponse'
+        '400':
+          description: Invalid request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '422':
+          description: 校验错误
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+    delete:
+      operationId: updateTargets.delete
+      summary: Delete one update target
+      description: 'Refused with 422 when the target is the last supported target of a mandatory
+        platform.
+
+        '
+      tags:
+      - apps
+      security:
+      - AuthToken: []
+        AccessToken: []
+      parameters:
+      - $ref: '#/components/parameters/UpdateAppIdParam'
+      - $ref: '#/components/parameters/UpdatePlatformParam'
+      - $ref: '#/components/parameters/UpdateArchitectureParam'
+      responses:
+        '204':
+          description: Deleted
+        '404':
+          description: Resource not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '422':
+          description: 校验错误
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /app/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/releases:
+    get:
+      operationId: updateTargets.releases.list
+      summary: List one target's release history, newest first
+      tags:
+      - apps
+      security:
+      - AuthToken: []
+        AccessToken: []
+      parameters:
+      - $ref: '#/components/parameters/UpdateAppIdParam'
+      - $ref: '#/components/parameters/UpdatePlatformParam'
+      - $ref: '#/components/parameters/UpdateArchitectureParam'
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+          default: 20
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/SdkWorkApiResponse'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      allOf:
+                      - $ref: '#/components/schemas/SdkWorkPageData'
+                      - type: object
+                        properties:
+                          items:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/UpdateReleaseResponse'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /app/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/releases/publish:
+    post:
+      operationId: updateTargets.release.publish
+      summary: Publish one version on the target's current or stated channel
+      description: 'Rejected when the version does not advance its channel; correction is a rollback,
+        not a re-publish of an older version.
+
+        '
+      tags:
+      - apps
+      security:
+      - AuthToken: []
+        AccessToken: []
+      x-sdkwork-idempotent: true
+      parameters:
+      - $ref: '#/components/parameters/UpdateAppIdParam'
+      - $ref: '#/components/parameters/UpdatePlatformParam'
+      - $ref: '#/components/parameters/UpdateArchitectureParam'
+      - $ref: '#/components/parameters/IdempotencyKeyParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateReleasePublishRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/SdkWorkApiResponse'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/UpdateReleaseResponse'
+        '400':
+          description: Invalid request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '422':
+          description: 校验错误
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /app/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/releases/{version}/rollback:
+    post:
+      operationId: updateTargets.releases.rollback
+      summary: Roll one target back to an earlier published version
+      tags:
+      - apps
+      security:
+      - AuthToken: []
+        AccessToken: []
+      parameters:
+      - $ref: '#/components/parameters/UpdateAppIdParam'
+      - $ref: '#/components/parameters/UpdatePlatformParam'
+      - $ref: '#/components/parameters/UpdateArchitectureParam'
+      - name: version
+        in: path
+        required: true
+        description: Published version to republish, or the literal none for the previous release.
+        schema:
+          type: string
+      - $ref: '#/components/parameters/IdempotencyKeyParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateReleaseRollbackRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/SdkWorkApiResponse'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/UpdateReleaseResponse'
+        '404':
+          description: Resource not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '422':
+          description: 校验错误
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /app/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/rollout/publish:
+    post:
+      operationId: updateTargets.rollout.publish
+      summary: Change rollout percentage or state without publishing a version
+      description: 'paused stops new automatic offers; halted additionally tells already-offered
+        clients to stop adopting the release.
+
+        '
+      tags:
+      - apps
+      security:
+      - AuthToken: []
+        AccessToken: []
+      x-sdkwork-idempotent: true
+      parameters:
+      - $ref: '#/components/parameters/UpdateAppIdParam'
+      - $ref: '#/components/parameters/UpdatePlatformParam'
+      - $ref: '#/components/parameters/UpdateArchitectureParam'
+      - $ref: '#/components/parameters/IdempotencyKeyParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateRolloutRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/SdkWorkApiResponse'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/UpdateTargetResponse'
+        '400':
+          description: Invalid request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '422':
+          description: 校验错误
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+
 components:
   securitySchemes:
     AuthToken:
@@ -7561,6 +8161,25 @@ components:
       in: header
       name: X-API-Key
   parameters:
+    UpdateAppIdParam:
+      name: appId
+      in: path
+      required: true
+      description: Opaque, stable public address of the application.
+      schema:
+        type: string
+    UpdatePlatformParam:
+      name: platform
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/UpdatePlatform'
+    UpdateArchitectureParam:
+      name: architecture
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/UpdateArchitecture'
     PageParam:
       name: page
       in: query
@@ -7652,6 +8271,516 @@ components:
       schema:
         type: string
   schemas:
+    UpdateTargetResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - appId
+      - platform
+      - architecture
+      - label
+      - supported
+      - enabled
+      - deliveryKind
+      - updateStandard
+      - provider
+      - channel
+      - allowedChannels
+      - forceUpdate
+      - allowPrerelease
+      - allowDowngrade
+      - requireSignature
+      - checkIntervalMinutes
+      - rolloutPercentage
+      - rolloutState
+      - updatedAt
+      - version
+      properties:
+        id:
+          type: string
+        appId:
+          type: string
+        platform:
+          $ref: '#/components/schemas/UpdatePlatform'
+        architecture:
+          $ref: '#/components/schemas/UpdateArchitecture'
+        label:
+          type: string
+        supported:
+          type: boolean
+        enabled:
+          type: boolean
+        deliveryKind:
+          $ref: '#/components/schemas/UpdateDeliveryKind'
+        updateStandard:
+          $ref: '#/components/schemas/UpdateStandard'
+        provider:
+          $ref: '#/components/schemas/UpdateProvider'
+        manifestUrl:
+          type: string
+        channel:
+          $ref: '#/components/schemas/UpdateChannel'
+        allowedChannels:
+          type: array
+          items:
+            $ref: '#/components/schemas/UpdateChannel'
+        currentVersion:
+          type: string
+        versionCode:
+          type: string
+        downloadUrl:
+          type: string
+        storeUrl:
+          type: string
+        minOsVersion:
+          type: string
+        sha256:
+          type: string
+        sha512:
+          type: string
+        sizeBytes:
+          type: string
+          format: int64
+          x-sdkwork-int64-string: true
+          pattern: '^-?[0-9]+$'
+        minimumSupportedVersion:
+          type: string
+        forceUpdate:
+          type: boolean
+        allowPrerelease:
+          type: boolean
+        allowDowngrade:
+          type: boolean
+        requireSignature:
+          type: boolean
+        checkIntervalMinutes:
+          type: integer
+          minimum: 15
+          maximum: 1440
+        rolloutPercentage:
+          type: integer
+          minimum: 0
+          maximum: 100
+        rolloutState:
+          $ref: '#/components/schemas/UpdateRolloutState'
+        releaseNotesUrl:
+          type: string
+        publishedAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: string
+    UpdateTargetUpsertRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        label:
+          type: string
+        supported:
+          type: boolean
+        enabled:
+          type: boolean
+        deliveryKind:
+          $ref: '#/components/schemas/UpdateDeliveryKind'
+        updateStandard:
+          $ref: '#/components/schemas/UpdateStandard'
+        provider:
+          $ref: '#/components/schemas/UpdateProvider'
+        manifestUrl:
+          type: string
+          format: uri
+        channel:
+          $ref: '#/components/schemas/UpdateChannel'
+        allowedChannels:
+          type: array
+          items:
+            $ref: '#/components/schemas/UpdateChannel'
+        currentVersion:
+          type: string
+        versionCode:
+          type: string
+        downloadUrl:
+          type: string
+          format: uri
+        storeUrl:
+          type: string
+          format: uri
+        minOsVersion:
+          type: string
+        sha256:
+          type: string
+        sha512:
+          type: string
+        sizeBytes:
+          type: string
+          format: int64
+          x-sdkwork-int64-string: true
+          pattern: '^-?[0-9]+$'
+        minimumSupportedVersion:
+          type: string
+        forceUpdate:
+          type: boolean
+        allowPrerelease:
+          type: boolean
+        allowDowngrade:
+          type: boolean
+        requireSignature:
+          type: boolean
+        checkIntervalMinutes:
+          type: integer
+          minimum: 15
+          maximum: 1440
+        rolloutPercentage:
+          type: integer
+          minimum: 0
+          maximum: 100
+        releaseNotesUrl:
+          type: string
+          format: uri
+    UpdateReleaseResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - version
+      - channel
+      - rolloutPercentage
+      - mandatory
+      - status
+      - publishedAt
+      properties:
+        id:
+          type: string
+        version:
+          type: string
+        versionCode:
+          type: string
+        channel:
+          $ref: '#/components/schemas/UpdateChannel'
+        releaseNotes:
+          type: string
+        releaseNotesUrl:
+          type: string
+        downloadUrl:
+          type: string
+        manifestUrl:
+          type: string
+        sha256:
+          type: string
+        sha512:
+          type: string
+        sizeBytes:
+          type: string
+          format: int64
+          x-sdkwork-int64-string: true
+          pattern: '^-?[0-9]+$'
+        rolloutPercentage:
+          type: integer
+          minimum: 0
+          maximum: 100
+        minimumSupportedVersion:
+          type: string
+        mandatory:
+          type: boolean
+        status:
+          type: string
+          enum:
+          - published
+          - superseded
+          - rolled_back
+        publishedAt:
+          type: string
+          format: date-time
+        publishedBy:
+          type: string
+    UpdateReleasePublishRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - version
+      properties:
+        version:
+          type: string
+        versionCode:
+          type: string
+        channel:
+          $ref: '#/components/schemas/UpdateChannel'
+        releaseNotes:
+          type: string
+        releaseNotesUrl:
+          type: string
+          format: uri
+        downloadUrl:
+          type: string
+          format: uri
+        manifestUrl:
+          type: string
+          format: uri
+        sha256:
+          type: string
+        sha512:
+          type: string
+        sizeBytes:
+          type: string
+          format: int64
+          x-sdkwork-int64-string: true
+          pattern: '^-?[0-9]+$'
+        rolloutPercentage:
+          type: integer
+          minimum: 0
+          maximum: 100
+        minimumSupportedVersion:
+          type: string
+        mandatory:
+          type: boolean
+    UpdateReleaseRollbackRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        version:
+          type: string
+        releaseNotes:
+          type: string
+    UpdateRolloutRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        rolloutPercentage:
+          type: integer
+          minimum: 0
+          maximum: 100
+        state:
+          $ref: '#/components/schemas/UpdateRolloutState'
+    UpdatePlatformSummaryResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - platform
+      - targetCount
+      - publishedCount
+      - rolloutState
+      - rolloutPercentage
+      - supported
+      properties:
+        platform:
+          $ref: '#/components/schemas/UpdatePlatform'
+        targetCount:
+          type: integer
+        publishedCount:
+          type: integer
+        currentVersion:
+          type: string
+        rolloutState:
+          $ref: '#/components/schemas/UpdateRolloutState'
+        rolloutPercentage:
+          type: integer
+        supported:
+          type: boolean
+    UpdateAppSummaryResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - appId
+      - targetCount
+      - publishedCount
+      - missingPlatforms
+      - platforms
+      properties:
+        appId:
+          type: string
+        targetCount:
+          type: integer
+        publishedCount:
+          type: integer
+        missingPlatforms:
+          type: array
+          items:
+            $ref: '#/components/schemas/UpdatePlatform'
+        platforms:
+          type: array
+          items:
+            $ref: '#/components/schemas/UpdatePlatformSummaryResponse'
+    UpdatePlatform:
+      type: string
+      description: 'Closed platform vocabulary shared with the operator console and the update
+        contract.
+
+        '
+      enum:
+      - windows
+      - macos
+      - linux
+      - android
+      - ios
+      - harmonyos
+      - docker
+      - helm
+      - generic
+    UpdateArchitecture:
+      type: string
+      enum:
+      - x64
+      - arm64
+      - x86
+      - universal
+    UpdateChannel:
+      type: string
+      description: 'Release channels are independent streams; publishing beta never moves a stable
+        client.
+
+        '
+      enum:
+      - internal
+      - nightly
+      - beta
+      - stable
+      - ltc
+    UpdateDeliveryKind:
+      type: string
+      enum:
+      - installer
+      - store
+      - in_app
+      - container_image
+      - remote_config
+      - unclassified
+    UpdateStandard:
+      type: string
+      enum:
+      - electron-updater
+      - nsis
+      - msi
+      - sparkle
+      - appimage-update
+      - deb-apt
+      - rpm-yum
+      - flatpak
+      - oci-registry
+      - helm-repository
+      - play-store
+      - apk-direct
+      - huawei-appgallery
+      - app-store
+      - testflight
+      - appgallery
+      - hap-direct
+      - generic-in-app
+    UpdateProvider:
+      type: string
+      enum:
+      - deployments
+      - external
+      - store
+      - none
+    UpdateRolloutState:
+      type: string
+      enum:
+      - active
+      - paused
+      - halted
+    UpdateTargetDocument:
+      type: object
+      additionalProperties: false
+      required:
+      - schemaVersion
+      - productKey
+      - appId
+      - platform
+      - architecture
+      - supported
+      - enabled
+      - deliveryKind
+      - updateStandard
+      - provider
+      - channel
+      - allowedChannels
+      - forceUpdate
+      - allowPrerelease
+      - allowDowngrade
+      - checkIntervalMinutes
+      - rolloutPercentage
+      - rolloutState
+      - revision
+      properties:
+        schemaVersion:
+          type: string
+          description: 'Version token the client must know. An unknown token means "refuse and fall
+            back to the packaged manifest", which is what lets a field change meaning
+            without silently misreading an old client.
+
+            '
+        productKey:
+          type: string
+        appId:
+          type: string
+        platform:
+          $ref: '#/components/schemas/UpdatePlatform'
+        architecture:
+          $ref: '#/components/schemas/UpdateArchitecture'
+        supported:
+          type: boolean
+        enabled:
+          type: boolean
+        deliveryKind:
+          $ref: '#/components/schemas/UpdateDeliveryKind'
+        updateStandard:
+          $ref: '#/components/schemas/UpdateStandard'
+        provider:
+          $ref: '#/components/schemas/UpdateProvider'
+        channel:
+          $ref: '#/components/schemas/UpdateChannel'
+        allowedChannels:
+          type: array
+          items:
+            $ref: '#/components/schemas/UpdateChannel'
+        currentVersion:
+          type: string
+        versionCode:
+          type: string
+        releaseNotes:
+          type: string
+        releaseNotesUrl:
+          type: string
+        downloadUrl:
+          type: string
+        manifestUrl:
+          type: string
+        storeUrl:
+          type: string
+        minOsVersion:
+          type: string
+        sha256:
+          type: string
+        sizeBytes:
+          type: string
+          format: int64
+          x-sdkwork-int64-string: true
+          pattern: '^-?[0-9]+$'
+        minimumSupportedVersion:
+          type: string
+        forceUpdate:
+          type: boolean
+        allowPrerelease:
+          type: boolean
+        allowDowngrade:
+          type: boolean
+        checkIntervalMinutes:
+          type: integer
+        rolloutPercentage:
+          type: integer
+          minimum: 0
+          maximum: 100
+        rolloutState:
+          $ref: '#/components/schemas/UpdateRolloutState'
+        publishedAt:
+          type: string
+          format: date-time
+        revision:
+          type: string
     ScaffoldCategoryResponse:
       type: object
       additionalProperties: false

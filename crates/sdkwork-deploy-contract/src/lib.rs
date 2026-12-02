@@ -16,6 +16,7 @@ pub mod permissions;
 pub mod problem;
 pub mod runtime_env;
 pub mod scaffold_market;
+pub mod update_targets;
 pub mod usage;
 pub mod verification_file_catalog;
 
@@ -43,6 +44,7 @@ pub use runtime_env::{
     deploy_use_dev_inline_auth_resolver,
 };
 pub use scaffold_market::*;
+pub use update_targets::*;
 pub use usage::*;
 pub use verification_file_catalog::{
     content_type_for_extension, is_servable_verification_file_name, platform_accepts_extension,

@@ -18,6 +18,8 @@ import { UsageApi, createUsageApi } from './api/usage';
 import { AppDatabaseApi, createAppDatabaseApi } from './api/app-database';
 import { AppEnvironmentApi, createAppEnvironmentApi } from './api/app-environment';
 import { DownloadsApi, createDownloadsApi } from './api/downloads';
+import { UpdatesApi, createUpdatesApi } from './api/updates';
+import { AppsApi, createAppsApi } from './api/apps';
 
 export class SdkworkDeployAppClient {
   private httpClient: HttpClient;
@@ -38,6 +40,8 @@ export class SdkworkDeployAppClient {
   public readonly appDatabase: AppDatabaseApi;
   public readonly appEnvironment: AppEnvironmentApi;
   public readonly downloads: DownloadsApi;
+  public readonly updates: UpdatesApi;
+  public readonly apps: AppsApi;
 
   constructor(config: SdkworkAppConfig) {
     this.httpClient = createHttpClient(config);
@@ -72,6 +76,10 @@ export class SdkworkDeployAppClient {
     this.appEnvironment = createAppEnvironmentApi(this.httpClient);
 
     this.downloads = createDownloadsApi(this.httpClient);
+
+    this.updates = createUpdatesApi(this.httpClient);
+
+    this.apps = createAppsApi(this.httpClient);
   }
   setAuthToken(token: string): this {
     this.httpClient.setAuthToken(token);

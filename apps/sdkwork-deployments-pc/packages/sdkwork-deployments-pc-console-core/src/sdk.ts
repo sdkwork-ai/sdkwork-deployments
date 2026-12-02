@@ -84,6 +84,25 @@ export type {
   UpdateAppRemixRequest,
   UpdateAppSourceSpecRequest,
   UpdateApplicationScaffoldRequest,
+  // Application update maintenance. The component receives these from a
+  // capability package, and the capability package must not reach for the
+  // generated SDK itself — so the vocabularies and request/response shapes are
+  // mirrored here like every other console-facing contract.
+  UpdateAppSummaryResponse,
+  UpdateArchitecture,
+  UpdateChannel,
+  UpdateDeliveryKind,
+  UpdatePlatform,
+  UpdatePlatformSummaryResponse,
+  UpdateProvider,
+  UpdateReleasePublishRequest,
+  UpdateReleaseResponse,
+  UpdateReleaseRollbackRequest,
+  UpdateRolloutRequest,
+  UpdateRolloutState,
+  UpdateStandard,
+  UpdateTargetResponse,
+  UpdateTargetUpsertRequest,
 } from "@sdkwork/deployments-app-sdk";
 
 /**

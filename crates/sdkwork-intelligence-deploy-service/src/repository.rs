@@ -47,8 +47,9 @@ use sdkwork_deploy_core::{GitRepositoryValidationStatus, GitValidationErrorCode}
 use crate::{CertificateOrderCaaSubject, DomainVerificationChallenge};
 use sdkwork_deploy_contract::{
     DownloadCardDto, DownloadCatalogDto, DownloadCatalogSummaryDto, DownloadItemDto,
-    DownloadUpdateDto, UpsertDownloadCardRequest, UpsertDownloadCatalogRequest,
-    UpsertDownloadItemRequest, UpsertDownloadUpdateRequest,
+    DownloadUpdateDto, PublishUpdateReleaseRequest, RollbackUpdateReleaseRequest, UpdateReleaseDto,
+    UpdateRolloutRequest, UpdateTargetDto, UpsertDownloadCardRequest, UpsertDownloadCatalogRequest,
+    UpsertDownloadItemRequest, UpsertDownloadUpdateRequest, UpsertUpdateTargetRequest,
 };
 use sdkwork_deploy_contract::{UsageEventIngestItem, UsageEventQuery, UsageIngestResult};
 
@@ -1454,7 +1455,7 @@ pub trait DeployRepositoryPort:
     ) -> DeployServiceResult<ChannelResponse>;
 
     async fn list_channels(&self, tenant_id: i64, app_id: &str)
-    -> DeployServiceResult<ChannelPage>;
+        -> DeployServiceResult<ChannelPage>;
 
     async fn promote_channel(
         &self,
@@ -2422,6 +2423,109 @@ pub trait DeployRepositoryPort:
         item_uuid: &str,
     ) -> DeployServiceResult<Option<PublishedDownloadRecord>>;
 
+    // -- application update targets ------------------------------------------------
+
+    /// One application's live update targets, optionally narrowed to a platform.
+    async fn list_update_targets(
+        &self,
+        tenant_id: Option<i64>,
+        app_id: &str,
+        platform: Option<&str>,
+        limit: i64,
+        offset: i64,
+    ) -> DeployServiceResult<sdkwork_deploy_contract::UpdateTargetPage>;
+
+    /// One update target by its `(app, platform, architecture)` identity.
+    async fn retrieve_update_target(
+        &self,
+        tenant_id: Option<i64>,
+        app_id: &str,
+        platform: &str,
+        architecture: &str,
+    ) -> DeployServiceResult<UpdateTargetDto>;
+
+    /// Creates the target when absent and patches the supplied fields otherwise.
+    async fn upsert_update_target(
+        &self,
+        tenant_id: i64,
+        operator_id: Option<i64>,
+        app_id: &str,
+        platform: &str,
+        architecture: &str,
+        request: &UpsertUpdateTargetRequest,
+    ) -> DeployServiceResult<UpdateTargetDto>;
+
+    /// Soft-deletes one target and retires its release ledger.
+    async fn delete_update_target(
+        &self,
+        tenant_id: i64,
+        app_id: &str,
+        platform: &str,
+        architecture: &str,
+    ) -> DeployServiceResult<()>;
+
+    /// One target's publication ledger, newest first.
+    async fn list_update_releases(
+        &self,
+        tenant_id: Option<i64>,
+        target_id: &str,
+        limit: i64,
+        offset: i64,
+    ) -> DeployServiceResult<sdkwork_deploy_contract::UpdateReleasePage>;
+
+    /// Appends a publication and makes it the channel's current release.
+    #[allow(clippy::too_many_arguments)]
+    async fn publish_update_release(
+        &self,
+        tenant_id: i64,
+        operator_id: Option<i64>,
+        app_id: &str,
+        platform: &str,
+        architecture: &str,
+        channel: &str,
+        request: &PublishUpdateReleaseRequest,
+        status: &str,
+        manifest_override: Option<String>,
+    ) -> DeployServiceResult<UpdateReleaseDto>;
+
+    /// Withdraws the current release and republishes an earlier version.
+    async fn rollback_update_release(
+        &self,
+        tenant_id: i64,
+        operator_id: Option<i64>,
+        app_id: &str,
+        platform: &str,
+        architecture: &str,
+        version: &str,
+        request: &RollbackUpdateReleaseRequest,
+    ) -> DeployServiceResult<UpdateReleaseDto>;
+
+    /// Changes rollout percentage or state without publishing a version.
+    async fn update_update_rollout(
+        &self,
+        tenant_id: i64,
+        operator_id: Option<i64>,
+        app_id: &str,
+        platform: &str,
+        architecture: &str,
+        request: &UpdateRolloutRequest,
+    ) -> DeployServiceResult<UpdateTargetDto>;
+
+    /// Per-platform target, published and supported counts for one application.
+    async fn update_target_counts(
+        &self,
+        tenant_id: Option<i64>,
+        app_id: &str,
+    ) -> DeployServiceResult<Vec<(String, i64, i64, i64)>>;
+
+    /// The anonymous update target a client resolves for its own identity.
+    async fn public_update_target(
+        &self,
+        product_key: &str,
+        platform: &str,
+        architecture: &str,
+    ) -> DeployServiceResult<PublishedUpdateTargetRecord>;
+
     /// Reads the application's remix source, with readiness derived from the
     /// current state of the repository/artifact it references.
     ///
@@ -2554,4 +2658,16 @@ pub struct PublishedDownloadPackage {
     pub drive_node_id: Option<String>,
     pub drive_space_id: Option<String>,
     pub release_notes_url: Option<String>,
+}
+
+/// One update target an anonymous client resolved, with the public identity a
+/// document needs but the target row does not carry.
+#[derive(Clone, Debug, Default)]
+pub struct PublishedUpdateTargetRecord {
+    pub target: UpdateTargetDto,
+    /// Catalog-style product key of the application the target belongs to.
+    pub product_key: String,
+    /// Opaque revision token clients compare; derived from the target row
+    /// version so a changed target is a changed revision.
+    pub revision: String,
 }

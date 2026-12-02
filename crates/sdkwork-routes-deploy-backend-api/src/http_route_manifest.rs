@@ -3,119 +3,102 @@
 use sdkwork_web_core::{HttpMethod, HttpRoute, HttpRouteManifest};
 
 const HTTP_ROUTES: &[HttpRoute] = &[
-    HttpRoute::dual_token(HttpMethod::Get, "/backend/v3/api/apps", "app", "apps.list")
-        .with_required_permission("deploy.apps.read"),
+    HttpRoute::dual_token(
+        HttpMethod::Get,
+        "/backend/v3/api/apps",
+        "app",
+        "apps.list",
+    ).with_required_permission("deploy.apps.read"),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/backend/v3/api/nginx/configs",
         "nginx",
         "configs.list",
-    )
-    .with_required_permission("deploy.configs.read"),
+    ).with_required_permission("deploy.configs.read"),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/backend/v3/api/nginx/configs",
         "nginx",
         "configs.create",
-    )
-    .with_required_permission("deploy.configs.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.configs.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/backend/v3/api/nginx/configs/{configId}",
         "nginx",
         "configs.retrieve",
-    )
-    .with_required_permission("deploy.configs.read"),
+    ).with_required_permission("deploy.configs.read"),
     HttpRoute::dual_token(
         HttpMethod::Put,
         "/backend/v3/api/nginx/configs/{configId}",
         "nginx",
         "configs.update",
-    )
-    .with_required_permission("deploy.configs.write"),
+    ).with_required_permission("deploy.configs.write"),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/backend/v3/api/nginx/configs/{configId}/validate",
         "nginx",
         "configs.validate",
-    )
-    .with_required_permission("deploy.configs.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.configs.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/backend/v3/api/nginx/configs/{configId}/deploy",
         "nginx",
         "configs.deploy",
-    )
-    .with_required_permission("deploy.configs.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.configs.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/backend/v3/api/nginx/reload",
         "nginx",
         "runtime.reload",
-    )
-    .with_required_permission("deploy.runtime.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.runtime.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/backend/v3/api/nginx/status",
         "nginx",
         "runtime.retrieve",
-    )
-    .with_required_permission("deploy.runtime.read"),
+    ).with_required_permission("deploy.runtime.read"),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/backend/v3/api/servers",
         "server",
         "servers.list",
-    )
-    .with_required_permission("deploy.servers.read"),
+    ).with_required_permission("deploy.servers.read"),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/backend/v3/api/servers",
         "server",
         "servers.create",
-    )
-    .with_required_permission("deploy.servers.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.servers.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Put,
         "/backend/v3/api/servers/{serverId}",
         "server",
         "servers.update",
-    )
-    .with_required_permission("deploy.servers.write"),
+    ).with_required_permission("deploy.servers.write"),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/backend/v3/api/node_clusters",
         "cluster",
         "clusters.list",
-    )
-    .with_required_permission("deploy.clusters.read"),
+    ).with_required_permission("deploy.clusters.read"),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/backend/v3/api/node_clusters",
         "cluster",
         "clusters.create",
-    )
-    .with_required_permission("deploy.clusters.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.clusters.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Put,
         "/backend/v3/api/node_clusters/{clusterId}",
         "cluster",
         "clusters.update",
-    )
-    .with_required_permission("deploy.clusters.write"),
+    ).with_required_permission("deploy.clusters.write"),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/backend/v3/api/audit_logs",
         "audit",
         "auditLogs.list",
-    )
-    .with_required_permission("deploy.auditLogs.read"),
+    ).with_required_permission("deploy.auditLogs.read"),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/backend/v3/api/entitlements",
@@ -145,15 +128,13 @@ const HTTP_ROUTES: &[HttpRoute] = &[
         "/backend/v3/api/tls/accounts",
         "tls",
         "tlsAccounts.create",
-    )
-    .with_idempotent(true),
+    ).with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/backend/v3/api/tls/orders",
         "tls",
         "tlsOrders.create",
-    )
-    .with_idempotent(true),
+    ).with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/backend/v3/api/tls/orders/{orderId}/advance",
@@ -177,8 +158,7 @@ const HTTP_ROUTES: &[HttpRoute] = &[
         "/backend/v3/api/tls/orders/{orderId}/versions",
         "tls",
         "tlsOrders.create",
-    )
-    .with_idempotent(true),
+    ).with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/backend/v3/api/tls/orders/{orderId}/challenges",
@@ -202,15 +182,13 @@ const HTTP_ROUTES: &[HttpRoute] = &[
         "/backend/v3/api/usage/ingest",
         "usage",
         "create",
-    )
-    .with_idempotent(true),
+    ).with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/backend/v3/api/usage/reconcile",
         "usage",
         "create",
-    )
-    .with_idempotent(true),
+    ).with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/backend/v3/api/signing_identity_health",
@@ -228,102 +206,85 @@ const HTTP_ROUTES: &[HttpRoute] = &[
         "/backend/v3/api/source_events",
         "sourceEvents",
         "create",
-    )
-    .with_idempotent(true),
+    ).with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/backend/v3/api/apps/factory_reconciliation",
         "app",
         "apps.factoryReconciliation.list",
-    )
-    .with_required_permission("deploy.apps.read"),
+    ).with_required_permission("deploy.apps.read"),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/backend/v3/api/apps/{appId}/identity_provision",
         "app",
         "apps.identityProvision",
-    )
-    .with_required_permission("deploy.apps.write"),
+    ).with_required_permission("deploy.apps.write"),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/backend/v3/api/scaffold_categories",
         "app",
         "scaffolds.categories.list",
-    )
-    .with_required_permission("deploy.scaffoldCategories.read"),
+    ).with_required_permission("deploy.scaffoldCategories.read"),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/backend/v3/api/scaffold_categories",
         "app",
         "scaffolds.categories.create",
-    )
-    .with_required_permission("deploy.scaffoldCategories.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.scaffoldCategories.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/backend/v3/api/scaffold_categories/{categoryUuid}",
         "app",
         "scaffolds.categories.retrieve",
-    )
-    .with_required_permission("deploy.scaffoldCategories.read"),
+    ).with_required_permission("deploy.scaffoldCategories.read"),
     HttpRoute::dual_token(
         HttpMethod::Patch,
         "/backend/v3/api/scaffold_categories/{categoryUuid}",
         "app",
         "scaffolds.categories.update",
-    )
-    .with_required_permission("deploy.scaffoldCategories.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.scaffoldCategories.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Delete,
         "/backend/v3/api/scaffold_categories/{categoryUuid}",
         "app",
         "scaffolds.categories.delete",
-    )
-    .with_required_permission("deploy.scaffoldCategories.write"),
+    ).with_required_permission("deploy.scaffoldCategories.write"),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/backend/v3/api/scaffolds",
         "app",
         "scaffolds.list",
-    )
-    .with_required_permission("deploy.scaffolds.read"),
+    ).with_required_permission("deploy.scaffolds.read"),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/backend/v3/api/scaffolds/{scaffoldUuid}",
         "app",
         "scaffolds.retrieve",
-    )
-    .with_required_permission("deploy.scaffolds.read"),
+    ).with_required_permission("deploy.scaffolds.read"),
     HttpRoute::dual_token(
         HttpMethod::Patch,
         "/backend/v3/api/scaffolds/{scaffoldUuid}",
         "app",
         "scaffolds.update",
-    )
-    .with_required_permission("deploy.scaffolds.write")
-    .with_idempotent(true),
+    ).with_required_permission("deploy.scaffolds.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Delete,
         "/backend/v3/api/scaffolds/{scaffoldUuid}",
         "app",
         "scaffolds.delete",
-    )
-    .with_required_permission("deploy.scaffolds.write"),
+    ).with_required_permission("deploy.scaffolds.write"),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/backend/v3/api/scaffolds/{scaffoldUuid}/versions",
         "app",
         "scaffolds.versions.list",
-    )
-    .with_required_permission("deploy.scaffolds.read"),
+    ).with_required_permission("deploy.scaffolds.read"),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/backend/v3/api/scaffolds/{scaffoldUuid}/versions/{versionUuid}",
         "app",
         "scaffolds.versions.retrieve",
-    )
-    .with_required_permission("deploy.scaffolds.read"),
+    ).with_required_permission("deploy.scaffolds.read"),
     HttpRoute::dual_token(
         HttpMethod::Get,
         "/backend/v3/api/downloads/catalogs",
@@ -341,8 +302,7 @@ const HTTP_ROUTES: &[HttpRoute] = &[
         "/backend/v3/api/downloads/catalogs/{catalogKey}",
         "downloads",
         "downloadCatalog.update",
-    )
-    .with_idempotent(true),
+    ).with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Post,
         "/backend/v3/api/downloads/catalogs/{catalogKey}/publish",
@@ -354,8 +314,7 @@ const HTTP_ROUTES: &[HttpRoute] = &[
         "/backend/v3/api/downloads/catalogs/{catalogKey}/cards/{cardKey}",
         "downloads",
         "downloadCard.update",
-    )
-    .with_idempotent(true),
+    ).with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Delete,
         "/backend/v3/api/downloads/catalogs/{catalogKey}/cards/{cardKey}",
@@ -367,8 +326,7 @@ const HTTP_ROUTES: &[HttpRoute] = &[
         "/backend/v3/api/downloads/catalogs/{catalogKey}/cards/{cardKey}/items/{itemKey}",
         "downloads",
         "downloadItem.update",
-    )
-    .with_idempotent(true),
+    ).with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Delete,
         "/backend/v3/api/downloads/catalogs/{catalogKey}/cards/{cardKey}/items/{itemKey}",
@@ -380,8 +338,61 @@ const HTTP_ROUTES: &[HttpRoute] = &[
         "/backend/v3/api/downloads/catalogs/{catalogKey}/cards/{cardKey}/items/{itemKey}/update",
         "downloads",
         "downloadUpdate.update",
-    )
-    .with_idempotent(true),
+    ).with_idempotent(true),
+    HttpRoute::dual_token(
+        HttpMethod::Get,
+        "/backend/v3/api/apps/{appId}/update_targets",
+        "updateTargets",
+        "apps.updateTarget.list",
+    ).with_required_permission("deploy.apps.read"),
+    HttpRoute::dual_token(
+        HttpMethod::Get,
+        "/backend/v3/api/apps/{appId}/update_targets/summary",
+        "updateTargets",
+        "apps.updateTargetsSummary.retrieve",
+    ).with_required_permission("deploy.apps.read"),
+    HttpRoute::dual_token(
+        HttpMethod::Get,
+        "/backend/v3/api/apps/{appId}/update_targets/{platform}/{architecture}",
+        "updateTargets",
+        "apps.updateTarget.retrieve",
+    ).with_required_permission("deploy.apps.read"),
+    HttpRoute::dual_token(
+        HttpMethod::Put,
+        "/backend/v3/api/apps/{appId}/update_targets/{platform}/{architecture}",
+        "updateTargets",
+        "apps.updateTarget.update",
+    ).with_required_permission("deploy.apps.write").with_idempotent(true),
+    HttpRoute::dual_token(
+        HttpMethod::Delete,
+        "/backend/v3/api/apps/{appId}/update_targets/{platform}/{architecture}",
+        "updateTargets",
+        "apps.updateTarget.delete",
+    ).with_required_permission("deploy.apps.write"),
+    HttpRoute::dual_token(
+        HttpMethod::Get,
+        "/backend/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/releases",
+        "updateTargets",
+        "apps.updateTarget.releases.list",
+    ).with_required_permission("deploy.apps.read"),
+    HttpRoute::dual_token(
+        HttpMethod::Post,
+        "/backend/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/releases/publish",
+        "updateTargets",
+        "apps.updateTarget.releases.publish",
+    ).with_required_permission("deploy.apps.write").with_idempotent(true),
+    HttpRoute::dual_token(
+        HttpMethod::Post,
+        "/backend/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/releases/{version}/rollback",
+        "updateTargets",
+        "apps.updateTarget.releases.rollback",
+    ).with_required_permission("deploy.apps.write").with_idempotent(true),
+    HttpRoute::dual_token(
+        HttpMethod::Post,
+        "/backend/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/rollout/publish",
+        "updateTargets",
+        "apps.updateTargetsRollout.publish",
+    ).with_required_permission("deploy.apps.write").with_idempotent(true),
 ];
 
 pub fn backend_route_manifest() -> HttpRouteManifest {
