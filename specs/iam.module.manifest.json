@@ -7,8 +7,8 @@
   "permissions": {
     "catalog": [
       {
-        "code": "deploy.apps.read",
-        "description": "Read application lifecycle and availability state"
+        "code": "deploy.appCapabilities.approve",
+        "description": "Decide a capability review, publishing the revision the reviewer read"
       },
       {
         "code": "deploy.appCapabilities.read",
@@ -19,41 +19,572 @@
         "description": "Replace an application's capability document and submit it for review"
       },
       {
-        "code": "deploy.appCapabilities.approve",
-        "description": "Decide a capability review, publishing the revision the reviewer read"
+        "code": "deploy.appDatabaseMigrations.read",
+        "description": "read deploy.appDatabaseMigrations",
+        "name": "deploy.appDatabaseMigrations.read",
+        "resource": "deploy.appDatabaseMigrations",
+        "action": "read",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.appDatabaseMigrations.write",
+        "description": "write deploy.appDatabaseMigrations",
+        "name": "deploy.appDatabaseMigrations.write",
+        "resource": "deploy.appDatabaseMigrations",
+        "action": "write",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.appDatabaseProfiles.read",
+        "description": "read deploy.appDatabaseProfiles",
+        "name": "deploy.appDatabaseProfiles.read",
+        "resource": "deploy.appDatabaseProfiles",
+        "action": "read",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.appDatabaseProfiles.write",
+        "description": "write deploy.appDatabaseProfiles",
+        "name": "deploy.appDatabaseProfiles.write",
+        "resource": "deploy.appDatabaseProfiles",
+        "action": "write",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.appEnvironmentPromotions.read",
+        "description": "read deploy.appEnvironmentPromotions",
+        "name": "deploy.appEnvironmentPromotions.read",
+        "resource": "deploy.appEnvironmentPromotions",
+        "action": "read",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.appEnvironmentPromotions.write",
+        "description": "write deploy.appEnvironmentPromotions",
+        "name": "deploy.appEnvironmentPromotions.write",
+        "resource": "deploy.appEnvironmentPromotions",
+        "action": "write",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.appEnvironments.read",
+        "description": "read deploy.appEnvironments",
+        "name": "deploy.appEnvironments.read",
+        "resource": "deploy.appEnvironments",
+        "action": "read",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.appEnvironments.write",
+        "description": "write deploy.appEnvironments",
+        "name": "deploy.appEnvironments.write",
+        "resource": "deploy.appEnvironments",
+        "action": "write",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.apps.read",
+        "description": "Read application lifecycle and availability state"
+      },
+      {
+        "code": "deploy.apps.write",
+        "description": "write deploy.apps",
+        "name": "deploy.apps.write",
+        "resource": "deploy.apps",
+        "action": "write",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
       },
       {
         "code": "deploy.artifacts.read",
         "description": "Read deployment package artifacts"
       },
       {
-        "code": "deploy.releases.read",
-        "description": "Read immutable release versions"
+        "code": "deploy.artifacts.write",
+        "description": "write deploy.artifacts",
+        "name": "deploy.artifacts.write",
+        "resource": "deploy.artifacts",
+        "action": "write",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
       },
       {
-        "code": "deploy.deployments.read",
-        "description": "Read rollout history and deployment state"
+        "code": "deploy.auditLogs.read",
+        "description": "Read publishing operator audit evidence"
       },
       {
-        "code": "deploy.healthChecks.read",
-        "description": "Read health check policy and status"
+        "code": "deploy.builds.read",
+        "description": "read deploy.builds",
+        "name": "deploy.builds.read",
+        "resource": "deploy.builds",
+        "action": "read",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
       },
       {
-        "code": "deploy.nginx.write",
-        "description": "Write Nginx publishing gateway configuration"
+        "code": "deploy.builds.write",
+        "description": "write deploy.builds",
+        "name": "deploy.builds.write",
+        "resource": "deploy.builds",
+        "action": "write",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.buildTemplates.read",
+        "description": "read deploy.buildTemplates",
+        "name": "deploy.buildTemplates.read",
+        "resource": "deploy.buildTemplates",
+        "action": "read",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.buildTemplates.write",
+        "description": "write deploy.buildTemplates",
+        "name": "deploy.buildTemplates.write",
+        "resource": "deploy.buildTemplates",
+        "action": "write",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.certificates.read",
+        "description": "read deploy.certificates",
+        "name": "deploy.certificates.read",
+        "resource": "deploy.certificates",
+        "action": "read",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.certificates.write",
+        "description": "write deploy.certificates",
+        "name": "deploy.certificates.write",
+        "resource": "deploy.certificates",
+        "action": "write",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.channelDirectUploadPlans.write",
+        "description": "write deploy.channelDirectUploadPlans",
+        "name": "deploy.channelDirectUploadPlans.write",
+        "resource": "deploy.channelDirectUploadPlans",
+        "action": "write",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.channelReleases.read",
+        "description": "read deploy.channelReleases",
+        "name": "deploy.channelReleases.read",
+        "resource": "deploy.channelReleases",
+        "action": "read",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.channelReleases.write",
+        "description": "write deploy.channelReleases",
+        "name": "deploy.channelReleases.write",
+        "resource": "deploy.channelReleases",
+        "action": "write",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.channels.read",
+        "description": "read deploy.channels",
+        "name": "deploy.channels.read",
+        "resource": "deploy.channels",
+        "action": "read",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.channels.write",
+        "description": "write deploy.channels",
+        "name": "deploy.channels.write",
+        "resource": "deploy.channels",
+        "action": "write",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.cloudAccounts.read",
+        "description": "read deploy.cloudAccounts",
+        "name": "deploy.cloudAccounts.read",
+        "resource": "deploy.cloudAccounts",
+        "action": "read",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.cloudAccounts.write",
+        "description": "write deploy.cloudAccounts",
+        "name": "deploy.cloudAccounts.write",
+        "resource": "deploy.cloudAccounts",
+        "action": "write",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
       },
       {
         "code": "deploy.clusters.read",
         "description": "Read node cluster inventory"
       },
       {
+        "code": "deploy.clusters.write",
+        "description": "write deploy.clusters",
+        "name": "deploy.clusters.write",
+        "resource": "deploy.clusters",
+        "action": "write",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.configs.read",
+        "description": "read deploy.configs",
+        "name": "deploy.configs.read",
+        "resource": "deploy.configs",
+        "action": "read",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.configs.write",
+        "description": "write deploy.configs",
+        "name": "deploy.configs.write",
+        "resource": "deploy.configs",
+        "action": "write",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.deployments.read",
+        "description": "Read rollout history and deployment state"
+      },
+      {
+        "code": "deploy.deployments.write",
+        "description": "write deploy.deployments",
+        "name": "deploy.deployments.write",
+        "resource": "deploy.deployments",
+        "action": "write",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.domainZones.read",
+        "description": "read deploy.domainZones",
+        "name": "deploy.domainZones.read",
+        "resource": "deploy.domainZones",
+        "action": "read",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.domainZones.write",
+        "description": "write deploy.domainZones",
+        "name": "deploy.domainZones.write",
+        "resource": "deploy.domainZones",
+        "action": "write",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.healthChecks.read",
+        "description": "Read health check policy and status"
+      },
+      {
+        "code": "deploy.marketplaceScaffolds.read",
+        "description": "read deploy.marketplaceScaffolds",
+        "name": "deploy.marketplaceScaffolds.read",
+        "resource": "deploy.marketplaceScaffolds",
+        "action": "read",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.nginx.write",
+        "description": "Write Nginx publishing gateway configuration"
+      },
+      {
+        "code": "deploy.packages.read",
+        "description": "read deploy.packages",
+        "name": "deploy.packages.read",
+        "resource": "deploy.packages",
+        "action": "read",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.packages.write",
+        "description": "write deploy.packages",
+        "name": "deploy.packages.write",
+        "resource": "deploy.packages",
+        "action": "write",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.platformTargets.read",
+        "description": "read deploy.platformTargets",
+        "name": "deploy.platformTargets.read",
+        "resource": "deploy.platformTargets",
+        "action": "read",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.platformTargets.write",
+        "description": "write deploy.platformTargets",
+        "name": "deploy.platformTargets.write",
+        "resource": "deploy.platformTargets",
+        "action": "write",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.releases.read",
+        "description": "Read immutable release versions"
+      },
+      {
+        "code": "deploy.releases.write",
+        "description": "write deploy.releases",
+        "name": "deploy.releases.write",
+        "resource": "deploy.releases",
+        "action": "write",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.runtime.read",
+        "description": "read deploy.runtime",
+        "name": "deploy.runtime.read",
+        "resource": "deploy.runtime",
+        "action": "read",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.runtime.write",
+        "description": "write deploy.runtime",
+        "name": "deploy.runtime.write",
+        "resource": "deploy.runtime",
+        "action": "write",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.scaffoldCategories.read",
+        "description": "read deploy.scaffoldCategories",
+        "name": "deploy.scaffoldCategories.read",
+        "resource": "deploy.scaffoldCategories",
+        "action": "read",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.scaffoldCategories.write",
+        "description": "write deploy.scaffoldCategories",
+        "name": "deploy.scaffoldCategories.write",
+        "resource": "deploy.scaffoldCategories",
+        "action": "write",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.scaffolds.read",
+        "description": "read deploy.scaffolds",
+        "name": "deploy.scaffolds.read",
+        "resource": "deploy.scaffolds",
+        "action": "read",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.scaffolds.write",
+        "description": "write deploy.scaffolds",
+        "name": "deploy.scaffolds.write",
+        "resource": "deploy.scaffolds",
+        "action": "write",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
         "code": "deploy.servers.read",
         "description": "Read host node inventory"
       },
       {
-        "code": "deploy.auditLogs.read",
-        "description": "Read publishing operator audit evidence"
+        "code": "deploy.servers.write",
+        "description": "write deploy.servers",
+        "name": "deploy.servers.write",
+        "resource": "deploy.servers",
+        "action": "write",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.signingIdentities.read",
+        "description": "read deploy.signingIdentities",
+        "name": "deploy.signingIdentities.read",
+        "resource": "deploy.signingIdentities",
+        "action": "read",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.signingIdentities.write",
+        "description": "write deploy.signingIdentities",
+        "name": "deploy.signingIdentities.write",
+        "resource": "deploy.signingIdentities",
+        "action": "write",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.sourceRepositories.read",
+        "description": "read deploy.sourceRepositories",
+        "name": "deploy.sourceRepositories.read",
+        "resource": "deploy.sourceRepositories",
+        "action": "read",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.sourceRepositories.write",
+        "description": "write deploy.sourceRepositories",
+        "name": "deploy.sourceRepositories.write",
+        "resource": "deploy.sourceRepositories",
+        "action": "write",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.updateTargets.read",
+        "description": "read deploy.updateTargets",
+        "name": "deploy.updateTargets.read",
+        "resource": "deploy.updateTargets",
+        "action": "read",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.updateTargets.write",
+        "description": "write deploy.updateTargets",
+        "name": "deploy.updateTargets.write",
+        "resource": "deploy.updateTargets",
+        "action": "write",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.uploadSessions.read",
+        "description": "read deploy.uploadSessions",
+        "name": "deploy.uploadSessions.read",
+        "resource": "deploy.uploadSessions",
+        "action": "read",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.uploadSessions.write",
+        "description": "write deploy.uploadSessions",
+        "name": "deploy.uploadSessions.write",
+        "resource": "deploy.uploadSessions",
+        "action": "write",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.usageEvents.read",
+        "description": "read deploy.usageEvents",
+        "name": "deploy.usageEvents.read",
+        "resource": "deploy.usageEvents",
+        "action": "read",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.vm.dispatch",
+        "description": "dispatch deploy.vm",
+        "name": "deploy.vm.dispatch",
+        "resource": "deploy.vm",
+        "action": "dispatch",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.vm.observe",
+        "description": "observe deploy.vm",
+        "name": "deploy.vm.observe",
+        "resource": "deploy.vm",
+        "action": "observe",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
       }
     ]
-  }
+  },
+  "catalogVersion": "1.1.0"
 }
