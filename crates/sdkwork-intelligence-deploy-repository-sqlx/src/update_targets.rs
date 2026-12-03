@@ -37,7 +37,8 @@ use crate::DeployRepository;
 use sdkwork_intelligence_deploy_service::repository::PublishedUpdateTargetRecord;
 
 const TARGET_SELECT: &str = "t.uuid, a.uuid AS app_uuid, t.platform, t.architecture, t.label,
-    t.supported, t.enabled, t.delivery_kind, t.update_standard, t.provider, t.manifest_url,
+    t.supported, t.enabled, t.coming_soon, t.coming_soon_note, t.delivery_kind,
+    t.update_standard, t.provider, t.manifest_url,
     t.channel_key, t.allowed_channels, t.current_version, t.version_code, t.download_url,
     t.store_url, t.min_os_version, t.sha256, t.sha512, t.size_bytes,
     t.minimum_supported_version, t.force_update, t.allow_prerelease, t.allow_downgrade,
@@ -58,6 +59,8 @@ fn map_target(row: &PgRow) -> Result<UpdateTargetDto, sqlx::Error> {
         label: row.try_get("label")?,
         supported: row.try_get("supported")?,
         enabled: row.try_get("enabled")?,
+        coming_soon: row.try_get("coming_soon")?,
+        coming_soon_note: row.try_get("coming_soon_note")?,
         delivery_kind: row.try_get("delivery_kind")?,
         update_standard: row.try_get("update_standard")?,
         provider: row.try_get("provider")?,
@@ -142,6 +145,8 @@ struct TargetColumns {
     label: Option<String>,
     supported: Option<bool>,
     enabled: Option<bool>,
+    coming_soon: Option<bool>,
+    coming_soon_note: Option<String>,
     delivery_kind: Option<String>,
     update_standard: Option<String>,
     provider: Option<String>,
@@ -172,6 +177,8 @@ impl TargetColumns {
             label: request.label.clone(),
             supported: request.supported,
             enabled: request.enabled,
+            coming_soon: request.coming_soon,
+            coming_soon_note: request.coming_soon_note.clone(),
             delivery_kind: request.delivery_kind.clone(),
             update_standard: request.update_standard.clone(),
             provider: request.provider.clone(),
@@ -386,7 +393,9 @@ impl DeployRepository {
                      check_interval_minutes = COALESCE($24, check_interval_minutes),
                      rollout_percentage = COALESCE($25, rollout_percentage),
                      release_notes_url = COALESCE($26, release_notes_url),
-                     updated_by = $27,
+                     coming_soon = COALESCE($27, coming_soon),
+                     coming_soon_note = COALESCE($28, coming_soon_note),
+                     updated_by = $29,
                      updated_at = NOW(),
                      version = version + 1
                  WHERE id = $1",
@@ -417,6 +426,8 @@ impl DeployRepository {
             .bind(columns.check_interval_minutes)
             .bind(columns.rollout_percentage)
             .bind(columns.release_notes_url.as_deref())
+            .bind(columns.coming_soon)
+            .bind(columns.coming_soon_note.as_deref())
             .bind(operator_id)
             .execute(&self.pool)
             .await
@@ -434,10 +445,11 @@ impl DeployRepository {
                      store_url, min_os_version, sha256, sha512, size_bytes,
                      minimum_supported_version, force_update, allow_prerelease, allow_downgrade,
                      require_signature, check_interval_minutes, rollout_percentage,
-                     release_notes_url, created_by, updated_by)
+                     release_notes_url, created_by, updated_by, coming_soon,
+                     coming_soon_note)
                  VALUES ($1, $2, $3, 0, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15,
                          $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29,
-                         $30, $31, $32, $32)",
+                         $30, $31, $32, $32, $33, $34)",
             )
             .bind(id)
             .bind(uuid)
@@ -491,6 +503,8 @@ impl DeployRepository {
             .bind(columns.rollout_percentage.unwrap_or(100))
             .bind(columns.release_notes_url.clone().unwrap_or_default())
             .bind(operator_id)
+            .bind(columns.coming_soon.unwrap_or(false))
+            .bind(columns.coming_soon_note.clone().unwrap_or_default())
             .execute(&self.pool)
             .await
             .map_err(|error| store_error("insert update target", error))?;

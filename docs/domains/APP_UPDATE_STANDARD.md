@@ -92,6 +92,31 @@ mandatory platform it actually ships unless the platform row is marked
 is rejected, so an application can never silently stop updating a shipped
 platform.
 
+### 2.5 Coming-soon platforms
+
+A platform an application intends to ship but has not built yet is recorded as a
+**coming-soon** target: `comingSoon = true` with an optional
+`comingSoonNote` (≤160 characters) that an operator authors, for example
+"Desktop build — expected in Q1 2027".
+
+The state is both presentation and delivery policy:
+
+- The target stays in the ledger and stays visible on the public download page
+  with its note, so a planned platform is announced instead of silently missing
+  or offering a dead link.
+- The service forces `enabled = false` and `provider = none` on write; a
+  console that only toggles the flag can never leave a live feed behind it.
+- Publishing, rolling back and changing the rollout are refused while the flag
+  is set, and the public feed/download endpoints answer "announced but not
+  released yet" instead of serving a manifest.
+- `supported` is unchanged: a coming-soon platform is still shipped by the
+  application, so it counts toward mandatory-platform coverage.
+- Clearing the flag does not publish anything; the operator restores the
+  provider and publishes when the build exists.
+
+The public document carries `comingSoon` and `comingSoonNote`, so the download
+page renders a disabled "coming soon" entry rather than a download action.
+
 ## 3. Update channels
 
 A channel is a named release stream. The identifiers are closed:

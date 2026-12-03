@@ -3163,6 +3163,7 @@ components:
       - label
       - supported
       - enabled
+      - comingSoon
       - deliveryKind
       - updateStandard
       - provider
@@ -3197,6 +3198,21 @@ components:
             '
         enabled:
           type: boolean
+        comingSoon:
+          type: boolean
+          description: 'TRUE announces the platform without offering a package; it forces
+
+            enabled = FALSE and provider = none and blocks publication until cleared.
+
+            '
+        comingSoonNote:
+          type: string
+          maxLength: 160
+          description: 'Operator-authored public note shown beside a coming-soon platform, for
+
+            example an expected release window.
+
+            '
         deliveryKind:
           $ref: '#/components/schemas/UpdateDeliveryKind'
         updateStandard:
@@ -3275,6 +3291,11 @@ components:
           type: boolean
         enabled:
           type: boolean
+        comingSoon:
+          type: boolean
+        comingSoonNote:
+          type: string
+          maxLength: 160
         deliveryKind:
           $ref: '#/components/schemas/UpdateDeliveryKind'
         updateStandard:

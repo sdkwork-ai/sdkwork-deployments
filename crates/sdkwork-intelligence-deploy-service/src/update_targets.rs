@@ -34,8 +34,8 @@ use sdkwork_deploy_contract::{
     PublicUpdateTargetQuery, PublishUpdateReleaseRequest, RollbackUpdateReleaseRequest,
     UpdateAppSummaryDto, UpdateDownloadTarget, UpdatePlatformSummaryDto, UpdateReleaseDto,
     UpdateReleasePage, UpdateRolloutRequest, UpdateTargetDocument, UpdateTargetDto,
-    UpdateTargetPage, UpsertUpdateTargetRequest, UPDATE_MANDATORY_PLATFORMS, UPDATE_PLATFORMS,
-    UPDATE_TARGET_DOCUMENT_SCHEMA_VERSION,
+    UpdateTargetPage, UpsertUpdateTargetRequest, UPDATE_COMING_SOON_NOTE_MAX_LEN,
+    UPDATE_MANDATORY_PLATFORMS, UPDATE_PLATFORMS, UPDATE_TARGET_DOCUMENT_SCHEMA_VERSION,
 };
 
 use crate::DeployService;
@@ -213,6 +213,11 @@ fn platform_keeps_support(
 /// The provider facts a publish needs, computed from the target as it will be
 /// after the patch rather than from the request alone.
 fn publishable_provider_state(target: &UpdateTargetDto) -> DeployServiceResult<()> {
+    if target.coming_soon {
+        return Err(DeployServiceError::validation(
+            "a coming-soon target cannot publish a release; clear the coming-soon flag first",
+        ));
+    }
     if !target.supported {
         return Err(DeployServiceError::validation(
             "an unsupported target cannot publish a release",
@@ -303,6 +308,8 @@ impl DeployService {
             architecture: target.architecture.clone(),
             supported: target.supported,
             enabled: target.enabled && target.provider != "none",
+            coming_soon: target.coming_soon,
+            coming_soon_note: target.coming_soon_note.clone(),
             delivery_kind: target.delivery_kind.clone(),
             update_standard: target.update_standard.clone(),
             provider: target.provider.clone(),
@@ -551,6 +558,24 @@ impl DeployUpdateTargetsApi for DeployService {
                 }
             }
         }
+        // A coming-soon platform is announced, never delivered: force the
+        // delivery facts off so a console form that only toggles the flag cannot
+        // leave an enabled target with a provider behind the coming-soon page.
+        let mut request = request.clone();
+        let effective_coming_soon = request
+            .coming_soon
+            .unwrap_or_else(|| existing.is_some_and(|target| target.coming_soon));
+        if let Some(note) = request.coming_soon_note.as_deref().map(trim) {
+            if note.chars().count() > UPDATE_COMING_SOON_NOTE_MAX_LEN {
+                return Err(DeployServiceError::validation(format!(
+                    "comingSoonNote must be at most {UPDATE_COMING_SOON_NOTE_MAX_LEN} characters"
+                )));
+            }
+        }
+        if effective_coming_soon {
+            request.enabled = Some(false);
+            request.provider = Some("none".to_owned());
+        }
         self.repository
             .upsert_update_target(
                 tenant_id,
@@ -558,7 +583,7 @@ impl DeployUpdateTargetsApi for DeployService {
                 trim(app_id),
                 platform,
                 trim(architecture),
-                request,
+                &request,
             )
             .await
     }
@@ -717,6 +742,20 @@ impl DeployUpdateTargetsApi for DeployService {
                     previous
                 )));
             }
+        }
+        let target = self
+            .repository
+            .retrieve_update_target(
+                Some(tenant_id),
+                trim(app_id),
+                trim(platform),
+                trim(architecture),
+            )
+            .await?;
+        if target.coming_soon {
+            return Err(DeployServiceError::validation(
+                "a coming-soon target has no rollout; clear the coming-soon flag first",
+            ));
         }
         self.repository
             .publish_update_release(
@@ -1008,6 +1047,13 @@ impl DeployUpdateTargetsReadApi for DeployService {
             )
             .await?;
         let target = &record.target;
+        if target.coming_soon {
+            // Announced but not released: a distinct answer lets a client show
+            // the coming-soon note instead of a generic outage message.
+            return Err(DeployServiceError::not_found(
+                "this target is announced but has no package yet",
+            ));
+        }
         if !target.supported || !target.enabled || target.provider == "none" {
             // A paused target must not hand a client a manifest: it would keep
             // offering a release the operator just withdrew.
@@ -1096,6 +1142,11 @@ impl DeployUpdateTargetsReadApi for DeployService {
             )
             .await?;
         let target = &record.target;
+        if target.coming_soon {
+            return Err(DeployServiceError::not_found(
+                "this target is announced but has no package yet",
+            ));
+        }
         if !target.supported || !target.enabled || target.provider == "none" {
             return Err(DeployServiceError::not_found(
                 "this target publishes no downloadable release",

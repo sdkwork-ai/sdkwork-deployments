@@ -20,6 +20,8 @@ class UpdateTargetResponse {
   final String label;
   final bool supported;
   final bool enabled;
+  final bool comingSoon;
+  final String? comingSoonNote;
   final String deliveryKind;
   final String updateStandard;
   final String provider;
@@ -55,6 +57,8 @@ class UpdateTargetResponse {
     required this.label,
     required this.supported,
     required this.enabled,
+    required this.comingSoon,
+    this.comingSoonNote,
     required this.deliveryKind,
     required this.updateStandard,
     required this.provider,
@@ -134,6 +138,14 @@ class UpdateTargetResponse {
         }
         return value;
       })(),
+      comingSoon: (() {
+        final value = json['comingSoon'];
+        if (value is! bool) {
+          throw FormatException('UpdateTargetResponse.comingSoon is required');
+        }
+        return value;
+      })(),
+      comingSoonNote: json['comingSoonNote']?.toString(),
       deliveryKind: (() {
         final value = json['deliveryKind']?.toString();
         if (value == null) {
@@ -259,6 +271,8 @@ class UpdateTargetResponse {
       'label': label,
       'supported': supported,
       'enabled': enabled,
+      'comingSoon': comingSoon,
+      'comingSoonNote': comingSoonNote,
       'deliveryKind': deliveryKind,
       'updateStandard': updateStandard,
       'provider': provider,
@@ -293,6 +307,8 @@ class UpdateTargetUpsertRequest {
   final String? label;
   final bool? supported;
   final bool? enabled;
+  final bool? comingSoon;
+  final String? comingSoonNote;
   final String? deliveryKind;
   final String? updateStandard;
   final String? provider;
@@ -320,6 +336,8 @@ class UpdateTargetUpsertRequest {
     this.label,
     this.supported,
     this.enabled,
+    this.comingSoon,
+    this.comingSoonNote,
     this.deliveryKind,
     this.updateStandard,
     this.provider,
@@ -349,6 +367,8 @@ class UpdateTargetUpsertRequest {
       label: json['label']?.toString(),
       supported: json['supported'] is bool ? json['supported'] : null,
       enabled: json['enabled'] is bool ? json['enabled'] : null,
+      comingSoon: json['comingSoon'] is bool ? json['comingSoon'] : null,
+      comingSoonNote: json['comingSoonNote']?.toString(),
       deliveryKind: json['deliveryKind']?.toString(),
       updateStandard: json['updateStandard']?.toString(),
       provider: json['provider']?.toString(),
@@ -388,6 +408,8 @@ class UpdateTargetUpsertRequest {
       'label': label,
       'supported': supported,
       'enabled': enabled,
+      'comingSoon': comingSoon,
+      'comingSoonNote': comingSoonNote,
       'deliveryKind': deliveryKind,
       'updateStandard': updateStandard,
       'provider': provider,
@@ -825,6 +847,8 @@ class UpdateTargetDocument {
   final String architecture;
   final bool supported;
   final bool enabled;
+  final bool comingSoon;
+  final String? comingSoonNote;
   final String deliveryKind;
   final String updateStandard;
   final String provider;
@@ -858,6 +882,8 @@ class UpdateTargetDocument {
     required this.architecture,
     required this.supported,
     required this.enabled,
+    required this.comingSoon,
+    this.comingSoonNote,
     required this.deliveryKind,
     required this.updateStandard,
     required this.provider,
@@ -935,6 +961,14 @@ class UpdateTargetDocument {
         }
         return value;
       })(),
+      comingSoon: (() {
+        final value = json['comingSoon'];
+        if (value is! bool) {
+          throw FormatException('UpdateTargetDocument.comingSoon is required');
+        }
+        return value;
+      })(),
+      comingSoonNote: json['comingSoonNote']?.toString(),
       deliveryKind: (() {
         final value = json['deliveryKind']?.toString();
         if (value == null) {
@@ -1046,6 +1080,8 @@ class UpdateTargetDocument {
       'architecture': architecture,
       'supported': supported,
       'enabled': enabled,
+      'comingSoon': comingSoon,
+      'comingSoonNote': comingSoonNote,
       'deliveryKind': deliveryKind,
       'updateStandard': updateStandard,
       'provider': provider,

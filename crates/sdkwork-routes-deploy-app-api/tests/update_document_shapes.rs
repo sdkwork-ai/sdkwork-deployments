@@ -28,6 +28,8 @@ fn target_document() -> UpdateTargetDocument {
         architecture: "x64".to_owned(),
         supported: true,
         enabled: true,
+        coming_soon: false,
+        coming_soon_note: "Desktop build — available shortly.".to_owned(),
         delivery_kind: "installer".to_owned(),
         update_standard: "electron-updater".to_owned(),
         provider: "deployments".to_owned(),
@@ -86,6 +88,8 @@ fn the_configuration_document_is_what_a_client_reads() {
         "architecture",
         "supported",
         "enabled",
+        "comingSoon",
+        "comingSoonNote",
         "deliveryKind",
         "updateStandard",
         "provider",
@@ -114,6 +118,24 @@ fn the_configuration_document_is_what_a_client_reads() {
 }
 
 #[test]
+fn a_coming_soon_target_is_announced_without_a_package() {
+    let mut document = target_document();
+    document.coming_soon = true;
+    document.enabled = false;
+    document.provider = "none".to_owned();
+    document.download_url = String::new();
+    document.manifest_url = String::new();
+    let json = serde_json::to_string(&document).expect("serializable");
+
+    // The platform stays visible with its operator-authored note, and no
+    // artifact is advertised: a client renders "coming soon", not a dead link.
+    assert!(json.contains("\"comingSoon\":true"));
+    assert!(json.contains("\"comingSoonNote\""));
+    assert!(!json.contains("\"downloadUrl\""));
+    assert!(!json.contains("\"manifestUrl\""));
+}
+
+#[test]
 fn the_manifest_is_the_electron_updater_schema() {
     let yaml = render_yaml(&feed_document());
     println!("\n--- GET /app/v3/api/updates/feed/.../stable.yml ---\n{yaml}\n");
@@ -121,7 +143,15 @@ fn the_manifest_is_the_electron_updater_schema() {
     // electron-updater 6.x parses exactly these keys. `sha512` appears twice by
     // design: `files[].sha512` is the per-file digest, and the top-level one is
     // the legacy single-file field the library still reads.
-    for key in ["version:", "files:", "url:", "sha512:", "size:", "path:", "releaseDate:"] {
+    for key in [
+        "version:",
+        "files:",
+        "url:",
+        "sha512:",
+        "size:",
+        "path:",
+        "releaseDate:",
+    ] {
         assert!(yaml.contains(key), "manifest must carry `{key}`");
     }
     assert_eq!(yaml.matches("sha512:").count(), 2);

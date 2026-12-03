@@ -14433,6 +14433,7 @@
           "label",
           "supported",
           "enabled",
+          "comingSoon",
           "deliveryKind",
           "updateStandard",
           "provider",
@@ -14469,6 +14470,15 @@
           },
           "enabled": {
             "type": "boolean"
+          },
+          "comingSoon": {
+            "type": "boolean",
+            "description": "TRUE announces the platform without offering a package; it forces\nenabled = FALSE and provider = none and blocks publication until cleared.\n"
+          },
+          "comingSoonNote": {
+            "type": "string",
+            "maxLength": 160,
+            "description": "Operator-authored public note shown beside a coming-soon platform, for\nexample an expected release window.\n"
           },
           "deliveryKind": {
             "$ref": "#/components/schemas/UpdateDeliveryKind"
@@ -14574,6 +14584,13 @@
           },
           "enabled": {
             "type": "boolean"
+          },
+          "comingSoon": {
+            "type": "boolean"
+          },
+          "comingSoonNote": {
+            "type": "string",
+            "maxLength": 160
           },
           "deliveryKind": {
             "$ref": "#/components/schemas/UpdateDeliveryKind"
@@ -14982,6 +14999,7 @@
           "architecture",
           "supported",
           "enabled",
+          "comingSoon",
           "deliveryKind",
           "updateStandard",
           "provider",
@@ -15017,6 +15035,13 @@
           },
           "enabled": {
             "type": "boolean"
+          },
+          "comingSoon": {
+            "type": "boolean"
+          },
+          "comingSoonNote": {
+            "type": "string",
+            "maxLength": 160
           },
           "deliveryKind": {
             "$ref": "#/components/schemas/UpdateDeliveryKind"

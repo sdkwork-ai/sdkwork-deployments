@@ -7,6 +7,8 @@ export interface UpdateTargetUpsertRequest {
   label?: string;
   supported?: boolean;
   enabled?: boolean;
+  comingSoon?: boolean;
+  comingSoonNote?: string;
   deliveryKind?: UpdateDeliveryKind;
   updateStandard?: UpdateStandard;
   provider?: UpdateProvider;

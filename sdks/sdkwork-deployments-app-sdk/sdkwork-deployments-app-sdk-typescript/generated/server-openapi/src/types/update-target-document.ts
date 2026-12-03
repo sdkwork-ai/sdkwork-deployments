@@ -16,6 +16,8 @@ export interface UpdateTargetDocument {
   architecture: UpdateArchitecture;
   supported: boolean;
   enabled: boolean;
+  comingSoon: boolean;
+  comingSoonNote?: string;
   deliveryKind: UpdateDeliveryKind;
   updateStandard: UpdateStandard;
   provider: UpdateProvider;

@@ -14,6 +14,14 @@ export interface UpdateTargetResponse {
   label: string;
   supported: boolean;
   enabled: boolean;
+  /** TRUE announces the platform without offering a package; it forces
+enabled = FALSE and provider = none and blocks publication until cleared.
+ */
+  comingSoon: boolean;
+  /** Operator-authored public note shown beside a coming-soon platform, for
+example an expected release window.
+ */
+  comingSoonNote?: string;
   deliveryKind: UpdateDeliveryKind;
   updateStandard: UpdateStandard;
   provider: UpdateProvider;

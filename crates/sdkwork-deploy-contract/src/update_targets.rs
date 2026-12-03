@@ -104,6 +104,13 @@ pub const UPDATE_ROLLOUT_STATES: [&str; 3] = ["active", "paused", "halted"];
 /// Release record statuses.
 pub const UPDATE_RELEASE_STATUSES: [&str; 3] = ["published", "superseded", "rolled_back"];
 
+/// Maximum length of the operator-authored coming-soon note.
+///
+/// The note is public copy (`comingSoonNote`) shown beside an announced but
+/// unreleased platform, so it is bounded to keep the document small and the
+/// console field reasonable.
+pub const UPDATE_COMING_SOON_NOTE_MAX_LEN: usize = 160;
+
 /// Version token of the public target document. Bumped whenever a field changes
 /// meaning; clients refuse an unknown token and fall back to their packaged
 /// manifest.
@@ -207,6 +214,18 @@ pub struct UpdateTargetDto {
     /// is what allows a mandatory platform to have no published target.
     pub supported: bool,
     pub enabled: bool,
+    /// `true` announces the platform without offering a package. A coming-soon
+    /// target is always disabled (`enabled = false`, `provider = none`) and
+    /// cannot publish a release until the flag is cleared.
+    #[serde(rename = "comingSoon", default)]
+    pub coming_soon: bool,
+    /// Operator-authored public note (release window, availability hint).
+    #[serde(
+        rename = "comingSoonNote",
+        default,
+        skip_serializing_if = "String::is_empty"
+    )]
+    pub coming_soon_note: String,
     #[serde(rename = "deliveryKind")]
     pub delivery_kind: String,
     #[serde(rename = "updateStandard")]
@@ -365,6 +384,18 @@ pub struct UpsertUpdateTargetRequest {
     pub supported: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub enabled: Option<bool>,
+    #[serde(
+        rename = "comingSoon",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub coming_soon: Option<bool>,
+    #[serde(
+        rename = "comingSoonNote",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub coming_soon_note: Option<String>,
     #[serde(
         rename = "deliveryKind",
         default,
@@ -689,6 +720,16 @@ pub struct UpdateTargetDocument {
     pub architecture: String,
     pub supported: bool,
     pub enabled: bool,
+    /// `true` when the platform is announced but has no package yet; a client
+    /// renders its `comingSoonNote` instead of a download action.
+    #[serde(rename = "comingSoon", default)]
+    pub coming_soon: bool,
+    #[serde(
+        rename = "comingSoonNote",
+        default,
+        skip_serializing_if = "String::is_empty"
+    )]
+    pub coming_soon_note: String,
     #[serde(rename = "deliveryKind")]
     pub delivery_kind: String,
     #[serde(rename = "updateStandard")]
