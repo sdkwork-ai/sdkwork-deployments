@@ -236,6 +236,10 @@ pub struct CertificateOrderClaim {
     /// The CA order URL recorded by the preparation pass. `None` on a manual
     /// order means "challenges not prepared yet"; `Some` means the resume pass.
     pub external_order_url: Option<String>,
+    /// Whether this order already carries the operator's release. A manual order
+    /// without one is still waiting for a human (or, for a renewal nobody can
+    /// click, for the worker's own self-check).
+    pub presentation_released: bool,
 }
 
 /// What one expiry sweep changed.
@@ -776,6 +780,35 @@ pub trait DeployRepositoryPort:
         tenant_id: i64,
         certificate_id: &str,
     ) -> DeployServiceResult<CertificateResponse>;
+
+    /// Applies an operator's change to a certificate's editable settings.
+    ///
+    /// Defaulted to "not implemented" so a repository double only has to own what
+    /// it exercises; a store that can renew but not edit simply leaves the
+    /// contract's methods answering the honest refusal.
+    async fn update_certificate(
+        &self,
+        _tenant_id: i64,
+        _certificate_id: &str,
+        _request: &sdkwork_deploy_contract::UpdateCertificateRequest,
+    ) -> DeployServiceResult<CertificateResponse> {
+        Err(DeployServiceError::Internal(
+            "certificate update is not supported by this repository".to_owned(),
+        ))
+    }
+
+    /// Removes a just-created certificate row whose first order could not be opened.
+    ///
+    /// Defaulted to doing nothing, so a store that cannot roll back keeps the old
+    /// behaviour (the row stays and the error is reported) instead of failing the
+    /// creation twice.
+    async fn rollback_certificate_creation(
+        &self,
+        _tenant_id: i64,
+        _certificate_id: &str,
+    ) -> DeployServiceResult<()> {
+        Ok(())
+    }
 
     /// Stores the CA-suggested renewal window for one certificate.
     ///

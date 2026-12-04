@@ -12,6 +12,38 @@ List<dynamic>? _sdkworkAsList(dynamic value) {
   return value is List ? value : null;
 }
 
+class UpdateCertificateRequest {
+  final bool? autoRenew;
+  final int? renewBeforeDays;
+  final String? caProfile;
+  final String? preferredKeyAlgorithm;
+
+  UpdateCertificateRequest({
+    this.autoRenew,
+    this.renewBeforeDays,
+    this.caProfile,
+    this.preferredKeyAlgorithm
+  });
+
+  factory UpdateCertificateRequest.fromJson(Map<String, dynamic> json) {
+    return UpdateCertificateRequest(
+      autoRenew: json['autoRenew'] is bool ? json['autoRenew'] : null,
+      renewBeforeDays: json['renewBeforeDays'] is int ? json['renewBeforeDays'] : null,
+      caProfile: json['caProfile']?.toString(),
+      preferredKeyAlgorithm: json['preferredKeyAlgorithm']?.toString()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'autoRenew': autoRenew,
+      'renewBeforeDays': renewBeforeDays,
+      'caProfile': caProfile,
+      'preferredKeyAlgorithm': preferredKeyAlgorithm,
+    };
+  }
+}
+
 class UpdateTargetResponse {
   final String id;
   final String appId;
@@ -14906,6 +14938,52 @@ class CertificatesCreateResponse201 {
         final value = json['traceId']?.toString();
         if (value == null) {
           throw FormatException('CertificatesCreateResponse201.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class CertificatesUpdateResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  CertificatesUpdateResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory CertificatesUpdateResponse.fromJson(Map<String, dynamic> json) {
+    return CertificatesUpdateResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('CertificatesUpdateResponse.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('CertificatesUpdateResponse.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('CertificatesUpdateResponse.traceId is required');
         }
         return value;
       })()

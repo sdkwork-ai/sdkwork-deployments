@@ -160,6 +160,12 @@ const HTTP_ROUTES: &[HttpRoute] = &[
         "certificates.create",
     ).with_required_permission("deploy.certificates.write").with_idempotent(true),
     HttpRoute::dual_token(
+        HttpMethod::Patch,
+        "/app/v3/api/certificates/{certificateId}",
+        "certificate",
+        "certificates.update",
+    ).with_required_permission("deploy.certificates.write"),
+    HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/certificates/{certificateId}",
         "certificate",

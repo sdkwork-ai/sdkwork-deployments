@@ -1260,6 +1260,45 @@ pub struct CertificatePage {
     pub page_size: i32,
 }
 
+/// The four certificate settings an operator may change after issuance.
+///
+/// Each field is a PATCH member: `None` leaves the stored value alone, and a
+/// supplied value replaces it whole. The identifier set, the certificate name and
+/// the presentation mode are deliberately absent — they decide what the
+/// certificate *is*, and changing them after a leaf exists would mean issuing a
+/// different certificate behind the same row, which a refresh has to be able to
+/// express as a new order rather than an edit.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct UpdateCertificateRequest {
+    /// Whether the control plane keeps this certificate renewed on its own.
+    #[serde(rename = "autoRenew", default)]
+    pub auto_renew: Option<bool>,
+    /// Days before expiry at which a renewal starts, floored at one third of the
+    /// lifetime by the same rule `CreateCertificateRequest` documents.
+    #[serde(rename = "renewBeforeDays", default)]
+    pub renew_before_days: Option<i32>,
+    /// CA profile for every renewal ordered after this change.
+    #[serde(rename = "caProfile", default)]
+    pub ca_profile: Option<String>,
+    /// Key algorithm for the next issued leaf.
+    #[serde(rename = "preferredKeyAlgorithm", default)]
+    pub preferred_key_algorithm: Option<String>,
+}
+
+impl UpdateCertificateRequest {
+    /// Whether the request would change nothing.
+    ///
+    /// Answered before the row is read, so an empty PATCH is a caller's mistake
+    /// rather than a write that consumes a row version for no reason.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.auto_renew.is_none()
+            && self.renew_before_days.is_none()
+            && self.ca_profile.is_none()
+            && self.preferred_key_algorithm.is_none()
+    }
+}
+
 /// Apex of a leading-label wildcard hostname, or `None` when the input is not a
 /// single-label wildcard.
 ///

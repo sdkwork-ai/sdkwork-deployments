@@ -602,6 +602,38 @@ impl DeployService {
                 .await;
         }
 
+        // A parked manual order whose records are already published resumes on
+        // its own. Publishing a TXT is the only step a human can do for a manual
+        // certificate, and the platform can see whether it was done; requiring a
+        // second click after that is what left manual renewals resting in
+        // `CHALLENGE_PRESENTING` forever, because a renewal sweep has no operator
+        // to click it. A record that is not visible yet keeps the order parked, so
+        // this never spends a CA validation attempt on unpublished DNS.
+        //
+        // The release is recorded in place rather than delegated to a later pass:
+        // this worker already holds the lease the release preserves, and a second
+        // pass would only re-read the same state.
+        if claim.presentation_mode == "MANUAL" && !claim.presentation_released {
+            if self
+                .manual_presentation_visible(claim.tenant_id, &claim.certificate_uuid)
+                .await?
+            {
+                let ready_at = Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true);
+                self.repository
+                    .release_manual_order_for_certificate(
+                        claim.tenant_id,
+                        &claim.certificate_uuid,
+                        &ready_at,
+                    )
+                    .await?;
+                tracing::info!(
+                    certificate = %claim.certificate_uuid,
+                    order = %claim.order_uuid,
+                    "manual presentation is visible; released without an operator"
+                );
+            }
+        }
+
         // Walk the prefix of the state machine before any network call. Doing it
         // in one place keeps the "one legal step at a time" rule in a single
         // function instead of scattering status writes through the flow.
@@ -706,6 +738,45 @@ impl DeployService {
                     observed = %reached,
                     "certificate order lease was lost before the transition landed"
                 );
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
+    /// Whether every prepared TXT record of a manual certificate is now visible.
+    ///
+    /// The same check `challenge/verify` runs before releasing an order, applied
+    /// by the worker so a published record does not need a second operator
+    /// gesture. A deployment with no inspector answers "not visible", which keeps
+    /// the order parked exactly as it was before this method existed.
+    async fn manual_presentation_visible(
+        &self,
+        tenant_id: i64,
+        certificate_id: &str,
+    ) -> DeployServiceResult<bool> {
+        let Some(inspector) = self.certificate_presentation_inspector.as_ref() else {
+            return Ok(false);
+        };
+        let presentations = self
+            .repository
+            .list_certificate_presentations(tenant_id, certificate_id)
+            .await?;
+        if presentations.items.is_empty() {
+            return Ok(false);
+        }
+        for item in &presentations.items {
+            let (Some(record_name), Some(record_value)) =
+                (item.record_name.as_deref(), item.record_value.as_deref())
+            else {
+                return Ok(false);
+            };
+            let report = inspector
+                .inspect_dns_txt(record_name, &[record_value.to_owned()])
+                .await?;
+            if crate::certificate_presentation::presentation_release_decision(&report)
+                == crate::certificate_presentation::PresentationReleaseDecision::Blocked
+            {
                 return Ok(false);
             }
         }

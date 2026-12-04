@@ -16,7 +16,9 @@ use crate::support::{
 };
 use crate::DeployRepository;
 use chrono::Utc;
-use sdkwork_intelligence_deploy_service::certificate_renewal::ValidityWindow;
+use sdkwork_intelligence_deploy_service::certificate_renewal::{
+    validate_renew_before_days, ValidityWindow,
+};
 
 /// Why a manual renewal request is allowed, refused, or already running.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -419,6 +421,71 @@ impl DeployRepository {
             .await
     }
 
+    /// Removes a certificate row this transaction family just created.
+    ///
+    /// Creating a certificate is only half the intent: the caller immediately
+    /// opens its first order, and an order that cannot be opened (no active ACME
+    /// account, a CAA refusal, a store failure) would otherwise leave a `PENDING`
+    /// certificate with no order behind it — a row the list shows, the console
+    /// cannot renew, and no worker can advance. The delete is exact (tenant and
+    /// uuid) and refuses anything that already carries a version or an order, so
+    /// a retry can never destroy work that progressed.
+    ///
+    /// # Errors
+    ///
+    /// `Conflict` when the certificate already has an order or a version: the
+    /// intent then exists and must not be rolled back.
+    pub(super) async fn rollback_certificate_creation_repo(
+        &self,
+        tenant_id: i64,
+        certificate_id: &str,
+    ) -> DeployServiceResult<()> {
+        // One transaction: the identifiers the creation planned reference the
+        // certificate (`fk_deploy_certificate_identifier_certificate`), so they go
+        // first. Both statements are guarded on the same "no order, no version"
+        // condition, and the delete re-checks it, so a concurrent order that
+        // lands between the read and the write is caught rather than orphaned.
+        let mut transaction = self
+            .pool
+            .begin()
+            .await
+            .map_err(|error| store_error("begin deploy_certificate rollback", error))?;
+        let certificate_internal_id: Option<i64> = sqlx::query_scalar(
+            "SELECT c.id FROM deploy_certificate c
+              WHERE c.tenant_id = $1 AND c.uuid = $2
+                AND c.current_version_id IS NULL
+                AND NOT EXISTS (
+                    SELECT 1 FROM deploy_certificate_order o WHERE o.certificate_id = c.id
+                )",
+        )
+        .bind(tenant_id)
+        .bind(certificate_id)
+        .fetch_optional(&mut *transaction)
+        .await
+        .map_err(|error| store_error("resolve deploy_certificate for rollback", error))?;
+        let Some(certificate_internal_id) = certificate_internal_id else {
+            return Err(DeployServiceError::conflict(
+                "CERTIFICATE_CREATION_NOT_ROLLBACKABLE: the certificate already has an order or a \
+                 version",
+            ));
+        };
+        sqlx::query("DELETE FROM deploy_certificate_identifier WHERE certificate_id = $1")
+            .bind(certificate_internal_id)
+            .execute(&mut *transaction)
+            .await
+            .map_err(|error| store_error("roll back deploy_certificate identifiers", error))?;
+        sqlx::query("DELETE FROM deploy_certificate WHERE id = $1")
+            .bind(certificate_internal_id)
+            .execute(&mut *transaction)
+            .await
+            .map_err(|error| store_error("roll back deploy_certificate creation", error))?;
+        transaction
+            .commit()
+            .await
+            .map_err(|error| store_error("commit deploy_certificate rollback", error))?;
+        Ok(())
+    }
+
     async fn resolve_or_provision_manual_certificate_claims(
         &self,
         connection: &mut sqlx::PgConnection,
@@ -722,6 +789,91 @@ impl DeployRepository {
                 "CERTIFICATE_RENEWAL_IN_PROGRESS: a renewal was scheduled concurrently",
             ));
         }
+        self.retrieve_certificate_repo(tenant_id, certificate_id)
+            .await
+    }
+
+    /// Applies an operator's PATCH to a certificate's editable settings.
+    ///
+    /// Each column is written from the request value merged over the stored one,
+    /// so an omitted member keeps what an earlier request or the creation form
+    /// set. The identifier set, the certificate name and the presentation mode are
+    /// not touched: they decide what the certificate *is*.
+    pub(super) async fn update_certificate_repo(
+        &self,
+        tenant_id: i64,
+        certificate_id: &str,
+        request: &sdkwork_deploy_contract::UpdateCertificateRequest,
+    ) -> DeployServiceResult<CertificateResponse> {
+        if request.is_empty() {
+            return Err(DeployServiceError::validation(
+                "CERTIFICATE_UPDATE_EMPTY: supply at least one of autoRenew, renewBeforeDays, \
+                 caProfile or preferredKeyAlgorithm",
+            ));
+        }
+        let current = self
+            .retrieve_certificate_repo(tenant_id, certificate_id)
+            .await?;
+        if current.certificate_source != CERTIFICATE_SOURCE_MANAGED {
+            return Err(DeployServiceError::validation(
+                "CERTIFICATE_NOT_EDITABLE: only managed certificates can be changed here",
+            ));
+        }
+        validate_renew_before_days(
+            request
+                .renew_before_days
+                .unwrap_or(current.renew_before_days),
+        )
+        .map_err(DeployServiceError::validation)?;
+        if let Some(profile) = request.ca_profile.as_deref() {
+            if !matches!(profile, "LETS_ENCRYPT_STAGING" | "LETS_ENCRYPT_PRODUCTION") {
+                return Err(DeployServiceError::validation(
+                    "caProfile must be LETS_ENCRYPT_STAGING or LETS_ENCRYPT_PRODUCTION",
+                ));
+            }
+        }
+        if let Some(algorithm) = request.preferred_key_algorithm.as_deref() {
+            if !matches!(algorithm, "RSA" | "ECDSA") {
+                return Err(DeployServiceError::validation(
+                    "preferredKeyAlgorithm must be RSA or ECDSA",
+                ));
+            }
+        }
+        let auto_renew = request.auto_renew.unwrap_or(current.auto_renew);
+        let renew_before_days = request
+            .renew_before_days
+            .unwrap_or(current.renew_before_days);
+        let ca_profile = request
+            .ca_profile
+            .clone()
+            .unwrap_or_else(|| current.ca_profile.as_str().to_owned());
+        let key_algorithm = request
+            .preferred_key_algorithm
+            .clone()
+            .unwrap_or_else(|| current.preferred_key_algorithm.clone());
+
+        let updated = sqlx::query(
+            "UPDATE deploy_certificate
+                SET auto_renew = $3, renew_before_days = $4,
+                    ca_profile = $5, preferred_key_algorithm = $6,
+                    updated_at = NOW(), version = version + 1
+              WHERE tenant_id = $1 AND uuid = $2 AND deleted_at IS NULL
+                AND certificate_source = 'MANAGED'",
+        )
+        .bind(tenant_id)
+        .bind(certificate_id)
+        .bind(auto_renew)
+        .bind(renew_before_days)
+        .bind(&ca_profile)
+        .bind(&key_algorithm)
+        .execute(&self.pool)
+        .await
+        .map_err(|error| store_error("update deploy_certificate settings", error))?;
+        if updated.rows_affected() == 0 {
+            return Err(DeployServiceError::not_found("certificate not found"));
+        }
+        // Auto-renew is read by the sweep on every tick and the renewal window is
+        // derived from the stored lead time, so neither needs a companion write.
         self.retrieve_certificate_repo(tenant_id, certificate_id)
             .await
     }

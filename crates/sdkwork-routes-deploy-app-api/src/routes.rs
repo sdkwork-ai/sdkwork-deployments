@@ -12,7 +12,8 @@ use sdkwork_deploy_contract::{
     CreateEnvVariableRequest, CreateHealthCheckRequest, DeployAppApi, DeployAppRequestContext,
     DomainDnsRecordStatusRequest, EnsureDomainHostnameClaimsRequest, ListCloudAccountsQuery,
     ListDomainDnsRecordsQuery, ListDomainZonesQuery, UpdateAppCompositionRequest,
-    UpdateDomainDnsRecordRequest, UpdateDomainHostnameRequest, UpdateDomainZoneRequest,
+    UpdateCertificateRequest, UpdateDomainDnsRecordRequest, UpdateDomainHostnameRequest,
+    UpdateDomainZoneRequest,
 };
 use sdkwork_routes_deploy_common::{
     envelope, finish_api_json, finish_created_api_json, finish_no_content, ok_json, service_result,
@@ -128,7 +129,9 @@ pub fn build_certificate_management_router() -> Router<AppState> {
         )
         .route(
             paths::CERTIFICATE,
-            get(retrieve_certificate).delete(delete_certificate),
+            get(retrieve_certificate)
+                .patch(update_certificate)
+                .delete(delete_certificate),
         )
         .route(
             paths::CERTIFICATE_ARTIFACT,
@@ -1062,6 +1065,33 @@ async fn retrieve_certificate(
             let item = state
                 .api
                 .retrieve_certificate(&context, &certificate_id)
+                .await?;
+            ok_json(envelope::resource(item))
+        }
+        .await,
+    )
+}
+
+/// Changes the operator-editable settings of a managed certificate.
+///
+/// A PATCH rather than a PUT: every member is optional and an omitted one keeps
+/// its stored value, so a console form that edits one field cannot silently reset
+/// the others. The editable set lives in the contract
+/// ([`UpdateCertificateRequest`]); the handler only transports it.
+async fn update_certificate(
+    ctx: WebRequestContext,
+    State(state): State<AppState>,
+    context: Option<Extension<DeployAppRequestContext>>,
+    Path(certificate_id): Path<String>,
+    Json(request): Json<UpdateCertificateRequest>,
+) -> Response {
+    finish_api_json(
+        &ctx,
+        async {
+            let context = require_app_context(context)?;
+            let item = state
+                .api
+                .update_certificate(&context, &certificate_id, &request)
                 .await?;
             ok_json(envelope::resource(item))
         }

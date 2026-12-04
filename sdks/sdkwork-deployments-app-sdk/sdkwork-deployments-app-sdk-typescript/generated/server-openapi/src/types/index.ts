@@ -1,4 +1,5 @@
 export * from './common';
+export type { UpdateCertificateRequest } from './update-certificate-request';
 export type { UpdateTargetResponse } from './update-target-response';
 export type { UpdateTargetUpsertRequest } from './update-target-upsert-request';
 export type { UpdateReleaseResponse } from './update-release-response';
@@ -241,6 +242,7 @@ export type { CloudAccountsListResponse } from './cloud-accounts-list-response';
 export type { CloudAccountsCreateResponse201 } from './cloud-accounts-create-response201';
 export type { CertificatesListResponse } from './certificates-list-response';
 export type { CertificatesCreateResponse201 } from './certificates-create-response201';
+export type { CertificatesUpdateResponse } from './certificates-update-response';
 export type { CertificatesRetrieveResponse } from './certificates-retrieve-response';
 export type { CertificatesArtifactsRetrieveResponse } from './certificates-artifacts-retrieve-response';
 export type { CertificatesRenewResponse } from './certificates-renew-response';

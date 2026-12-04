@@ -34,6 +34,13 @@ use crate::app_delivery::assert_app_reachable;
 use crate::scaffold_market_access::{scaffold_read_access, ScaffoldReadAccess};
 use crate::DeployService;
 
+/// Stable reason code for "this tenant has no active ACME account yet".
+///
+/// Carried as the prefix of the problem detail because the code has to cross the
+/// repository boundary that raises it and be recognised by the caller deciding
+/// whether the failure discards the certificate or merely defers its issuance.
+pub(crate) const CERTIFICATE_NO_ACME_ACCOUNT_CODE: &str = "CERTIFICATE_NO_ACME_ACCOUNT";
+
 impl DeployService {
     pub(crate) fn require_tenant(context: &DeployAppRequestContext) -> DeployServiceResult<i64> {
         if context.tenant_id <= 0 {
@@ -98,6 +105,17 @@ impl DeployService {
             "certificate created and its first order requested"
         );
         Ok(())
+    }
+
+    /// Whether an order failed because the tenant has no active ACME account yet.
+    ///
+    /// A missing account is setup the operator still owes, not a refusal of this
+    /// request, and the two must not be treated alike: a refusal discards the
+    /// certificate, while a missing account leaves it as a `PENDING` intent that
+    /// becomes issuable the moment the account exists.
+    fn is_missing_acme_account(error: &sdkwork_deploy_contract::DeployServiceError) -> bool {
+        matches!(error, sdkwork_deploy_contract::DeployServiceError::Validation(detail)
+            if detail.starts_with(CERTIFICATE_NO_ACME_ACCOUNT_CODE))
     }
 
     fn validate_upload_request(
@@ -1800,9 +1818,44 @@ impl DeployAppApi for DeployService {
         // Creating a certificate is an accepted intent; this is what turns the intent
         // into work. Without it the row is `PENDING` forever, because no other path
         // advances a certificate that has never been issued.
-        self.request_first_certificate_order(tenant_id, &certificate)
-            .await?;
-        Ok(certificate)
+        //
+        // The intent is atomic for every failure the operator cannot retry away
+        // from the row: a CAA refusal, a policy conflict, a store failure. Leaving
+        // such a row in place would show a `PENDING` certificate whose list entry
+        // the console cannot renew and no worker can advance, and the next `create`
+        // would replay the idempotency key onto that orphan.
+        //
+        // A missing ACME account is the exception, and deliberately so: it is a
+        // separate resource the operator adds later, not a defect in this request.
+        // Failing the creation would make certificate management depend on an
+        // unrelated setup step and destroy an intent the tenant has already
+        // expressed. The row stays `PENDING`, visibly not issued, and asking again
+        // once the account exists is what turns it into work.
+        match self.request_first_certificate_order(tenant_id, &certificate).await {
+            Ok(()) => Ok(certificate),
+            Err(error) if Self::is_missing_acme_account(&error) => {
+                tracing::warn!(
+                    certificate = %certificate.id,
+                    error = %error,
+                    "certificate created without an order: the tenant has no active ACME account"
+                );
+                Ok(certificate)
+            }
+            Err(error) => {
+                if let Err(rollback) = self
+                    .repository
+                    .rollback_certificate_creation(tenant_id, &certificate.id)
+                    .await
+                {
+                    tracing::warn!(
+                        certificate = %certificate.id,
+                        error = %rollback,
+                        "a certificate whose first order failed could not be rolled back"
+                    );
+                }
+                Err(error)
+            }
+        }
     }
 
     async fn list_certificate_renewals(
@@ -1865,13 +1918,32 @@ impl DeployAppApi for DeployService {
         // no window to move, and recording a renewal would make the ledger describe a
         // handover that never happened. It is also the retry path for a first
         // order that failed after the certificate row was persisted.
+        //
+        // The re-request reports its own failure: answering with the unchanged
+        // certificate would tell the operator a renewal was planned when the order
+        // it needs was never opened.
         if certificate.current_version_id.is_none() {
             self.request_first_certificate_order(tenant_id, &certificate)
                 .await?;
-            return Ok(certificate);
+            return self
+                .repository
+                .retrieve_certificate(tenant_id, certificate_id)
+                .await;
         }
         self.repository
             .renew_certificate(tenant_id, certificate_id)
+            .await
+    }
+
+    async fn update_certificate(
+        &self,
+        context: &DeployAppRequestContext,
+        certificate_id: &str,
+        request: &sdkwork_deploy_contract::UpdateCertificateRequest,
+    ) -> DeployServiceResult<sdkwork_deploy_contract::CertificateResponse> {
+        let tenant_id = Self::require_tenant(context)?;
+        self.repository
+            .update_certificate(tenant_id, certificate_id, request)
             .await
     }
 
@@ -3449,6 +3521,49 @@ mod domain_zone_tests {
                 "{name}"
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod missing_acme_account_tests {
+    use sdkwork_deploy_contract::DeployServiceError;
+
+    use super::DeployService;
+
+    /// A missing account defers issuance; every other refusal discards the row.
+    ///
+    /// The two outcomes are not interchangeable. A missing account is setup the
+    /// tenant still owes, so the certificate must survive as a `PENDING` intent
+    /// that becomes issuable once the account exists — which is what the console
+    /// tells the operator to do. A CAA refusal or a store failure is a refusal of
+    /// this request, and leaving a row behind would show a certificate no worker
+    /// can ever advance.
+    #[test]
+    fn only_a_missing_account_defers_the_certificate() {
+        assert!(DeployService::is_missing_acme_account(
+            &DeployServiceError::validation(
+                "CERTIFICATE_NO_ACME_ACCOUNT: no active ACME account for this tenant; \
+                 create one first"
+            )
+        ));
+        assert!(
+            !DeployService::is_missing_acme_account(&DeployServiceError::conflict(
+                "CAA refuses issuance (AUTHORIZED): _acme-challenge refused"
+            )),
+            "a CAA refusal is an answer about this certificate, not a setup step"
+        );
+        assert!(
+            !DeployService::is_missing_acme_account(&DeployServiceError::Internal(
+                "store unavailable".to_owned()
+            )),
+            "an infrastructure failure must not be mistaken for deferred work"
+        );
+        assert!(
+            !DeployService::is_missing_acme_account(&DeployServiceError::validation(
+                "challengeType must be HTTP_01 or DNS_01"
+            )),
+            "an unrelated validation detail must not match the account code"
+        );
     }
 }
 

@@ -275,10 +275,7 @@ impl ScriptedInspector {
     }
 
     fn questions(&self) -> Vec<(String, Vec<String>)> {
-        self.asked
-            .lock()
-            .expect("inspector lock")
-            .clone()
+        self.asked.lock().expect("inspector lock").clone()
     }
 }
 
@@ -455,10 +452,16 @@ fn print_authorization(domain: &str, presentation: &CertificateChallengePresenta
             .strip_suffix(&format!(".{ZONE_APEX}"))
             .unwrap_or(owner);
         println!("identifier        : {}", item.identifier);
-        println!("record type       : {}", item.record_type.as_deref().unwrap_or("TXT"));
+        println!(
+            "record type       : {}",
+            item.record_type.as_deref().unwrap_or("TXT")
+        );
         println!("record name (FQDN): {owner}");
         println!("record name (host): {relative}");
-        println!("record value      : {}", item.record_value.as_deref().unwrap_or("-"));
+        println!(
+            "record value      : {}",
+            item.record_value.as_deref().unwrap_or("-")
+        );
         println!("challenge status  : {}", item.status);
     }
     println!("--- END CERTIFICATE DNS CONFIGURATION ---");
@@ -468,9 +471,18 @@ fn print_issued(certificate: &sdkwork_deploy_contract::CertificateResponse) {
     println!("--- BEGIN ISSUED CERTIFICATE ---");
     println!("certName    : {}", certificate.cert_name);
     println!("identifiers : {}", certificate.identifiers.join(", "));
-    println!("issuer      : {}", certificate.issuer.as_deref().unwrap_or("-"));
-    println!("notBefore   : {}", certificate.not_before.as_deref().unwrap_or("-"));
-    println!("notAfter    : {}", certificate.not_after.as_deref().unwrap_or("-"));
+    println!(
+        "issuer      : {}",
+        certificate.issuer.as_deref().unwrap_or("-")
+    );
+    println!(
+        "notBefore   : {}",
+        certificate.not_before.as_deref().unwrap_or("-")
+    );
+    println!(
+        "notAfter    : {}",
+        certificate.not_after.as_deref().unwrap_or("-")
+    );
     println!("status      : {}", certificate.status);
     println!("archive     : {}", certificate.archive_status.as_str());
     println!("--- END ISSUED CERTIFICATE ---");
@@ -514,7 +526,11 @@ async fn one_domain_waits_for_its_txt_record_and_issues_after_release() {
 
     // 1. The console asks for one domain, provable by hand.
     let certificate = service
-        .create_certificate(&context, "manual-dns01-create", &single_domain_request(DOMAIN))
+        .create_certificate(
+            &context,
+            "manual-dns01-create",
+            &single_domain_request(DOMAIN),
+        )
         .await
         .expect("a single-domain manual request must be accepted");
     assert_eq!(certificate.identifiers, vec![DOMAIN.to_owned()]);
@@ -554,8 +570,14 @@ async fn one_domain_waits_for_its_txt_record_and_issues_after_release() {
     assert!(!presentation.presentation_released);
     assert_eq!(presentation.items.len(), 1, "one domain, one TXT record");
     let item = &presentation.items[0];
-    let record_name = item.record_name.clone().expect("the TXT owner must be published");
-    let record_value = item.record_value.clone().expect("the TXT value must be published");
+    let record_name = item
+        .record_name
+        .clone()
+        .expect("the TXT owner must be published");
+    let record_value = item
+        .record_value
+        .clone()
+        .expect("the TXT value must be published");
     assert_eq!(record_name, format!("_acme-challenge.{DOMAIN}"));
     assert_eq!(item.record_type.as_deref(), Some("TXT"));
     assert_eq!(item.identifier, DOMAIN);
@@ -573,7 +595,10 @@ async fn one_domain_waits_for_its_txt_record_and_issues_after_release() {
         .process_due_certificate_orders(WORKER_ID, 5, 900)
         .await
         .expect("the issuance batch must run");
-    assert_eq!(parked.claimed, 0, "a parked manual order must not be re-claimed");
+    assert_eq!(
+        parked.claimed, 0,
+        "a parked manual order must not be re-claimed"
+    );
     assert_eq!(ca.prepared_count(), 1, "no second CA order may be created");
 
     // 3. The release checks the exact value before asking the CA.
@@ -583,8 +608,15 @@ async fn one_domain_waits_for_its_txt_record_and_issues_after_release() {
         .expect("a visible record must be releasable");
     assert!(released.accepted, "the first release is accepted");
     let questions = inspector.questions();
-    assert_eq!(questions.len(), 1, "the platform checks DNS exactly once per release");
-    assert_eq!(questions[0].0, record_name, "it must check the record it handed out");
+    assert_eq!(
+        questions.len(),
+        1,
+        "the platform checks DNS exactly once per release"
+    );
+    assert_eq!(
+        questions[0].0, record_name,
+        "it must check the record it handed out"
+    );
     assert_eq!(
         questions[0].1,
         vec![record_value.clone()],
@@ -595,7 +627,10 @@ async fn one_domain_waits_for_its_txt_record_and_issues_after_release() {
         .verify_certificate_challenge(&context, &certificate.id)
         .await
         .expect("a repeated release must not fail");
-    assert!(!repeat.accepted, "a repeated release reports nothing left to do");
+    assert!(
+        !repeat.accepted,
+        "a repeated release reports nothing left to do"
+    );
 
     // The preparation pass left a lease on the order, and the claim excludes a
     // live lease so two workers never issue one intent twice. In production the
@@ -621,9 +656,16 @@ async fn one_domain_waits_for_its_txt_record_and_issues_after_release() {
         .expect("read the order after a failed batch");
         panic!("resume pass failed: {second:?} order={failure:?}");
     }
-    assert_eq!(second.stored, 1, "the released order must store a version: {second:?}");
+    assert_eq!(
+        second.stored, 1,
+        "the released order must store a version: {second:?}"
+    );
     let completed = ca.completed_orders();
-    assert_eq!(completed.len(), 1, "the prepared order must be resumed, not replaced");
+    assert_eq!(
+        completed.len(),
+        1,
+        "the prepared order must be resumed, not replaced"
+    );
     assert_eq!(
         completed[0].0, "https://ca.invalid/acme/order/scripted-1",
         "the resume must use the order URL the preparation recorded"
@@ -645,8 +687,16 @@ async fn one_domain_waits_for_its_txt_record_and_issues_after_release() {
         .expect("the issued certificate must have a downloadable archive");
     assert_eq!(artifact.media_type, "application/zip");
     let bytes = artifact_bytes(&artifact.content_base64);
-    assert_eq!(artifact.size_bytes, bytes.len() as i64, "the size must describe the bytes");
-    assert_eq!(artifact.sha256, sha256_hex(&bytes), "the digest must describe the bytes");
+    assert_eq!(
+        artifact.size_bytes,
+        bytes.len() as i64,
+        "the size must describe the bytes"
+    );
+    assert_eq!(
+        artifact.sha256,
+        sha256_hex(&bytes),
+        "the digest must describe the bytes"
+    );
     let entries = zip_entry_names(&bytes);
     println!("--- BEGIN CERTIFICATE ARCHIVE ---");
     println!("fileName : {}", artifact.file_name);
@@ -686,7 +736,10 @@ async fn one_domain_waits_for_its_txt_record_and_issues_after_release() {
     .await
     .expect("read the settled issuance");
     assert_eq!(settled.len(), 1, "one order, one version");
-    assert_eq!(settled[0].0, "VERSION_STORED", "the order must reach its terminal state");
+    assert_eq!(
+        settled[0].0, "VERSION_STORED",
+        "the order must reach its terminal state"
+    );
     assert_eq!(settled[0].1, "ACTIVE", "the version must be the served one");
     assert!(
         settled[0].2 >= MaterialKind::ALL.len() as i64,
@@ -704,7 +757,11 @@ async fn an_invisible_record_is_refused_with_the_record_not_published() {
         fresh_service(ca.clone(), Arc::new(ScriptedInspector::visible())).await;
     let context = console_context();
     let certificate = service
-        .create_certificate(&context, "manual-dns01-hidden-create", &single_domain_request(DOMAIN))
+        .create_certificate(
+            &context,
+            "manual-dns01-hidden-create",
+            &single_domain_request(DOMAIN),
+        )
         .await
         .expect("create");
     service
@@ -714,7 +771,8 @@ async fn an_invisible_record_is_refused_with_the_record_not_published() {
     let owner = format!("_acme-challenge.{DOMAIN}");
 
     // Repoint the inspector at a DNS that does not show the record.
-    service = service.with_certificate_presentation_inspector(Arc::new(ScriptedInspector::hidden()));
+    service =
+        service.with_certificate_presentation_inspector(Arc::new(ScriptedInspector::hidden()));
     let refusal = service
         .verify_certificate_challenge(&context, &certificate.id)
         .await
@@ -730,7 +788,10 @@ async fn an_invisible_record_is_refused_with_the_record_not_published() {
     );
 
     // Nothing was released, so nothing was completed.
-    assert!(ca.completed_orders().is_empty(), "the CA must not have been asked");
+    assert!(
+        ca.completed_orders().is_empty(),
+        "the CA must not have been asked"
+    );
     let presentation = service
         .list_certificate_challenges(&context, &certificate.id)
         .await
@@ -780,7 +841,11 @@ async fn the_archive_is_refused_before_issuance() {
         fresh_service(ca, Arc::new(ScriptedInspector::visible())).await;
     let context = console_context();
     let certificate = service
-        .create_certificate(&context, "manual-dns01-no-version", &single_domain_request(DOMAIN))
+        .create_certificate(
+            &context,
+            "manual-dns01-no-version",
+            &single_domain_request(DOMAIN),
+        )
         .await
         .expect("create");
 
@@ -821,7 +886,10 @@ fn dns_configuration_is_derivable_without_a_ca() {
         zone_apex: ZONE_APEX.to_owned(),
         provider_account_id: None,
     };
-    assert!(context.provider_account_id.is_none(), "manual mode has no account pin");
+    assert!(
+        context.provider_account_id.is_none(),
+        "manual mode has no account pin"
+    );
 
     let digest = key_authorization_digest(&format!(
         "scripted-token.{}.scripted-thumbprint",
@@ -832,19 +900,24 @@ fn dns_configuration_is_derivable_without_a_ca() {
     let presentation = CertificateChallengePresentationList {
         presentation_mode: "MANUAL".to_owned(),
         presentation_released: false,
-        items: vec![sdkwork_deploy_contract::CertificateChallengePresentationResponse {
-            identifier: DOMAIN.to_owned(),
-            record_name: Some(owner),
-            record_type: Some("TXT".to_owned()),
-            record_value: Some(value),
-            expires_at: None,
-            status: "PENDING".to_owned(),
-        }],
+        items: vec![
+            sdkwork_deploy_contract::CertificateChallengePresentationResponse {
+                identifier: DOMAIN.to_owned(),
+                record_name: Some(owner),
+                record_type: Some("TXT".to_owned()),
+                record_value: Some(value),
+                expires_at: None,
+                status: "PENDING".to_owned(),
+            },
+        ],
     };
     print_authorization(DOMAIN, &presentation);
 
     let item = &presentation.items[0];
-    assert_eq!(item.record_name.as_deref(), Some("_acme-challenge.manual-dns01-test.example"));
+    assert_eq!(
+        item.record_name.as_deref(),
+        Some("_acme-challenge.manual-dns01-test.example")
+    );
     assert_eq!(item.record_type.as_deref(), Some("TXT"));
     let printed = item.record_value.clone().expect("a value to publish");
     assert!(!printed.is_empty(), "the TXT value must never be empty");
@@ -874,7 +947,11 @@ async fn the_order_only_becomes_claimable_again_when_the_release_is_recorded() {
         fresh_service(ca.clone(), Arc::new(ScriptedInspector::visible())).await;
     let context = console_context();
     let certificate = service
-        .create_certificate(&context, "manual-dns01-branch", &single_domain_request(DOMAIN))
+        .create_certificate(
+            &context,
+            "manual-dns01-branch",
+            &single_domain_request(DOMAIN),
+        )
         .await
         .expect("create");
 
@@ -888,7 +965,10 @@ async fn the_order_only_becomes_claimable_again_when_the_release_is_recorded() {
     .fetch_one(&pool)
     .await
     .expect("read the freshly requested order");
-    assert!(before.0.is_none(), "a fresh manual order has no CA order yet");
+    assert!(
+        before.0.is_none(),
+        "a fresh manual order has no CA order yet"
+    );
     assert!(before.1.is_none(), "a fresh manual order is not released");
 
     let first = service
@@ -913,7 +993,10 @@ async fn the_order_only_becomes_claimable_again_when_the_release_is_recorded() {
         Some("https://ca.invalid/acme/order/scripted-1"),
         "the preparation pass must record the CA order URL it created"
     );
-    assert!(parked.1.is_none(), "the preparation pass must not release the order");
+    assert!(
+        parked.1.is_none(),
+        "the preparation pass must not release the order"
+    );
     assert_eq!(
         ca.prepared_count(),
         1,

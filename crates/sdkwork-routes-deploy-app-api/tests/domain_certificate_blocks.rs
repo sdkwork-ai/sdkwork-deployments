@@ -42,9 +42,14 @@ fn block_paths() -> Vec<(HttpMethod, &'static str)> {
         (HttpMethod::Get, paths::CERTIFICATES),
         (HttpMethod::Post, paths::CERTIFICATES),
         (HttpMethod::Get, paths::CERTIFICATE),
+        // The operator's editable settings of a managed certificate.
+        (HttpMethod::Patch, paths::CERTIFICATE),
         (HttpMethod::Delete, paths::CERTIFICATE),
         (HttpMethod::Post, paths::CERTIFICATE_RENEW),
         (HttpMethod::Get, paths::CERTIFICATE_RENEWALS),
+        // The public ZIP of the served version: a read the console's download
+        // button needs, so the block registers it like every other certificate read.
+        (HttpMethod::Get, paths::CERTIFICATE_ARTIFACT),
         // Manual DNS-01 presentation: the console reads the TXT instructions the
         // order parked on and then releases them for CA validation, so both are
         // certificate-block routes and belong in the same inventory.

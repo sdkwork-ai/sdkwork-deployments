@@ -2287,6 +2287,100 @@
           "$ref": "#/components/parameters/CertificateIdParam"
         }
       ],
+      "patch": {
+        "operationId": "certificates.update",
+        "summary": "修改托管证书的可编辑设置",
+        "tags": [
+          "certificate"
+        ],
+        "security": [
+          {
+            "AuthToken": [],
+            "AccessToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCertificateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "已更新",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SdkWorkApiResponse"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "required": [
+                            "item"
+                          ],
+                          "properties": {
+                            "item": {
+                              "$ref": "#/components/schemas/CertificateResponse"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未认证",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "资源不存在",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "校验错误",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "x-sdkwork-permission": "deploy.certificates.write",
+        "x-sdkwork-api-surface": "app-api",
+        "x-sdkwork-owner": "sdkwork-deploy",
+        "x-sdkwork-api-authority": "sdkwork-deploy-app-api",
+        "x-sdkwork-request-context": "WebRequestContext",
+        "x-sdkwork-auth-mode": "dual-token"
+      },
       "get": {
         "operationId": "certificates.retrieve",
         "summary": "获取证书详情",
@@ -14422,6 +14516,34 @@
       }
     },
     "schemas": {
+      "UpdateCertificateRequest": {
+        "type": "object",
+        "description": "操作者可修改的证书设置；未提供的字段保持原值。",
+        "properties": {
+          "autoRenew": {
+            "type": "boolean"
+          },
+          "renewBeforeDays": {
+            "type": "integer",
+            "minimum": 7,
+            "maximum": 90
+          },
+          "caProfile": {
+            "type": "string",
+            "enum": [
+              "LETS_ENCRYPT_STAGING",
+              "LETS_ENCRYPT_PRODUCTION"
+            ]
+          },
+          "preferredKeyAlgorithm": {
+            "type": "string",
+            "enum": [
+              "RSA",
+              "ECDSA"
+            ]
+          }
+        }
+      },
       "UpdateTargetResponse": {
         "type": "object",
         "additionalProperties": false,

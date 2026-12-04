@@ -1,7 +1,7 @@
 import { appApiPath } from './paths';
 import type { ApiRequestOptions, HttpClient } from '../http/client';
 
-import type { CertificateArchiveRetryResult, CertificateArtifactResponse, CertificateChallengePresentationList, CertificateChallengeReleaseResult, CertificateRenewalResponse, CertificateResponse, CreateCertificateRequest, PageInfo } from '../types';
+import type { CertificateArchiveRetryResult, CertificateArtifactResponse, CertificateChallengePresentationList, CertificateChallengeReleaseResult, CertificateRenewalResponse, CertificateResponse, CreateCertificateRequest, PageInfo, UpdateCertificateRequest } from '../types';
 
 
 export interface CertificateArchiveRetryParams {
@@ -141,6 +141,11 @@ export class CertificateApi {
       {}
     );
     return this.client.request<CertificateResponse>(appApiPath(`/certificates`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'POST' as any, body, contentType: 'application/json', ...(requestHeaders !== undefined ? { headers: requestHeaders } : {}), sdkworkUnwrapKind: 'item' });
+  }
+
+/** 修改托管证书的可编辑设置 */
+  async update(certificateId: string, body: UpdateCertificateRequest, requestOptions?: ApiRequestOptions): Promise<CertificateResponse> {
+    return this.client.request<CertificateResponse>(appApiPath(`/certificates/${serializePathParameter(certificateId, { name: 'certificateId', style: 'simple', explode: false })}`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'PATCH' as any, body, contentType: 'application/json', sdkworkUnwrapKind: 'item' });
   }
 
 /** 获取证书详情 */

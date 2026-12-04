@@ -518,6 +518,25 @@ impl DeployRepositoryPort for DeployRepository {
         self.renew_certificate_repo(tenant_id, certificate_id).await
     }
 
+    async fn update_certificate(
+        &self,
+        tenant_id: i64,
+        certificate_id: &str,
+        request: &sdkwork_deploy_contract::UpdateCertificateRequest,
+    ) -> DeployServiceResult<CertificateResponse> {
+        self.update_certificate_repo(tenant_id, certificate_id, request)
+            .await
+    }
+
+    async fn rollback_certificate_creation(
+        &self,
+        tenant_id: i64,
+        certificate_id: &str,
+    ) -> DeployServiceResult<()> {
+        self.rollback_certificate_creation_repo(tenant_id, certificate_id)
+            .await
+    }
+
     async fn record_certificate_ari_window(
         &self,
         tenant_id: i64,

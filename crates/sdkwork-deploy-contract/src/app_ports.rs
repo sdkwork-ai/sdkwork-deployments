@@ -1201,6 +1201,24 @@ pub trait DeployAppApi: Send + Sync {
         ))
     }
 
+    /// Changes the operator-editable settings of a managed certificate.
+    ///
+    /// Only the four fields [`UpdateCertificateRequest`] carries: what a renewal
+    /// does (when it starts, whether it runs unattended), and what the next leaf
+    /// is (CA and key algorithm). The identifier set is not editable here, because
+    /// a certificate covers the names it was planned for; replacing those names is
+    /// a new certificate, not an update.
+    async fn update_certificate(
+        &self,
+        _context: &DeployAppRequestContext,
+        _certificate_id: &str,
+        _request: &UpdateCertificateRequest,
+    ) -> DeployServiceResult<CertificateResponse> {
+        Err(crate::DeployServiceError::Internal(
+            "certificate update API is not implemented".to_owned(),
+        ))
+    }
+
     /// Re-reads a certificate's current state without requesting a new version.
     ///
     /// The read path already recomputes the validity phase and renewal window on

@@ -40,6 +40,16 @@ class CertificateApi {
     })();
   }
 
+  /// 修改托管证书的可编辑设置
+  Future<CertificatesUpdateResponse?> certificatesUpdate(String certificateId, UpdateCertificateRequest body) async {
+    final payload = body.toJson();
+    final response = await _client.patch(ApiPaths.appPath('/certificates/${serializePathParameter(certificateId, const PathParameterSpec('certificateId', 'simple', false))}'), body: payload, contentType: 'application/json');
+    return (() {
+      final map = sdkworkResponseAsMap(response);
+      return map == null ? null : CertificatesUpdateResponse.fromJson(map);
+    })();
+  }
+
   /// 获取证书详情
   Future<CertificatesRetrieveResponse?> certificatesRetrieve(String certificateId) async {
     final response = await _client.get(ApiPaths.appPath('/certificates/${serializePathParameter(certificateId, const PathParameterSpec('certificateId', 'simple', false))}'));

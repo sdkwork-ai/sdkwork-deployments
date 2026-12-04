@@ -236,7 +236,8 @@ impl DeployRepository {
         .map_err(|error| store_error("resolve acme account for order", error))?;
         let Some(account_row) = account_row else {
             return Err(DeployServiceError::validation(
-                "no active ACME account for this tenant; create one first",
+                "CERTIFICATE_NO_ACME_ACCOUNT: no active ACME account for this tenant; \
+                 create one first",
             ));
         };
         let account_uuid: String = account_row.try_get("uuid").unwrap_or_default();
@@ -603,6 +604,7 @@ impl DeployRepository {
               )
              RETURNING o.uuid, o.tenant_id, o.status, o.attempt_count, o.requested_version_no,
                        o.presentation_mode, o.external_order_url,
+                       (o.presentation_ready_at IS NOT NULL) AS presentation_released,
                        (SELECT c.uuid FROM deploy_certificate c WHERE c.id = o.certificate_id)
                            AS certificate_uuid",
         )
@@ -637,6 +639,7 @@ impl DeployRepository {
                     .try_get("presentation_mode")
                     .unwrap_or_else(|_| "MANAGED".to_owned()),
                 external_order_url: row.try_get("external_order_url").unwrap_or(None),
+                presentation_released: row.try_get("presentation_released").unwrap_or(false),
             });
         }
         Ok(claims)
@@ -956,6 +959,13 @@ impl DeployRepository {
                     SELECT MAX(o2.id) FROM deploy_certificate_order o2
                      WHERE o2.certificate_id = c.id
                        AND o2.presentation_mode = 'MANUAL'
+                       -- A manual order that has not settled is the one the
+                       -- operator still has work for, and it is not always the
+                       -- newest: a renewal opened one, expired unfulfilled, and
+                       -- the console retried the first order afterwards. Ranking
+                       -- only by id would then show the expired order's stale TXT
+                       -- while the worker waited on the retried one.
+                       AND o2.status NOT IN ('VERSION_STORED', 'FAILED', 'CANCELLED')
                 )
               ORDER BY i.position",
         )
@@ -1050,7 +1060,17 @@ impl DeployRepository {
                 AND o.tenant_id = $1
                 AND o.presentation_mode = 'MANUAL'
                 AND o.status = 'CHALLENGE_PRESENTING'
-                AND o.presentation_ready_at IS NULL",
+                AND o.presentation_ready_at IS NULL
+                -- The oldest prepared order, and only one. A renewal may have
+                -- opened a second manual order; releasing both would ask the CA
+                -- to validate two orders for one intent.
+                AND o.id = (
+                    SELECT MIN(o2.id) FROM deploy_certificate_order o2
+                     WHERE o2.certificate_id = c.id
+                       AND o2.presentation_mode = 'MANUAL'
+                       AND o2.status = 'CHALLENGE_PRESENTING'
+                       AND o2.presentation_ready_at IS NULL
+                )",
         )
         .bind(tenant_id)
         .bind(certificate_id)
