@@ -41,7 +41,9 @@ use sdkwork_deploy_contract::{DeployServiceError, DeployServiceResult};
 
 use crate::bundle_policy::ArchiveFileContent;
 use crate::layout::{ArchiveManifest, ArchiveManifestIdentity, ArchiveName};
-pub use in_process::{resolve_archive_folders, InProcessCertificateArchiveStore};
+pub use in_process::{
+    resolve_archive_folders, InProcessCertificateArchiveStore, ResolvedArchiveFolders,
+};
 pub use memory::MemoryCertificateArchiveStore;
 pub use retry::{
     ArchiveRetryDecision, ArchiveRetryPolicy, RetryPolicyError, DEFAULT_MAX_ATTEMPTS,
@@ -83,9 +85,20 @@ pub struct StoreCertificateVersionArchive {
     pub ca_profile: String,
     /// The order that produced it, when one did.
     pub order_id: Option<String>,
+    /// Owning organization, when the certificate belongs to one.
+    ///
+    /// Selects the `org-*` folder level and is recorded in the manifest, so the
+    /// folder an auditor opens and the manifest that describes it agree.
+    pub organization_id: Option<String>,
+    /// User who requested the certificate; `None` for automation.
+    ///
+    /// Selects the `user-*` folder level. A renewal sweep has no operator, and
+    /// its output lands under the reserved system segment rather than mixing with
+    /// a person's certificates.
+    pub actor_id: Option<String>,
     /// Facts derived from the issued bytes.
     pub facts: CertificateFacts,
-    /// The files to write, from [`bundle_policy::public_bundle_files`].
+    /// The files to write, from [`bundle_policy::archive_bundle_files`].
     pub files: Vec<ArchiveFileContent>,
 }
 
@@ -106,6 +119,8 @@ impl StoreCertificateVersionArchive {
                 version_no: self.version_no,
                 ca_profile: &self.ca_profile,
                 archived_at,
+                organization_id: self.organization_id.as_deref(),
+                actor_id: self.actor_id.as_deref(),
             },
             &self.facts,
         );
@@ -132,6 +147,10 @@ impl StoreCertificateVersionArchive {
 pub struct ArchivedCertificateVersion {
     /// Drive space of the tenant's certificate library.
     pub space_id: String,
+    /// The per-organization folder.
+    pub organization_folder_node_id: String,
+    /// The per-user folder under the organization.
+    pub user_folder_node_id: String,
     /// The per-certificate folder.
     pub certificate_folder_node_id: String,
     /// The per-version folder that holds the files.
@@ -165,6 +184,42 @@ pub trait CertificateArchiveStore: Send + Sync {
         &self,
         request: StoreCertificateVersionArchive,
     ) -> DeployServiceResult<ArchivedCertificateVersion>;
+
+    /// Writes `state.json` beside the certificate folder.
+    ///
+    /// This is the switch the edge reads: it says whether the certificate
+    /// answers at all and which version it serves. It lives with the certificate
+    /// rather than with one version because "which version is live" survives
+    /// every version that will ever be added.
+    ///
+    /// Idempotent per certificate: a second call replaces the state instead of
+    /// adding a second copy, so a toggled certificate cannot end up with two
+    /// contradictory answers.
+    async fn store_certificate_state(
+        &self,
+        request: StoreCertificateState,
+    ) -> DeployServiceResult<ArchivedCertificateState>;
+}
+
+/// Writes one certificate's `state.json`.
+pub struct StoreCertificateState {
+    pub scope: CertificateArchiveScope,
+    pub certificate_id: String,
+    pub cert_name: String,
+    /// Owning organization and acting user; they select the folder chain, so a
+    /// state file lands in the same certificate folder as its versions.
+    pub organization_id: Option<String>,
+    pub actor_id: Option<String>,
+    pub state: layout::CertificateArchiveState,
+}
+
+/// Where the state file ended up.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ArchivedCertificateState {
+    pub state_node_id: String,
+    /// SHA-256 of the bytes written, so a reader can prove it read the same
+    /// document the control plane wrote.
+    pub state_sha256: String,
 }
 
 #[cfg(test)]
@@ -172,7 +227,7 @@ mod tests {
     use sdkwork_deploy_certificate_material::{CertificateFile, MaterialKind};
 
     use super::*;
-    use crate::bundle_policy::public_bundle_files;
+    use crate::bundle_policy::archive_bundle_files;
     use crate::layout::ArchiveBundleKind;
 
     fn facts() -> CertificateFacts {
@@ -193,13 +248,15 @@ mod tests {
     fn request(files: Vec<ArchiveFileContent>) -> StoreCertificateVersionArchive {
         StoreCertificateVersionArchive {
             scope: CertificateArchiveScope { tenant_id: 7 },
-            bundle_kind: ArchiveBundleKind::Public,
+            bundle_kind: ArchiveBundleKind::Full,
             cert_name: "example.com".to_owned(),
             certificate_id: "3f7c1a9b-1111-4222-8333-444455556666".to_owned(),
             certificate_version_id: "aa11bb22-cccc-4ddd-8eee-ffff00001111".to_owned(),
             version_no: 2,
             ca_profile: "LETS_ENCRYPT_PRODUCTION".to_owned(),
             order_id: Some("order-1".to_owned()),
+            organization_id: Some("9".to_owned()),
+            actor_id: Some("1001".to_owned()),
             facts: facts(),
             files,
         }
@@ -218,7 +275,7 @@ mod tests {
     #[test]
     fn the_manifest_describes_the_plan_it_is_written_with() {
         let manifest_bytes = b"{}\n";
-        let files = public_bundle_files(ArchiveBundleKind::Public, &bundle_files(), manifest_bytes)
+        let files = archive_bundle_files(ArchiveBundleKind::Full, &bundle_files(), manifest_bytes)
             .expect("plan");
         let manifest = request(files)
             .manifest("2026-11-24T10:22:35Z")
@@ -228,12 +285,17 @@ mod tests {
             "aa11bb22-cccc-4ddd-8eee-ffff00001111"
         );
         assert_eq!(manifest.version_no, 2);
-        assert_eq!(manifest.declared_files().len(), 5);
+        assert_eq!(
+            manifest.declared_files().len(),
+            6,
+            "the five PEM files and the manifest"
+        );
+        assert!(manifest.contains_private_key);
     }
 
     #[test]
     fn a_plan_that_disagrees_with_the_manifest_is_refused_before_writing() {
-        let files = public_bundle_files(ArchiveBundleKind::Public, &bundle_files(), b"{}\n")
+        let files = archive_bundle_files(ArchiveBundleKind::Full, &bundle_files(), b"{}\n")
             .expect("plan")
             .into_iter()
             .filter(|file| file.file_name != "root.pem")

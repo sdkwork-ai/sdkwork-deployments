@@ -397,7 +397,7 @@ async fn postgres_marketplace_catalog_flow_publishes_and_stays_tenant_bounded() 
     // 10. A published listing that is not public (`PRIVATE`) is still hidden
     //     from consumers while the author keeps reading it.
     let mut private_request =
-        template_request(&format!("private{suffix}"), &app.id, &category.id, "FREE");
+        scaffold_request(&format!("private{suffix}"), &app.id, &category.id, "FREE");
     private_request.visibility = Some("PRIVATE".to_owned());
     let private = service
         .create_application_scaffold(&author_ctx, "idem-private", &private_request)

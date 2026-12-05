@@ -34,16 +34,17 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use sdkwork_deploy_certificate_archive_port::bundle_policy::public_bundle_files;
+use sdkwork_deploy_certificate_archive_port::bundle_policy::archive_bundle_files;
 use sdkwork_deploy_certificate_archive_port::layout::ArchiveBundleKind;
 use sdkwork_deploy_certificate_archive_port::{
     ArchiveRetryDecision, ArchiveRetryPolicy, CertificateArchiveScope, CertificateArchiveStore,
-    StoreCertificateVersionArchive,
+    StoreCertificateState, StoreCertificateVersionArchive,
 };
 use sdkwork_deploy_certificate_material::CertificateFacts;
 use sdkwork_deploy_contract::{
-    CertificateArchiveClaim, CertificateArchiveOutcome, CertificateArchiveRetryResult,
-    CertificateArchiveStatus, DeployServiceError, DeployServiceResult,
+    CertificateActivationResponse, CertificateArchiveClaim, CertificateArchiveOutcome,
+    CertificateArchiveRetryResult, CertificateArchiveStatus, DeployServiceError,
+    DeployServiceResult,
 };
 
 use crate::DeployService;
@@ -56,6 +57,12 @@ pub const CERTIFICATE_ARCHIVE_TIMEOUT: &str = "CERTIFICATE_ARCHIVE_TIMEOUT";
 
 /// The stable code recorded when archiving is switched off on this deployment.
 pub const CERTIFICATE_ARCHIVE_DISABLED: &str = "CERTIFICATE_ARCHIVE_DISABLED";
+
+/// The `updatedBy` a state file carries when archiving wrote it.
+///
+/// Distinguishes "the platform activated this version" from a human's toggle, so
+/// an operator reading Drive can tell why the state changed.
+pub const CERTIFICATE_STATE_UPDATED_BY_ARCHIVE: &str = "system:certificate-archive";
 
 /// What one archive pass did.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -187,6 +194,23 @@ impl DeployService {
                         folder = %outcome.version_folder_node_id,
                         "certificate version archived to drive"
                     );
+                    // The edge needs one document per certificate saying which
+                    // version is live. Writing it right after the version lands
+                    // means a freshly issued certificate answers its own name
+                    // without a second operator action; a failure here is
+                    // reported but does not undo the archive, because the files
+                    // are already in Drive and a retry of the row will write the
+                    // state again.
+                    if let Err(error) = self
+                        .publish_certificate_state(store.as_ref(), &claim, now_rfc3339().as_str())
+                        .await
+                    {
+                        tracing::warn!(
+                            certificate = %claim.certificate_uuid,
+                            error = %error,
+                            "certificate state could not be published; the archived version is unaffected"
+                        );
+                    }
                 } else {
                     // Another process moved the row between the claim and this
                     // write. The bytes are in Drive either way; saying "archived"
@@ -264,6 +288,8 @@ impl DeployService {
                     version_no: claim.version_no,
                     ca_profile: &claim.ca_profile,
                     archived_at: &archived_at,
+                    organization_id: claim.organization_id.as_deref(),
+                    actor_id: claim.actor_id.as_deref(),
                 },
                 &facts,
             );
@@ -278,7 +304,7 @@ impl DeployService {
         let files = self
             .open_certificate_material(claim.tenant_id, &claim.certificate_version_uuid)
             .await?;
-        let plan = public_bundle_files(bundle_kind, &files, &manifest_bytes).map_err(|error| {
+        let plan = archive_bundle_files(bundle_kind, &files, &manifest_bytes).map_err(|error| {
             DeployServiceError::Internal(format!("certificate archive plan rejected: {error}"))
         })?;
         drop(files);
@@ -294,6 +320,8 @@ impl DeployService {
                 version_no: claim.version_no,
                 ca_profile: claim.ca_profile.clone(),
                 order_id: claim.order_uuid.clone(),
+                organization_id: claim.organization_id.clone(),
+                actor_id: claim.actor_id.clone(),
                 facts,
                 files: plan,
             })
@@ -442,6 +470,131 @@ impl DeployService {
             archive_status: after.archive_status,
         })
     }
+
+    /// Writes the certificate's `state.json` so the edge knows what to serve.
+    async fn publish_certificate_state(
+        &self,
+        store: &dyn CertificateArchiveStore,
+        claim: &CertificateArchiveClaim,
+        now: &str,
+    ) -> DeployServiceResult<()> {
+        let state =
+            sdkwork_deploy_certificate_archive_port::layout::CertificateArchiveState::activated(
+                &claim.certificate_uuid,
+                &claim.certificate_version_uuid,
+                &claim.identifiers,
+                now,
+                CERTIFICATE_STATE_UPDATED_BY_ARCHIVE,
+            );
+        store
+            .store_certificate_state(StoreCertificateState {
+                scope: CertificateArchiveScope {
+                    tenant_id: claim.tenant_id,
+                },
+                certificate_id: claim.certificate_uuid.clone(),
+                cert_name: claim.cert_name.clone(),
+                organization_id: claim.organization_id.clone(),
+                actor_id: claim.actor_id.clone(),
+                state,
+            })
+            .await?;
+        Ok(())
+    }
+
+    /// Turns a certificate's name resolution on or off.
+    ///
+    /// This is the operator's switch, and it is what makes several certificates
+    /// for one name tractable: only the enabled ones answer, and among those the
+    /// explicitly activated version wins. Changing it writes `state.json`, which
+    /// the edge polls — no restart and no control-plane round trip at handshake
+    /// time.
+    pub async fn set_certificate_activation(
+        &self,
+        tenant_id: i64,
+        certificate_id: &str,
+        enabled: bool,
+        actor: &str,
+    ) -> DeployServiceResult<CertificateActivationResponse> {
+        let Some(store) = self.certificate_archive_store.as_ref().cloned() else {
+            return Err(DeployServiceError::conflict(
+                "CERTIFICATE_ARCHIVE_DISABLED: certificate activation requires archiving to Drive, \
+                 which this deployment has switched off"
+                    .to_owned(),
+            ));
+        };
+        let certificate = self
+            .repository
+            .retrieve_certificate(tenant_id, certificate_id)
+            .await?;
+        // Ownership decides which folders the state file lands in, and the read
+        // model does not carry it (it is not part of the certificate's public
+        // shape). Asking the repository for the certificate's archive identity
+        // keeps the state file beside the versions instead of in a second folder.
+        let ownership = self
+            .repository
+            .certificate_archive_ownership(tenant_id, certificate_id)
+            .await?;
+        // Disabling a certificate that was never issued is harmless and
+        // self-evident; enabling one that has never produced a version would
+        // publish a switch that resolves to nothing, so it is refused with the
+        // reason rather than silently accepted.
+        if enabled && certificate.current_version_id.is_none() {
+            return Err(DeployServiceError::conflict(
+                "CERTIFICATE_NOT_ISSUED: a certificate must have an issued version before it can be \
+                 turned on"
+                    .to_owned(),
+            ));
+        }
+        let now = now_rfc3339();
+        // The switch is stored twice on purpose, and the two copies answer
+        // different questions: the row is what the control plane reads back in
+        // its own list, and `state.json` is what the edge obeys. Writing only
+        // the row would leave the edge serving a withdrawn certificate; writing
+        // only the file would make the console and the data plane disagree.
+        let stored = self
+            .repository
+            .set_certificate_serving(tenant_id, certificate_id, enabled)
+            .await?;
+        if !stored {
+            return Err(DeployServiceError::conflict(
+                "CERTIFICATE_NOT_ARCHIVED: the certificate has no archived version in Drive, so \
+                 there is nothing for the edge to serve or withdraw"
+                    .to_owned(),
+            ));
+        }
+        let state = sdkwork_deploy_certificate_archive_port::layout::CertificateArchiveState {
+            schema_version: sdkwork_deploy_certificate_archive_port::layout::STATE_SCHEMA_VERSION,
+            certificate_id: certificate.id.clone(),
+            enabled,
+            active_version_id: certificate.current_version_id.clone(),
+            identifiers: certificate.identifiers.clone(),
+            updated_at: now,
+            updated_by: actor.to_owned(),
+        };
+        store
+            .store_certificate_state(StoreCertificateState {
+                scope: CertificateArchiveScope { tenant_id },
+                certificate_id: certificate.id.clone(),
+                cert_name: certificate.cert_name.clone(),
+                organization_id: ownership.organization_id,
+                actor_id: ownership.actor_id,
+                state: state.clone(),
+            })
+            .await?;
+        tracing::info!(
+            certificate = %certificate.id,
+            enabled,
+            actor,
+            "certificate activation changed"
+        );
+        Ok(CertificateActivationResponse {
+            certificate_id: certificate.id,
+            enabled: state.enabled,
+            active_version_id: state.active_version_id,
+            updated_at: state.updated_at,
+            updated_by: state.updated_by,
+        })
+    }
 }
 
 /// The RFC 3339 instant `seconds` from now, in the rendering every stored timestamp
@@ -469,6 +622,33 @@ mod tests {
     fn the_manifest_name_is_the_one_the_port_writes() {
         assert_eq!(ARCHIVE_MANIFEST_FILE, MANIFEST_FILE_NAME);
         assert_eq!(MANIFEST_FILE_NAME, "manifest.json");
+    }
+
+    /// A freshly archived version becomes live without an operator gesture.
+    ///
+    /// Publishing a certificate is the request; requiring a second "turn it on"
+    /// would make the first renewal of every certificate silently serve nothing.
+    #[test]
+    fn a_new_version_activates_its_certificate() {
+        let state =
+            sdkwork_deploy_certificate_archive_port::layout::CertificateArchiveState::activated(
+                "3f7c1a9b-1111-4222-8333-444455556666",
+                "aa11bb22-cccc-4ddd-8eee-ffff00001111",
+                &["example.com".to_owned(), "*.example.com".to_owned()],
+                "2026-12-05T06:00:00Z",
+                CERTIFICATE_STATE_UPDATED_BY_ARCHIVE,
+            );
+        assert!(state.enabled, "an archived certificate answers its names");
+        assert_eq!(
+            state.active_version_id.as_deref(),
+            Some("aa11bb22-cccc-4ddd-8eee-ffff00001111")
+        );
+        // The identifiers travel with the state so the edge can index by name
+        // without opening a version folder per certificate.
+        assert_eq!(state.identifiers, vec!["example.com", "*.example.com"]);
+        // The actor distinguishes a platform activation from a human toggle, so
+        // an operator reading Drive knows why the state changed.
+        assert_eq!(state.updated_by, CERTIFICATE_STATE_UPDATED_BY_ARCHIVE);
     }
 
     #[test]

@@ -37,6 +37,7 @@ pub mod channel_release_observer;
 pub mod channel_release_publisher;
 pub mod cloud_accounts;
 pub mod domain_dns_records;
+pub mod domain_dns_verification;
 pub mod domain_verification;
 pub mod downloads;
 pub mod entitlement;
@@ -112,6 +113,10 @@ pub use channel_release_direct::{
 pub use channel_release_observer::{ChannelReleaseReviewObserver, ChannelReleaseStore};
 pub use channel_release_publisher::ChannelReleasePublisher;
 pub use domain_dns_records::hostname_matches_record;
+pub use domain_dns_verification::{
+    clamp_verification_message, DnsRecordVerificationOutcome, DnsRecordVerificationTarget,
+    DnsRecordVerifierPort, UnconfiguredDnsRecordVerifier, MAX_VERIFICATION_MESSAGE_CHARS,
+};
 pub use domain_verification::{
     dns_txt_record_name, dns_txt_record_value, dns_txt_relative_name, normalize_domain_hostname,
     normalize_zone_apex, relative_name_for_hostname, DomainOwnershipVerifierPort,
@@ -202,6 +207,13 @@ pub struct DeployService {
     /// DNS-01 certificates can be validated without an operator pasting records.
     /// The default answers "no provider", which is a fact rather than a failure.
     pub(crate) certificate_dns01: Arc<dyn CertificateDns01PresenterPort>,
+    /// Asks public DNS whether a stored resolution record actually answers.
+    ///
+    /// Separate from `certificate_dns01` on purpose: that one resolves a
+    /// *credential* to write records, this one resolves a *name* to read what
+    /// the world sees. A deployment with no DNS account can still verify, and
+    /// the default reports "no resolver" instead of a false "not published".
+    pub(crate) dns_record_verifier: Arc<dyn DnsRecordVerifierPort>,
     /// Looks up the TXT records a manual DNS-01 order asked an operator to publish.
     ///
     /// `Option` because a deployment may have no resolvers it trusts. Absent means
@@ -284,6 +296,7 @@ impl DeployService {
             certificate_trust_anchors: None,
             certificate_issuer: None,
             certificate_dns01: Arc::new(UnconfiguredCertificateDns01Presenter),
+            dns_record_verifier: Arc::new(UnconfiguredDnsRecordVerifier),
             certificate_presentation_inspector: None,
             certificate_archive_store: None,
             certificate_archive_retry:
@@ -338,6 +351,7 @@ impl DeployService {
             certificate_trust_anchors: None,
             certificate_issuer: None,
             certificate_dns01: Arc::new(UnconfiguredCertificateDns01Presenter),
+            dns_record_verifier: Arc::new(UnconfiguredDnsRecordVerifier),
             certificate_presentation_inspector: None,
             certificate_archive_store: None,
             certificate_archive_retry:
@@ -474,6 +488,17 @@ impl DeployService {
         port: Arc<dyn CertificateDns01PresenterPort>,
     ) -> Self {
         self.certificate_dns01 = port;
+        self
+    }
+
+    /// Installs the public-DNS verifier used by `domain_zones.dns_records.verify`.
+    ///
+    /// Independent of the DNS-01 presenter: verifying a stored record asks a
+    /// resolver what the name answers, which needs no provider credential. Until
+    /// one is installed, the check reports `UNREACHABLE` — "nobody could ask" —
+    /// rather than falsely marking a record as not published.
+    pub fn with_dns_record_verifier(mut self, port: Arc<dyn DnsRecordVerifierPort>) -> Self {
+        self.dns_record_verifier = port;
         self
     }
 

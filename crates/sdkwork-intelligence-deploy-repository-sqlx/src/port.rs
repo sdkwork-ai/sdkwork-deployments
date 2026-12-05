@@ -40,9 +40,10 @@ use sdkwork_deploy_contract::{
 };
 use sdkwork_deploy_web_port::RuntimeAssignmentReceipt;
 use sdkwork_intelligence_deploy_service::repository::{
-    AppIdentityProvisioningTarget, DomainDnsRecordFilter, DomainDnsRecordUpsert,
-    DomainDnsSnapshotWrite, DomainHostnameAsset, GitRepositoryValidationWrite,
-    InsertAuditLogCommand, InsertUsageEventCommand, UpdateAppSourceCommand, ZoneDnsSyncTarget,
+    AppIdentityProvisioningTarget, CertificateArchiveOwnership, DomainDnsRecordFilter,
+    DomainDnsRecordUpsert, DomainDnsSnapshotWrite, DomainHostnameAsset,
+    GitRepositoryValidationWrite, InsertAuditLogCommand, InsertUsageEventCommand,
+    UpdateAppSourceCommand, ZoneDnsSyncTarget,
 };
 use sdkwork_intelligence_deploy_service::repository::{RepositoryMatch, TriggerTarget};
 use sdkwork_intelligence_deploy_service::runtime_publication::{
@@ -275,6 +276,37 @@ impl DeployRepositoryPort for DeployRepository {
         record_id: &str,
     ) -> DeployServiceResult<()> {
         self.delete_domain_zone_dns_record_repo(tenant_id, owner, zone_id, record_id)
+            .await
+    }
+
+    async fn set_domain_zone_dns_record_verification(
+        &self,
+        tenant_id: i64,
+        owner: sdkwork_deploy_contract::OwnershipReach,
+        zone_id: &str,
+        record_id: &str,
+        verification_status: &str,
+        verification_message: Option<&str>,
+    ) -> DeployServiceResult<DomainDnsRecordResponse> {
+        self.set_domain_zone_dns_record_verification_repo(
+            tenant_id,
+            owner,
+            zone_id,
+            record_id,
+            verification_status,
+            verification_message,
+        )
+        .await
+    }
+
+    async fn retrieve_domain_zone_dns_record(
+        &self,
+        tenant_id: i64,
+        owner: sdkwork_deploy_contract::OwnershipReach,
+        zone_id: &str,
+        record_id: &str,
+    ) -> DeployServiceResult<DomainDnsRecordResponse> {
+        self.retrieve_domain_zone_dns_record_gated_repo(tenant_id, owner, zone_id, record_id)
             .await
     }
 
@@ -561,6 +593,25 @@ impl DeployRepositoryPort for DeployRepository {
         exclude_version_id: Option<&str>,
     ) -> DeployServiceResult<Option<sdkwork_deploy_contract::CertificateArchiveClaim>> {
         self.claim_due_certificate_archive_repo(now, exclude_version_id)
+            .await
+    }
+
+    async fn certificate_archive_ownership(
+        &self,
+        tenant_id: i64,
+        certificate_id: &str,
+    ) -> DeployServiceResult<CertificateArchiveOwnership> {
+        self.certificate_archive_ownership_repo(tenant_id, certificate_id)
+            .await
+    }
+
+    async fn set_certificate_serving(
+        &self,
+        tenant_id: i64,
+        certificate_id: &str,
+        enabled: bool,
+    ) -> DeployServiceResult<bool> {
+        self.set_certificate_serving_repo(tenant_id, certificate_id, enabled)
             .await
     }
 

@@ -42,6 +42,7 @@ use sdkwork_intelligence_deploy_service::{
 mod certificate_caa;
 mod certificate_issuance;
 mod certificate_presentation;
+mod dns_record_verification;
 mod domain_verification;
 mod verification_file_probe;
 
@@ -496,6 +497,22 @@ pub async fn bootstrap_deploy_service_host_with_pool(
     if let Some(issuance) = certificate_issuance_from_env()? {
         service = service.with_certificate_issuance(issuance);
     }
+    // Verifying a stored resolution record asks public DNS, not the provider:
+    // a zone with no bound account still gets its records checked, which is the
+    // case where the answer matters most. A host that cannot build a resolver
+    // keeps the honest `UNREACHABLE` default rather than calling records wrong.
+    match dns_record_verification::HickoryDnsRecordVerifier::from_system_config() {
+        Ok(verifier) => {
+            service = service.with_dns_record_verifier(std::sync::Arc::new(verifier));
+        }
+        Err(error) => {
+            tracing::warn!(
+                "DNS record verifier unavailable; domain_zones.dns_records.verify will report \
+                 UNREACHABLE until system DNS resolution is available: {error}"
+            );
+        }
+    }
+
     // Manual DNS-01 release requires a positive TXT lookup. A host that cannot
     // build the system inspector cannot provide that evidence, so release fails
     // closed instead of forwarding an unverified order to the CA.

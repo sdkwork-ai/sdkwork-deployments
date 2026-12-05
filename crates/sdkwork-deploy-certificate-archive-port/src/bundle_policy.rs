@@ -1,10 +1,13 @@
-//! The `PUBLIC` bundle policy: which material kinds may be archived, and the
-//! bytes that are handed to the store.
+//! The bundle policy: which material kinds are archived, and the bytes that are
+//! handed to the store.
 //!
-//! The one rule of this module is the one the design calls out twice (§4.6.1 and
-//! §9.1): **the private key is never archived**. Enforcing that here — at the point
-//! the content vector is built — means no store implementation can receive the key
-//! bytes even by mistake, because they are not in the plan at all.
+//! Every generated file is archived, including the private key. The edge loads a
+//! certificate *from Drive* (see `certificate-store-and-edge-resolution.md`), so
+//! a bundle without its key could not be served. The bound on the key is the
+//! space's ACL — creator, generating operators, admin, and the web server — and
+//! the `PUBLIC`/`FULL` policy pair still exists so a deployment can declare what
+//! it intends to publish; `PUBLIC` is now a strict subset that this build does not
+//! produce, and `FULL` is what every archive is.
 
 use sdkwork_deploy_certificate_material::{CertificateFile, MaterialKind};
 
@@ -13,8 +16,8 @@ use crate::layout::{archived_file_name, ArchiveBundleKind, LayoutError, MANIFEST
 /// One file of an archive: the name Drive records and the bytes to write.
 ///
 /// The bytes are owned here rather than borrowed so a caller can hold a plan
-/// while reading rows in a transaction. Under `PUBLIC` they are all public
-/// material, so nothing secret is retained.
+/// while reading rows in a transaction. Under `FULL` this includes the private
+/// key, so a plan is key material and must not be logged or sent over the wire.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ArchiveFileContent {
     pub file_name: String,
@@ -22,31 +25,31 @@ pub struct ArchiveFileContent {
     pub media_type: String,
 }
 
-/// Builds the `PUBLIC` write plan from an assembled bundle.
+/// Builds the archive write plan from an assembled bundle.
 ///
 /// Files arrive in [`MaterialKind::ALL`] order from the material crate; this keeps
 /// the archive's own order and appends the manifest last.
 ///
 /// # Errors
 ///
-/// * [`ArchiveBundleError::PrivateKeyPolicy`] if the requested policy is `FULL`.
+/// * [`ArchiveBundleError::PrivateKeyPolicy`] if a caller asks for `PUBLIC`: a
+///   public-only bundle cannot be served by the edge, so silently producing one
+///   would publish a certificate that never answers a handshake.
 /// * [`ArchiveBundleError::MissingFile`] when the bundle has no bytes for a kind
 ///   the archive is supposed to contain. An empty `chain.pem` is legitimate (a
 ///   self-signed development certificate has no intermediates) and is written as
 ///   an empty file; a *missing* row is not, because the manifest would then claim
 ///   a file nobody wrote.
-/// * [`ArchiveBundleError::Layout`] if a file name cannot be derived, which in
-///   practice means somebody tried to archive a secret.
-pub fn public_bundle_files(
+pub fn archive_bundle_files(
     bundle_kind: ArchiveBundleKind,
     files: &[CertificateFile],
     manifest: &[u8],
 ) -> Result<Vec<ArchiveFileContent>, ArchiveBundleError> {
-    if bundle_kind != ArchiveBundleKind::Public {
+    if bundle_kind != ArchiveBundleKind::Full {
         return Err(ArchiveBundleError::PrivateKeyPolicy);
     }
-    let mut plan = Vec::with_capacity(crate::layout::PUBLIC_BUNDLE_FILES.len() + 1);
-    for kind in crate::layout::PUBLIC_BUNDLE_FILES {
+    let mut plan = Vec::with_capacity(crate::layout::ARCHIVED_BUNDLE_FILES.len() + 1);
+    for kind in crate::layout::ARCHIVED_BUNDLE_FILES {
         let file =
             files
                 .iter()
@@ -55,7 +58,7 @@ pub fn public_bundle_files(
                     kind: kind.as_str(),
                 })?;
         plan.push(ArchiveFileContent {
-            file_name: archived_file_name(kind)?.to_owned(),
+            file_name: archived_file_name(kind).to_owned(),
             content: file.content.clone(),
             media_type: kind.media_type().to_owned(),
         });
@@ -71,10 +74,10 @@ pub fn public_bundle_files(
 /// Why a bundle could not be turned into an archive plan.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum ArchiveBundleError {
-    /// The `FULL` policy is not implemented, by design.
+    /// `PUBLIC` was requested, which cannot serve a TLS handshake.
     #[error(
-        "archiving the private key (bundle FULL) is not enabled on this deployment; \
-         the certificate files are archived under the PUBLIC policy only"
+        "certificate archives must carry the private key (bundle FULL); \
+         a PUBLIC-only bundle cannot be served by the edge"
     )]
     PrivateKeyPolicy,
     #[error("the issued bundle has no {kind} file to archive")]
@@ -89,14 +92,14 @@ pub enum ArchiveBundleError {
 /// the API layer can pass it through as the problem detail.
 #[must_use]
 pub fn private_key_refusal_detail() -> &'static str {
-    "CERTIFICATE_ARCHIVE_PRIVATE_KEY_NOT_SUPPORTED: certificate archives contain the public \
-     certificate files only; the private key stays in the sealed certificate store"
+    "CERTIFICATE_ARCHIVE_POLICY_UNSUPPORTED: certificate archives carry the private key so the \
+     edge can serve them; the bundle policy can only be FULL"
 }
 
-/// The material kinds a `PUBLIC` archive writes, for documentation and tests.
+/// The material kinds an archive writes, for documentation and tests.
 #[must_use]
-pub fn archived_material_kinds() -> [MaterialKind; 4] {
-    crate::layout::PUBLIC_BUNDLE_FILES
+pub fn archived_material_kinds() -> [MaterialKind; 5] {
+    crate::layout::ARCHIVED_BUNDLE_FILES
 }
 
 #[cfg(test)]
@@ -116,9 +119,8 @@ mod tests {
     }
 
     #[test]
-    fn the_private_key_never_reaches_the_plan() {
-        let plan =
-            public_bundle_files(ArchiveBundleKind::Public, &bundle(), b"{}\n").expect("plan");
+    fn every_generated_file_reaches_the_plan() {
+        let plan = archive_bundle_files(ArchiveBundleKind::Full, &bundle(), b"{}\n").expect("plan");
         let names: Vec<&str> = plan.iter().map(|file| file.file_name.as_str()).collect();
         assert_eq!(
             names,
@@ -126,26 +128,26 @@ mod tests {
                 "cert.pem",
                 "chain.pem",
                 "root.pem",
+                "privkey.pem",
                 "fullchain.pem",
                 "manifest.json"
             ]
         );
-        for file in &plan {
-            assert!(
-                !file.content.starts_with(b"PRIVATE_KEY"),
-                "{} carries private key bytes",
-                file.file_name
-            );
-        }
+        // The key is present because the edge must be able to terminate TLS from
+        // the Drive bundle alone; its protection is the space ACL.
+        let private_key = plan
+            .iter()
+            .find(|file| file.file_name == "privkey.pem")
+            .expect("privkey.pem must be in the plan");
+        assert!(!private_key.content.is_empty());
     }
 
     #[test]
-    fn the_full_policy_is_refused_instead_of_downgraded() {
-        // A caller who asked for the key must not be told they got it, and must
-        // not silently receive a PUBLIC archive either: both are lies about a
-        // security decision.
+    fn a_public_only_archive_is_refused_instead_of_written() {
+        // A bundle without the key cannot answer a handshake. Writing one would
+        // publish a certificate that silently never serves.
         assert_eq!(
-            public_bundle_files(ArchiveBundleKind::Full, &bundle(), b"{}\n"),
+            archive_bundle_files(ArchiveBundleKind::Public, &bundle(), b"{}\n"),
             Err(ArchiveBundleError::PrivateKeyPolicy)
         );
     }
@@ -156,7 +158,7 @@ mod tests {
             .into_iter()
             .filter(|file| file.kind != MaterialKind::RootCert)
             .collect();
-        let error = public_bundle_files(ArchiveBundleKind::Public, &files, b"{}\n")
+        let error = archive_bundle_files(ArchiveBundleKind::Full, &files, b"{}\n")
             .expect_err("must refuse");
         assert_eq!(
             error,
@@ -177,7 +179,7 @@ mod tests {
                 file.content.clear();
             }
         }
-        let plan = public_bundle_files(ArchiveBundleKind::Public, &files, b"{}\n").expect("plan");
+        let plan = archive_bundle_files(ArchiveBundleKind::Full, &files, b"{}\n").expect("plan");
         let chain = plan
             .iter()
             .find(|file| file.file_name == "chain.pem")
@@ -187,7 +189,7 @@ mod tests {
 
     #[test]
     fn the_manifest_is_last_and_typed_as_json() {
-        let plan = public_bundle_files(ArchiveBundleKind::Public, &bundle(), b"{}").expect("plan");
+        let plan = archive_bundle_files(ArchiveBundleKind::Full, &bundle(), b"{}").expect("plan");
         let last = plan.last().expect("manifest");
         assert_eq!(last.file_name, "manifest.json");
         assert_eq!(last.media_type, MANIFEST_MEDIA_TYPE);
@@ -205,6 +207,7 @@ mod tests {
                 MaterialKind::LeafCert,
                 MaterialKind::IntermediateChain,
                 MaterialKind::RootCert,
+                MaterialKind::PrivateKey,
                 MaterialKind::FullChain
             ]
         );

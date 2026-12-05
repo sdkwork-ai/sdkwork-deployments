@@ -25,4 +25,10 @@ export interface DomainDnsRecordResponse {
   providerRecordRef?: string;
   /** 该行从服务商读取的时间。 */
   syncedAt: string;
+  /** 公共 DNS 验证状态，与 `recordStatus` 是两条独立维度：`recordStatus` 是服务商侧的暂停开关，本字段是外部解析器能否真正解析到该记录。 新建记录为 `UNVERIFIED`；只有 `domainZones.dnsRecords.verify` 会写入其他取值。 */
+  verificationStatus: 'UNVERIFIED' | 'VERIFIED' | 'MISMATCHED' | 'UNREACHABLE';
+  /** 最近一次公共 DNS 验证时间；从未验证时省略。 */
+  verifiedAt?: string;
+  /** 最近一次验证未通过时解析器返回的原因摘要；通过时省略。 */
+  verificationMessage?: string;
 }

@@ -1,16 +1,16 @@
 //! Which archive store this deployment uses, from `SDKWORK_DEPLOY_CERTIFICATE_ARCHIVE`.
 //!
-//! The switch is deliberately *not* inferred from the Drive mode. Drive is
-//! configured in every deployment that has an in-process port, but writing a
-//! tenant's certificates into a space is a product decision an operator has to
-//! make, and the design fixes the default as `off` (§7): unset means
-//! `SDKWORK_DEPLOY_CERTIFICATE_ARCHIVE=off`, which stores each version's archive row
-//! as `SKIPPED` — "nobody asked for this" rather than a failure an operator would
-//! chase, and never a success that did not happen.
+//! **Archiving is on by default.** A generated certificate is only useful if the
+//! edge can load it, and the edge loads it from Drive, so a deployment that
+//! issues certificates and does not archive them produces certificates nothing
+//! can serve. The previous default (`off`, rows written `SKIPPED`) made that
+//! failure silent: the console showed an issued certificate, the Drive space
+//! stayed empty, and no error was raised anywhere. A deployment that genuinely
+//! does not want certificates in Drive now says so explicitly.
 //!
+//! * `drive` (default) → [`CertificateArchiveSelection::Drive`]: rows are inserted
+//!   `PENDING`, and the in-process store writes them.
 //! * `off` → [`CertificateArchiveSelection::Off`]: rows are inserted `SKIPPED`.
-//! * `drive` → [`CertificateArchiveSelection::Drive`]: rows are inserted `PENDING`
-//!   with the configured bundle policy, and the in-process store writes them.
 //! * `memory` → [`CertificateArchiveSelection::Memory`]: the test double. Refused
 //!   in production-like environments, like every other in-memory port here.
 //!
@@ -26,10 +26,10 @@ use crate::layout::ArchiveBundleKind;
 use crate::memory::MemoryCertificateArchiveStore;
 use crate::{in_process::InProcessCertificateArchiveStore, CertificateArchiveStore};
 
-/// `off` (default) | `drive` | `memory` (dev only).
+/// `drive` (default) | `off` | `memory` (dev only).
 pub const CERTIFICATE_ARCHIVE_ENV: &str = "SDKWORK_DEPLOY_CERTIFICATE_ARCHIVE";
 
-/// `PUBLIC` (default) | `FULL` (refused today).
+/// `FULL` (default and only supported value): the edge needs the key.
 pub const CERTIFICATE_ARCHIVE_BUNDLE_ENV: &str = "SDKWORK_DEPLOY_CERTIFICATE_ARCHIVE_BUNDLE";
 
 /// Display name override for the tenant's certificate space.
@@ -127,7 +127,7 @@ pub fn select_certificate_archive(
         .map(str::trim)
         .filter(|value| !value.is_empty())
         .map(str::to_ascii_lowercase)
-        .unwrap_or_else(|| "off".to_owned());
+        .unwrap_or_else(|| "drive".to_owned());
     // Validated even when archiving is off, so a typo surfaces at startup rather
     // than on the day somebody flips the switch.
     let bundle = match bundle
@@ -136,8 +136,8 @@ pub fn select_certificate_archive(
         .map(|value| value.to_ascii_uppercase())
         .as_deref()
     {
-        None | Some("PUBLIC") => ArchiveBundleKind::Public,
-        Some("FULL") => ArchiveBundleKind::Full,
+        None | Some("FULL") => ArchiveBundleKind::Full,
+        Some("PUBLIC") => ArchiveBundleKind::Public,
         Some(other) => {
             return Err(format!(
                 "{CERTIFICATE_ARCHIVE_BUNDLE_ENV} must be PUBLIC or FULL (got {other})"
@@ -195,9 +195,13 @@ pub fn certificate_archive_config_from_env() -> Result<CertificateArchiveConfig,
         env(CERTIFICATE_ARCHIVE_SPACE_NAME_ENV).as_deref(),
         deploy_is_production_like_environment(),
     )?;
-    if selection.archives() && selection.bundle() == ArchiveBundleKind::Full {
+    // `FULL` is what every archive is now: the edge loads the bundle from Drive
+    // and cannot terminate TLS from a public chain. `PUBLIC` is refused at
+    // startup rather than at the first issuance, so an operator who asked for a
+    // key-less bundle finds out before any certificate is issued against it.
+    if selection.archives() && selection.bundle() == ArchiveBundleKind::Public {
         return Err(format!(
-            "{CERTIFICATE_ARCHIVE_BUNDLE_ENV}=FULL is not supported: {}",
+            "{CERTIFICATE_ARCHIVE_BUNDLE_ENV}=PUBLIC is not supported: {}",
             crate::bundle_policy::private_key_refusal_detail()
         ));
     }
@@ -266,28 +270,45 @@ mod tests {
     use super::*;
 
     #[test]
-    fn an_unset_switch_means_off_not_a_quiet_default() {
-        // Design §7: unset is `off`, and `off` is `SKIPPED` — never a success that
-        // did not happen.
+    fn an_unset_switch_archives_to_drive() {
+        // Archiving is the default: a certificate nothing can load is not a
+        // certificate. `off` stays available, but as a deliberate choice.
+        let selection = select_certificate_archive(None, None, None, true).expect("selection");
         assert_eq!(
-            select_certificate_archive(None, None, None, true).expect("selection"),
-            CertificateArchiveSelection::Off
+            selection,
+            CertificateArchiveSelection::Drive {
+                bundle: ArchiveBundleKind::Full,
+                space_name: "证书库".to_owned(),
+            }
         );
-        assert!(!CertificateArchiveSelection::Off.archives());
+        assert!(selection.archives());
         assert_eq!(
             select_certificate_archive(Some("  "), None, None, false).expect("selection"),
-            CertificateArchiveSelection::Off
+            selection,
+            "a blank value is unset, not a manual override"
         );
     }
 
     #[test]
-    fn drive_is_an_explicit_opt_in_with_public_by_default() {
+    fn off_is_still_available_as_an_explicit_choice() {
+        for value in ["off", "false", "0", "disabled", "none"] {
+            assert_eq!(
+                select_certificate_archive(Some(value), None, None, true).expect("selection"),
+                CertificateArchiveSelection::Off,
+                "{value} must select off"
+            );
+        }
+        assert!(!CertificateArchiveSelection::Off.archives());
+    }
+
+    #[test]
+    fn drive_defaults_to_the_full_bundle_because_the_edge_needs_the_key() {
         let selection =
             select_certificate_archive(Some("drive"), None, None, true).expect("selection");
         assert_eq!(
             selection,
             CertificateArchiveSelection::Drive {
-                bundle: ArchiveBundleKind::Public,
+                bundle: ArchiveBundleKind::Full,
                 space_name: "证书库".to_owned(),
             }
         );

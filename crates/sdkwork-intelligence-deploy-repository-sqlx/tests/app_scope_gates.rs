@@ -70,6 +70,8 @@ fn caller(app_id: Option<&str>) -> DeployAppRequestContext {
         session_id: Some("app-scope-gate".to_owned()),
         app_id: app_id.map(str::to_owned),
         credential_kind: DeployCredentialKind::Application,
+        // A machine credential is never a verified service-account principal.
+        service_principal: false,
         auth_token: None,
         access_token: None,
         permissions: Vec::new(),

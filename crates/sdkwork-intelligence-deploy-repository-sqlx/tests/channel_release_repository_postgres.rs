@@ -50,6 +50,7 @@ fn create_request() -> CreateChannelReleaseRequest {
 }
 
 #[tokio::test]
+#[ignore = "requires SDKWORK_DATABASE_TEST_POSTGRES_URL"]
 async fn creates_and_transitions_a_channel_release() {
     let (repository, pool) = common::migrated_repository_with_pool("channel-release-repo").await;
     seed_app_and_link(&pool).await;
@@ -121,6 +122,7 @@ async fn creates_and_transitions_a_channel_release() {
 }
 
 #[tokio::test]
+#[ignore = "requires SDKWORK_DATABASE_TEST_POSTGRES_URL"]
 async fn repository_store_adapter_matches_the_state_machine() {
     let (repository, pool) = common::migrated_repository_with_pool("channel-release-store").await;
     seed_app_and_link(&pool).await;
@@ -143,6 +145,9 @@ async fn repository_store_adapter_matches_the_state_machine() {
             1,
             ChannelReleaseStatus::Projected,
             Some("projected"),
+            // No audit trail or provider error code for an observed projection.
+            None,
+            None,
         )
         .await
         .expect("apply observed transition");
@@ -154,13 +159,22 @@ async fn repository_store_adapter_matches_the_state_machine() {
     assert_eq!(version, 2);
 
     let error = repository
-        .transition_channel_release(7, &created.id, 2, ChannelReleaseStatus::Released, None)
+        .transition_channel_release(
+            7,
+            &created.id,
+            2,
+            ChannelReleaseStatus::Released,
+            None,
+            None,
+            None,
+        )
         .await
         .expect_err("unreachable observation must be rejected");
     assert!(format!("{error}").contains("invalid channel release transition"));
 }
 
 #[tokio::test]
+#[ignore = "requires SDKWORK_DATABASE_TEST_POSTGRES_URL"]
 async fn refuses_a_missing_resource_link() {
     let (repository, pool) = common::migrated_repository_with_pool("channel-release-link").await;
     seed_app_and_link(&pool).await;

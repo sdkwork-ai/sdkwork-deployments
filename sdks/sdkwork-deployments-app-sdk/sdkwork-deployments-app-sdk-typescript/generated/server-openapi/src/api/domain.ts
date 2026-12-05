@@ -98,6 +98,10 @@ export interface DomainDomainZonesDnsRecordsDeleteParams {
   idempotencyKey: string;
 }
 
+export interface DomainDomainZonesDnsRecordsVerifyParams {
+  idempotencyKey: string;
+}
+
 export class DomainDomainZonesDnsRecordsApi {
   private client: HttpClient;
   public readonly status: DomainDomainZonesDnsRecordsStatusApi;
@@ -162,6 +166,17 @@ export class DomainDomainZonesDnsRecordsApi {
       {}
     );
     return this.client.request<void>(appApiPath(`/domain_zones/${serializePathParameter(zoneId, { name: 'zoneId', style: 'simple', explode: false })}/dns_records/${serializePathParameter(recordId, { name: 'recordId', style: 'simple', explode: false })}`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'DELETE' as any, ...(requestHeaders !== undefined ? { headers: requestHeaders } : {}) });
+  }
+
+/** Ask public DNS whether a stored resolution record answers */
+  async verify(zoneId: string, recordId: string, params: DomainDomainZonesDnsRecordsVerifyParams, requestOptions?: ApiRequestOptions): Promise<DomainDnsRecordResponse> {
+    const requestHeaders = buildRequestHeaders(
+      {
+        'Idempotency-Key': { value: params.idempotencyKey, style: 'simple', explode: false },
+      },
+      {}
+    );
+    return this.client.request<DomainDnsRecordResponse>(appApiPath(`/domain_zones/${serializePathParameter(zoneId, { name: 'zoneId', style: 'simple', explode: false })}/dns_records/${serializePathParameter(recordId, { name: 'recordId', style: 'simple', explode: false })}/verify`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'POST' as any, ...(requestHeaders !== undefined ? { headers: requestHeaders } : {}), sdkworkUnwrapKind: 'item' });
   }
 }
 

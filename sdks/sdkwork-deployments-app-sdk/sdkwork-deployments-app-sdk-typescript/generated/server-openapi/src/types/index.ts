@@ -1,5 +1,7 @@
 export * from './common';
 export type { UpdateCertificateRequest } from './update-certificate-request';
+export type { UpdateCertificateActivationRequest } from './update-certificate-activation-request';
+export type { CertificateActivationResponse } from './certificate-activation-response';
 export type { UpdateTargetResponse } from './update-target-response';
 export type { UpdateTargetUpsertRequest } from './update-target-upsert-request';
 export type { UpdateReleaseResponse } from './update-release-response';
@@ -238,6 +240,7 @@ export type { DomainZonesDnsRecordsListResponse } from './domain-zones-dns-recor
 export type { DomainZonesDnsRecordsSyncResponse } from './domain-zones-dns-records-sync-response';
 export type { DomainZonesDnsRecordsUpdateResponse } from './domain-zones-dns-records-update-response';
 export type { DomainZonesDnsRecordsStatusUpdateResponse } from './domain-zones-dns-records-status-update-response';
+export type { DomainZonesDnsRecordsVerifyResponse } from './domain-zones-dns-records-verify-response';
 export type { CloudAccountsListResponse } from './cloud-accounts-list-response';
 export type { CloudAccountsCreateResponse201 } from './cloud-accounts-create-response201';
 export type { CertificatesListResponse } from './certificates-list-response';
@@ -248,6 +251,7 @@ export type { CertificatesArtifactsRetrieveResponse } from './certificates-artif
 export type { CertificatesRenewResponse } from './certificates-renew-response';
 export type { CertificatesRenewalsListResponse } from './certificates-renewals-list-response';
 export type { CertificatesRefreshResponse } from './certificates-refresh-response';
+export type { CertificatesActivationUpdateResponse } from './certificates-activation-update-response';
 export type { CertificatesChallengesListResponse } from './certificates-challenges-list-response';
 export type { CertificatesChallengeVerifyResponse } from './certificates-challenge-verify-response';
 export type { CertificatesArchiveRetryResponse } from './certificates-archive-retry-response';

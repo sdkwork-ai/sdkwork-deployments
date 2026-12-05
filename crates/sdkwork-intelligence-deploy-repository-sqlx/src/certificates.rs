@@ -63,8 +63,13 @@ const CERTIFICATE_SELECT: &str = "c.uuid, c.cert_name, c.certificate_source, c.c
      -- A certificate with no current version (never issued, or issued before the
      -- archive feature existed) joins to nothing and reads as no archive, which
      -- is the honest answer: there is nothing to have archived.
-     a.status AS archive_status, a.drive_space_id AS archive_space_id,
-     a.drive_folder_node_id AS archive_folder_node_id";
+    a.status AS archive_status, a.drive_space_id AS archive_space_id,
+    a.drive_folder_node_id AS archive_folder_node_id,
+    -- Whether the edge serves this certificate. Derived from the served version's
+    -- archive row rather than stored on the certificate: the switch is per
+    -- certificate, but it only means anything once a version exists, and the row
+    -- is what the archive wrote. `NULL` (no archive row) reads as serving.
+    a.enabled AS enabled";
 
 impl DeployRepository {
     pub(super) async fn list_certificates_repo(
@@ -1094,6 +1099,11 @@ fn map_certificate_row(row: &PgRow) -> Result<CertificateResponse, sqlx::Error> 
         days_until_expiry,
         validity_phase,
         last_renewal_at: optional_datetime_from_row(row, "last_renewal_at")?,
+        // Absent from the row means "the platform has not switched it", which is
+        // serving. Only an explicit `false` withdraws a certificate, so an older
+        // row — or an API version that does not model the switch — never reads as
+        // turned off.
+        enabled: row.try_get::<Option<bool>, _>("enabled").unwrap_or(None),
         renewal_failure_count,
         renewal_in_progress: {
             let renewal_id: Option<String> = row.try_get("active_renewal_uuid").unwrap_or(None);

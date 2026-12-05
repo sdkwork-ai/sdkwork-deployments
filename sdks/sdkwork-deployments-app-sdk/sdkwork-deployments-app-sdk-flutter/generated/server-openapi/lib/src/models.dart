@@ -44,6 +44,92 @@ class UpdateCertificateRequest {
   }
 }
 
+class UpdateCertificateActivationRequest {
+  final bool enabled;
+
+  UpdateCertificateActivationRequest({
+    required this.enabled
+  });
+
+  factory UpdateCertificateActivationRequest.fromJson(Map<String, dynamic> json) {
+    return UpdateCertificateActivationRequest(
+      enabled: (() {
+        final value = json['enabled'];
+        if (value is! bool) {
+          throw FormatException('UpdateCertificateActivationRequest.enabled is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'enabled': enabled,
+    };
+  }
+}
+
+class CertificateActivationResponse {
+  final String certificateId;
+  final bool enabled;
+  final String? activeVersionId;
+  final String updatedAt;
+  final String updatedBy;
+
+  CertificateActivationResponse({
+    required this.certificateId,
+    required this.enabled,
+    this.activeVersionId,
+    required this.updatedAt,
+    required this.updatedBy
+  });
+
+  factory CertificateActivationResponse.fromJson(Map<String, dynamic> json) {
+    return CertificateActivationResponse(
+      certificateId: (() {
+        final value = json['certificateId']?.toString();
+        if (value == null) {
+          throw FormatException('CertificateActivationResponse.certificateId is required');
+        }
+        return value;
+      })(),
+      enabled: (() {
+        final value = json['enabled'];
+        if (value is! bool) {
+          throw FormatException('CertificateActivationResponse.enabled is required');
+        }
+        return value;
+      })(),
+      activeVersionId: json['activeVersionId']?.toString(),
+      updatedAt: (() {
+        final value = json['updatedAt']?.toString();
+        if (value == null) {
+          throw FormatException('CertificateActivationResponse.updatedAt is required');
+        }
+        return value;
+      })(),
+      updatedBy: (() {
+        final value = json['updatedBy']?.toString();
+        if (value == null) {
+          throw FormatException('CertificateActivationResponse.updatedBy is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'certificateId': certificateId,
+      'enabled': enabled,
+      'activeVersionId': activeVersionId,
+      'updatedAt': updatedAt,
+      'updatedBy': updatedBy,
+    };
+  }
+}
+
 class UpdateTargetResponse {
   final String id;
   final String appId;
@@ -5176,6 +5262,9 @@ class DomainDnsRecordResponse {
   final String providerAccountId;
   final String? providerRecordRef;
   final String syncedAt;
+  final String verificationStatus;
+  final String? verifiedAt;
+  final String? verificationMessage;
 
   DomainDnsRecordResponse({
     required this.id,
@@ -5191,7 +5280,10 @@ class DomainDnsRecordResponse {
     required this.dnsProvider,
     required this.providerAccountId,
     this.providerRecordRef,
-    required this.syncedAt
+    required this.syncedAt,
+    required this.verificationStatus,
+    this.verifiedAt,
+    this.verificationMessage
   });
 
   factory DomainDnsRecordResponse.fromJson(Map<String, dynamic> json) {
@@ -5263,7 +5355,16 @@ class DomainDnsRecordResponse {
           throw FormatException('DomainDnsRecordResponse.syncedAt is required');
         }
         return value;
-      })()
+      })(),
+      verificationStatus: (() {
+        final value = json['verificationStatus']?.toString();
+        if (value == null) {
+          throw FormatException('DomainDnsRecordResponse.verificationStatus is required');
+        }
+        return value;
+      })(),
+      verifiedAt: json['verifiedAt']?.toString(),
+      verificationMessage: json['verificationMessage']?.toString()
     );
   }
 
@@ -5283,6 +5384,9 @@ class DomainDnsRecordResponse {
       'providerAccountId': providerAccountId,
       'providerRecordRef': providerRecordRef,
       'syncedAt': syncedAt,
+      'verificationStatus': verificationStatus,
+      'verifiedAt': verifiedAt,
+      'verificationMessage': verificationMessage,
     };
   }
 }
@@ -5921,11 +6025,13 @@ class CertificateChallengePresentationResponse {
 class CertificateChallengePresentationList {
   final String presentationMode;
   final bool presentationReleased;
+  final String? pendingReason;
   final List<CertificateChallengePresentationResponse> items;
 
   CertificateChallengePresentationList({
     required this.presentationMode,
     required this.presentationReleased,
+    this.pendingReason,
     required this.items
   });
 
@@ -5945,6 +6051,7 @@ class CertificateChallengePresentationList {
         }
         return value;
       })(),
+      pendingReason: json['pendingReason']?.toString(),
       items: (() {
         final list = _sdkworkAsList(json['items']);
         if (list == null) {
@@ -5965,6 +6072,7 @@ class CertificateChallengePresentationList {
     return <String, dynamic>{
       'presentationMode': presentationMode,
       'presentationReleased': presentationReleased,
+      'pendingReason': pendingReason,
       'items': items.map((item) => item.toJson()).toList(),
     };
   }
@@ -6122,6 +6230,7 @@ class CertificateResponse {
   final String? validityPhase;
   final String? lastRenewalAt;
   final int renewalFailureCount;
+  final bool? enabled;
   final String archiveStatus;
   final String? archiveSpaceId;
   final String? archiveFolderNodeId;
@@ -6153,6 +6262,7 @@ class CertificateResponse {
     this.validityPhase,
     this.lastRenewalAt,
     required this.renewalFailureCount,
+    this.enabled,
     required this.archiveStatus,
     this.archiveSpaceId,
     this.archiveFolderNodeId,
@@ -6273,6 +6383,7 @@ class CertificateResponse {
         }
         return value;
       })(),
+      enabled: json['enabled'] is bool ? json['enabled'] : null,
       archiveStatus: (() {
         final value = json['archiveStatus']?.toString();
         if (value == null) {
@@ -6331,6 +6442,7 @@ class CertificateResponse {
       'validityPhase': validityPhase,
       'lastRenewalAt': lastRenewalAt,
       'renewalFailureCount': renewalFailureCount,
+      'enabled': enabled,
       'archiveStatus': archiveStatus,
       'archiveSpaceId': archiveSpaceId,
       'archiveFolderNodeId': archiveFolderNodeId,
@@ -14769,6 +14881,52 @@ class DomainZonesDnsRecordsStatusUpdateResponse {
   }
 }
 
+class DomainZonesDnsRecordsVerifyResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  DomainZonesDnsRecordsVerifyResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory DomainZonesDnsRecordsVerifyResponse.fromJson(Map<String, dynamic> json) {
+    return DomainZonesDnsRecordsVerifyResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('DomainZonesDnsRecordsVerifyResponse.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('DomainZonesDnsRecordsVerifyResponse.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('DomainZonesDnsRecordsVerifyResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
 class CloudAccountsListResponse {
   final int code;
   final dynamic data;
@@ -15214,6 +15372,52 @@ class CertificatesRefreshResponse {
         final value = json['traceId']?.toString();
         if (value == null) {
           throw FormatException('CertificatesRefreshResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class CertificatesActivationUpdateResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  CertificatesActivationUpdateResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory CertificatesActivationUpdateResponse.fromJson(Map<String, dynamic> json) {
+    return CertificatesActivationUpdateResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('CertificatesActivationUpdateResponse.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('CertificatesActivationUpdateResponse.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('CertificatesActivationUpdateResponse.traceId is required');
         }
         return value;
       })()

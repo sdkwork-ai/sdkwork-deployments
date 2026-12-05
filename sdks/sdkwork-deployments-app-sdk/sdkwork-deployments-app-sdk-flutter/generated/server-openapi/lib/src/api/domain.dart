@@ -281,6 +281,21 @@ class DomainApi {
     })();
   }
 
+  /// Ask public DNS whether a stored resolution record answers
+  Future<DomainZonesDnsRecordsVerifyResponse?> zonesDnsRecordsVerify(String zoneId, String recordId, String idempotencyKey) async {
+    final requestHeaders = buildRequestHeaders(
+      <String, HeaderParameterSpec>{
+        'Idempotency-Key': HeaderParameterSpec(idempotencyKey, 'simple', false, null),
+      },
+      <String, HeaderParameterSpec>{},
+    );
+    final response = await _client.post(ApiPaths.appPath('/domain_zones/${serializePathParameter(zoneId, const PathParameterSpec('zoneId', 'simple', false))}/dns_records/${serializePathParameter(recordId, const PathParameterSpec('recordId', 'simple', false))}/verify'), headers: requestHeaders);
+    return (() {
+      final map = sdkworkResponseAsMap(response);
+      return map == null ? null : DomainZonesDnsRecordsVerifyResponse.fromJson(map);
+    })();
+  }
+
   /// List cloud accounts usable for DNS automation
   Future<CloudAccountsListResponse?> cloudAccountsList([int? page, int? pageSize, String? dnsProvider, String? scopeType, bool? mine, String? keyword]) async {
     final query = buildQueryString([

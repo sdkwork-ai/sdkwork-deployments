@@ -39,6 +39,10 @@ fn block_paths() -> Vec<(HttpMethod, &'static str)> {
         (HttpMethod::Delete, paths::DOMAIN_ZONE_DNS_RECORD),
         (HttpMethod::Patch, paths::DOMAIN_ZONE_DNS_RECORD_STATUS),
         (HttpMethod::Post, paths::DOMAIN_ZONE_DNS_RECORDS_SYNC),
+        // Verification reads public DNS rather than the provider, so it is a
+        // zone-block route even for a zone with no cloud account bound — which
+        // is exactly the zone whose records most need checking.
+        (HttpMethod::Post, paths::DOMAIN_ZONE_DNS_RECORD_VERIFY),
         (HttpMethod::Get, paths::CERTIFICATES),
         (HttpMethod::Post, paths::CERTIFICATES),
         (HttpMethod::Get, paths::CERTIFICATE),
@@ -59,6 +63,10 @@ fn block_paths() -> Vec<(HttpMethod, &'static str)> {
         // certificate they describe.
         (HttpMethod::Post, paths::CERTIFICATE_REFRESH),
         (HttpMethod::Post, paths::CERTIFICATE_ARCHIVE_RETRY),
+        // The operator's switch over what the edge actually serves. One name can
+        // be covered by several certificates; only the enabled ones answer, so
+        // this route is part of the certificate surface and not an afterthought.
+        (HttpMethod::Patch, paths::CERTIFICATE_ACTIVATION),
         // The cloud account surface belongs to this block: it is what the zone
         // and certificate forms open when they need to bind a DNS provider
         // account, so it is mounted and inventoried with the same filter.

@@ -112,7 +112,10 @@ async fn a_partial_patch_changes_only_the_settings_it_names() {
         )
         .await
         .expect("a partial update must be accepted");
-    assert_eq!(updated.renew_before_days, 45, "the named lead time must apply");
+    assert_eq!(
+        updated.renew_before_days, 45,
+        "the named lead time must apply"
+    );
     assert_eq!(updated.preferred_key_algorithm, "ECDSA");
     assert!(
         updated.auto_renew,
@@ -143,7 +146,10 @@ async fn a_partial_patch_changes_only_the_settings_it_names() {
         .await
         .expect("disabling auto renewal must be accepted");
     assert!(!stopped.auto_renew);
-    assert_eq!(stopped.renew_before_days, 45, "the lead time is independent of the flag");
+    assert_eq!(
+        stopped.renew_before_days, 45,
+        "the lead time is independent of the flag"
+    );
 }
 
 #[tokio::test]
@@ -218,5 +224,8 @@ async fn a_creation_rollback_refuses_a_certificate_that_already_has_an_order() {
     .fetch_one(&pool)
     .await
     .expect("count the certificate");
-    assert_eq!(still_there, 1, "the rollback must not have deleted anything");
+    assert_eq!(
+        still_there, 1,
+        "the rollback must not have deleted anything"
+    );
 }

@@ -110,6 +110,16 @@ class CertificateApi {
     })();
   }
 
+  /// 开启或关闭证书的域名解析
+  Future<CertificatesActivationUpdateResponse?> certificatesActivationUpdate(String certificateId, UpdateCertificateActivationRequest body) async {
+    final payload = body.toJson();
+    final response = await _client.patch(ApiPaths.appPath('/certificates/${serializePathParameter(certificateId, const PathParameterSpec('certificateId', 'simple', false))}/activation'), body: payload, contentType: 'application/json');
+    return (() {
+      final map = sdkworkResponseAsMap(response);
+      return map == null ? null : CertificatesActivationUpdateResponse.fromJson(map);
+    })();
+  }
+
   /// 获取证书当前的 DNS-01 展示指令
   Future<CertificatesChallengesListResponse?> certificatesChallengesList(String certificateId) async {
     final response = await _client.get(ApiPaths.appPath('/certificates/${serializePathParameter(certificateId, const PathParameterSpec('certificateId', 'simple', false))}/challenges'));

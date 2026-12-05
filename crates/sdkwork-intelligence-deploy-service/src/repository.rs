@@ -212,6 +212,17 @@ pub struct CertificateRenewalClaim {
     pub previous_not_after: Option<String>,
 }
 
+/// The organization and acting user that own a certificate's Drive folders.
+///
+/// Two nullable ids rather than a join because the folders they select are
+/// reserved segments when absent: an automated certification has neither, and
+/// `None` is a real answer, not a missing one.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CertificateArchiveOwnership {
+    pub organization_id: Option<String>,
+    pub actor_id: Option<String>,
+}
+
 /// A certificate order the issuance worker has claimed.
 ///
 /// Carries the certificate's public uuid rather than its internal id, so the
@@ -371,6 +382,15 @@ pub struct DomainDnsRecordUpsert {
     pub dns_provider: String,
     pub provider_account_id: String,
     pub provider_record_ref: Option<String>,
+    /// Whether public DNS was observed to serve this record at write time.
+    ///
+    /// A brand-new row is `UNVERIFIED`: storing a record is not evidence that
+    /// it resolves, and a create must never claim a verification it did not
+    /// perform. The explicit verify operation is the only writer of the other
+    /// states.
+    pub verification_status: String,
+    /// The resolver's words behind a non-`VERIFIED` state, already clamped.
+    pub verification_message: Option<String>,
 }
 
 /// Ownership and marketplace state of one listing, for the install-flow
@@ -605,6 +625,32 @@ pub trait DeployRepositoryPort:
         zone_id: &str,
         record_id: &str,
     ) -> DeployServiceResult<()>;
+
+    /// Stores the result of one public-DNS verification check and returns the
+    /// row as the page renders it.
+    ///
+    /// Writes the record's own verification state only. It never touches
+    /// `record_status`, because whether the provider paused a record and
+    /// whether the public DNS serves it are different questions.
+    async fn set_domain_zone_dns_record_verification(
+        &self,
+        tenant_id: i64,
+        owner: OwnershipReach,
+        zone_id: &str,
+        record_id: &str,
+        verification_status: &str,
+        verification_message: Option<&str>,
+    ) -> DeployServiceResult<DomainDnsRecordResponse>;
+
+    /// Loads one stored row, so a verification check can ask about the owner
+    /// and value the operator actually saved.
+    async fn retrieve_domain_zone_dns_record(
+        &self,
+        tenant_id: i64,
+        owner: OwnershipReach,
+        zone_id: &str,
+        record_id: &str,
+    ) -> DeployServiceResult<DomainDnsRecordResponse>;
 
     /// Loads one stored row's provider record ref, for the write that has to
     /// address the vendor by its own id.
@@ -850,6 +896,37 @@ pub trait DeployRepositoryPort:
     ) -> DeployServiceResult<Option<sdkwork_deploy_contract::CertificateArchiveClaim>> {
         let _ = (now, exclude_version_id);
         Ok(None)
+    }
+
+    /// The organization and acting user that own a certificate's Drive folders.
+    ///
+    /// Read separately from the certificate read model because ownership is not
+    /// part of a certificate's public shape: it selects folders and is audited,
+    /// it is not something a client reads. Defaulted to "no owner" so a
+    /// repository double keeps compiling and lands in the reserved segments,
+    /// which is exactly where automation belongs.
+    async fn certificate_archive_ownership(
+        &self,
+        tenant_id: i64,
+        certificate_id: &str,
+    ) -> DeployServiceResult<CertificateArchiveOwnership> {
+        let _ = (tenant_id, certificate_id);
+        Ok(CertificateArchiveOwnership::default())
+    }
+
+    /// Records whether the edge serves a certificate's current version.
+    ///
+    /// Answers `false` when the certificate has no archived version, which the
+    /// caller reports as "not issued yet". Defaulted to `false` so a repository
+    /// double that never archives cannot pretend a switch was stored.
+    async fn set_certificate_serving(
+        &self,
+        tenant_id: i64,
+        certificate_id: &str,
+        enabled: bool,
+    ) -> DeployServiceResult<bool> {
+        let _ = (tenant_id, certificate_id, enabled);
+        Ok(false)
     }
 
     /// Marks one archive row `ARCHIVED` and records where the files landed.

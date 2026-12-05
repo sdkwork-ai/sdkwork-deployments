@@ -579,6 +579,53 @@ pub struct DomainDnsRecordResponse {
     /// When this row was read from the provider.
     #[serde(rename = "syncedAt")]
     pub synced_at: String,
+    /// Whether the public DNS actually answers with this record.
+    ///
+    /// Distinct from `record_status`: that is the provider's pause state of a
+    /// record the provider holds, while this is what a resolver *outside* the
+    /// zone sees. A row is created `UNVERIFIED`, and it can only be verified by
+    /// an explicit check against public DNS — see [`DomainDnsVerificationStatus`].
+    #[serde(rename = "verificationStatus")]
+    pub verification_status: String,
+    /// When the last verification check ran, absent until one has.
+    #[serde(rename = "verifiedAt", skip_serializing_if = "Option::is_none")]
+    pub verified_at: Option<String>,
+    /// The resolver's own words when a check found nothing, so an operator sees
+    /// why rather than only that the row is not verified.
+    #[serde(
+        rename = "verificationMessage",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub verification_message: Option<String>,
+}
+
+/// The verification state of one resolution record.
+///
+/// A record can be stored — and therefore edited and listed — before any DNS
+/// provider is bound to its zone, so **storage never depends on a provider**.
+/// What a provider or the public DNS does with the record afterwards is this
+/// separate axis, and it is what the resolution page renders as 验证状态.
+pub mod dns_verification_status {
+    /// Never checked, or checked before the current owner/value took effect.
+    pub const UNVERIFIED: &str = "UNVERIFIED";
+    /// Public DNS answered with the record's own value.
+    pub const VERIFIED: &str = "VERIFIED";
+    /// Public DNS answered authoritatively and does not carry the value yet —
+    /// a real negative that may still be propagation delay.
+    pub const MISMATCHED: &str = "MISMATCHED";
+    /// The check could not reach a resolver, so nothing is claimed either way.
+    /// Kept apart from `MISMATCHED` on purpose: "nobody could ask" is not
+    /// evidence that the record is wrong.
+    pub const UNREACHABLE: &str = "UNREACHABLE";
+
+    pub const ALL: [&str; 4] = [UNVERIFIED, VERIFIED, MISMATCHED, UNREACHABLE];
+}
+
+/// The outcome of one verification check, in contract vocabulary.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DomainDnsVerificationObservation {
+    pub status: String,
+    pub message: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -952,7 +999,43 @@ pub struct CertificateChallengePresentationList {
     /// Whether the operator's release has already been recorded.
     #[serde(rename = "presentationReleased")]
     pub presentation_released: bool,
+    /// Why an empty `items` is empty, when the platform can say so.
+    ///
+    /// An empty list is three different situations — the order has not been
+    /// prepared yet, no order could be opened at all, or this API version does
+    /// not report it — and they need different operator actions. Without this
+    /// field the console could only show "preparing…" for all three, which is
+    /// what made a missing CA account look like a slow worker.
+    #[serde(rename = "pendingReason", skip_serializing_if = "Option::is_none")]
+    pub pending_reason: Option<String>,
     pub items: Vec<CertificateChallengePresentationResponse>,
+}
+
+/// One certificate's activation: whether it answers, and which version it serves.
+///
+/// This is the wire shape of the switch the edge obeys. It mirrors Drive's
+/// `state.json`, so the console renders what was actually stored rather than what
+/// it asked for, and an operator reading the Drive folder sees the same values.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct CertificateActivationResponse {
+    #[serde(rename = "certificateId")]
+    pub certificate_id: String,
+    /// `false` takes the certificate out of name resolution entirely.
+    pub enabled: bool,
+    /// The version to serve; absent means the newest one.
+    #[serde(rename = "activeVersionId", skip_serializing_if = "Option::is_none")]
+    pub active_version_id: Option<String>,
+    #[serde(rename = "updatedAt")]
+    pub updated_at: String,
+    #[serde(rename = "updatedBy")]
+    pub updated_by: String,
+}
+
+/// Input of the activation command.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct UpdateCertificateActivationRequest {
+    /// `true` to let the certificate answer its names, `false` to withdraw it.
+    pub enabled: bool,
 }
 
 /// Outcome of an operator's "release this presentation for validation" command.
@@ -994,6 +1077,17 @@ pub struct CertificateArchiveClaim {
     pub not_after: String,
     pub order_uuid: Option<String>,
     pub identifiers: Vec<String>,
+    /// Owning organization of the certificate, when it belongs to one.
+    ///
+    /// Selects the `org-*` folder level in Drive and is recorded in the
+    /// manifest, so the isolation an operator sees in the tree is the same
+    /// ownership the row records.
+    pub organization_id: Option<String>,
+    /// User who requested the certificate; `None` for automation.
+    ///
+    /// Selects the `user-*` folder level. A renewal sweep acts with no operator,
+    /// and its versions land under the reserved system segment.
+    pub actor_id: Option<String>,
     pub attempt_count: i32,
 }
 
@@ -1189,6 +1283,15 @@ pub struct CertificateResponse {
     /// When renewal last ran to completion, successfully or not.
     #[serde(rename = "lastRenewalAt", skip_serializing_if = "Option::is_none")]
     pub last_renewal_at: Option<String>,
+    /// Whether the edge currently serves this certificate for its names.
+    ///
+    /// Read from the switch the operator controls (`state.json` in Drive), not
+    /// derived from the status: a certificate can be `ACTIVE` and withdrawn at
+    /// the same time, and a console that inferred "serving" from `ACTIVE` would
+    /// claim a name is answered when nothing answers it. Absent on an API that
+    /// does not model the switch yet, which the console renders as serving.
+    #[serde(rename = "enabled", skip_serializing_if = "Option::is_none")]
+    pub enabled: Option<bool>,
     /// Consecutive failed renewal attempts; a success resets it to zero.
     ///
     /// Surfaced because the retry backoff hides a repeated failure from the

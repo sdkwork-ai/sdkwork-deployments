@@ -18,7 +18,8 @@ use sdkwork_deploy_contract::{
     ORDER_STATUS_FINALIZING, ORDER_STATUS_VERSION_STORED, RENEWAL_STATUS_SUCCEEDED,
 };
 use sdkwork_intelligence_deploy_service::{
-    resolve_challenge_type, CertificateOrderCaaSubject, CertificateOrderClaim,
+    repository::CertificateArchiveOwnership, resolve_challenge_type, CertificateOrderCaaSubject,
+    CertificateOrderClaim,
 };
 use sqlx::Row;
 
@@ -27,6 +28,11 @@ use crate::support::{
     store_error,
 };
 use crate::DeployRepository;
+
+/// The tenant has no active CA account, so no order — and no record — can exist.
+pub(crate) const MANUAL_PRESENTATION_NO_ACCOUNT: &str = "NO_ACME_ACCOUNT";
+/// The certificate carries no order at all, so nothing is working toward a record.
+pub(crate) const MANUAL_PRESENTATION_NO_ORDER: &str = "NO_ORDER";
 
 impl DeployRepository {
     pub(super) async fn create_acme_account_repo(
@@ -987,6 +993,17 @@ impl DeployRepository {
                 .certificate_presentation_mode_repo(tenant_id, certificate_id)
                 .await?
                 .unwrap_or_else(|| "MANAGED".to_owned());
+            // An empty list still has to say *why* it is empty. "The order has not
+            // been placed yet" and "no order could ever be placed" both read as
+            // `items: []`, and only the second one needs the operator to do
+            // something before any record can exist.
+            list.pending_reason = self
+                .certificate_presentation_pending_reason_repo(
+                    tenant_id,
+                    certificate_id,
+                    &list.presentation_mode,
+                )
+                .await?;
             return Ok(list);
         }
         for row in rows {
@@ -1014,6 +1031,60 @@ impl DeployRepository {
             });
         }
         Ok(list)
+    }
+
+    /// Explains an empty presentation list.
+    ///
+    /// The states are ranked by what the operator has to do, not by what the
+    /// database happens to hold: an order that could never be opened is worth
+    /// more than "not prepared yet", because waiting will not help. A managed
+    /// certificate has nothing to explain — its challenge is presented by the
+    /// platform.
+    async fn certificate_presentation_pending_reason_repo(
+        &self,
+        tenant_id: i64,
+        certificate_id: &str,
+        presentation_mode: &str,
+    ) -> DeployServiceResult<Option<String>> {
+        if presentation_mode != "MANUAL" {
+            return Ok(None);
+        }
+        let row = sqlx::query(
+            "SELECT c.status,
+                    (SELECT COUNT(*) FROM deploy_certificate_order o
+                      WHERE o.certificate_id = c.id) AS order_count,
+                    EXISTS (
+                        SELECT 1 FROM deploy_acme_account a
+                         WHERE a.tenant_id = c.tenant_id
+                           AND a.status = 'ACTIVE'
+                           AND a.deleted_at IS NULL
+                    ) AS has_account
+               FROM deploy_certificate c
+              WHERE c.tenant_id = $1 AND c.uuid = $2 AND c.deleted_at IS NULL",
+        )
+        .bind(tenant_id)
+        .bind(certificate_id)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(|error| store_error("read deploy_certificate presentation readiness", error))?;
+        let Some(row) = row else {
+            return Ok(None);
+        };
+        // Without a CA account no order can be opened, so no record can ever be
+        // prepared. This is the one reason that stays true however long the
+        // operator waits, and it names the step that is missing.
+        let has_account: bool = row.try_get("has_account").unwrap_or(true);
+        if !has_account {
+            return Ok(Some(MANUAL_PRESENTATION_NO_ACCOUNT.to_owned()));
+        }
+        let order_count: i64 = row.try_get("order_count").unwrap_or(0);
+        if order_count == 0 {
+            // The intent exists but nothing is working on it: the order request
+            // is retried by "renew", and saying so is what stops the operator
+            // from waiting for a record that no worker will ever produce.
+            return Ok(Some(MANUAL_PRESENTATION_NO_ORDER.to_owned()));
+        }
+        Ok(None)
     }
 
     /// The presentation mode recorded on a certificate.
@@ -1355,6 +1426,75 @@ impl DeployRepository {
     /// `exclude_version_id` is how the inline attempt avoids racing its own drain:
     /// the worker that just wrote the row is about to handle it, and its sibling
     /// tick should leave that one row alone.
+    /// Records whether the edge serves a certificate's current version.
+    ///
+    /// The row is the served version's archive row, so the switch and the files
+    /// it describes stay together. Returns `false` when the certificate has no
+    /// archived version, which is what the caller reports as "not issued yet"
+    /// instead of storing a preference for files that do not exist.
+    pub(super) async fn set_certificate_serving_repo(
+        &self,
+        tenant_id: i64,
+        certificate_id: &str,
+        enabled: bool,
+    ) -> DeployServiceResult<bool> {
+        let result = sqlx::query(
+            "UPDATE deploy_certificate_archive a
+                SET enabled = $3, updated_at = NOW(), version = a.version + 1
+               FROM deploy_certificate c
+              WHERE c.id = a.certificate_id
+                AND c.tenant_id = $1
+                AND c.uuid = $2
+                AND c.deleted_at IS NULL
+                -- The served version only: a superseded row's switch is history,
+                -- and flipping it would change nothing the edge reads.
+                AND a.certificate_version_id = c.current_version_id",
+        )
+        .bind(tenant_id)
+        .bind(certificate_id)
+        .bind(enabled)
+        .execute(&self.pool)
+        .await
+        .map_err(|error| store_error("update deploy_certificate_archive serving", error))?;
+        Ok(result.rows_affected() > 0)
+    }
+
+    /// Reads the organization and acting user that own a certificate's folders.
+    ///
+    /// Both are nullable on the row and both are meaningful when absent: a
+    /// certificate created without an organization belongs to the tenant as a
+    /// whole, and one created by automation has no acting user. Either way the
+    /// folder chain records a reserved segment rather than guessing.
+    pub(super) async fn certificate_archive_ownership_repo(
+        &self,
+        tenant_id: i64,
+        certificate_id: &str,
+    ) -> DeployServiceResult<CertificateArchiveOwnership> {
+        let row = sqlx::query(
+            "SELECT organization_id::text AS organization_id, created_by
+               FROM deploy_certificate
+              WHERE tenant_id = $1 AND uuid = $2 AND deleted_at IS NULL",
+        )
+        .bind(tenant_id)
+        .bind(certificate_id)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(|error| store_error("read deploy_certificate archive ownership", error))?;
+        let Some(row) = row else {
+            return Err(DeployServiceError::not_found("certificate not found"));
+        };
+        Ok(CertificateArchiveOwnership {
+            organization_id: row
+                .try_get::<Option<String>, _>("organization_id")
+                .unwrap_or(None)
+                .filter(|value| !value.trim().is_empty()),
+            actor_id: row
+                .try_get::<Option<String>, _>("created_by")
+                .unwrap_or(None)
+                .filter(|value| !value.trim().is_empty()),
+        })
+    }
+
     pub(super) async fn claim_due_certificate_archive_repo(
         &self,
         now: &str,
@@ -1399,6 +1539,8 @@ impl DeployRepository {
                     v.issuer, v.subject, v.key_algorithm, v.not_before, v.not_after,
                     v.serial_sha256, v.fingerprint_sha256, v.spki_sha256, v.chain_sha256,
                     o.uuid AS order_uuid,
+                    c.organization_id::text AS organization_id,
+                    c.created_by AS actor_id,
                     COALESCE((
                         SELECT jsonb_agg(ci.hostname_ascii ORDER BY ci.position)
                           FROM deploy_certificate_identifier ci
@@ -1467,6 +1609,14 @@ impl DeployRepository {
             not_after: required_datetime(&details, "not_after")?,
             order_uuid: details.try_get("order_uuid").unwrap_or_default(),
             identifiers,
+            organization_id: details
+                .try_get::<Option<String>, _>("organization_id")
+                .unwrap_or(None)
+                .filter(|value| !value.trim().is_empty()),
+            actor_id: details
+                .try_get::<Option<String>, _>("actor_id")
+                .unwrap_or(None)
+                .filter(|value| !value.trim().is_empty()),
             attempt_count: row.try_get("attempt_count").unwrap_or(0),
         }))
     }
@@ -1488,6 +1638,9 @@ impl DeployRepository {
                     drive_folder_node_id = $4,
                     drive_manifest_node_id = $5,
                     manifest_sha256 = $6,
+                    -- Archiving a version is what publishes it, so it starts
+                    -- serving. An operator's later `off` overwrites this.
+                    enabled = TRUE,
                     next_attempt_at = NULL,
                     last_error_code = NULL,
                     updated_at = NOW(),

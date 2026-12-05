@@ -1031,9 +1031,18 @@ impl DeployAppApi for DeployService {
         .await
     }
 
-    /// Creates one record through the Zone's cloud account and joins it to the
-    /// stored snapshot. Validated before the vendor is asked; an owner already
-    /// carrying the zone suffix is refused where the apex is in hand.
+    /// Stores one record, then publishes it through the Zone's cloud account
+    /// when one is bound.
+    ///
+    /// **Storage comes first and does not depend on a provider.** A zone with no
+    /// cloud account yet — the common state while an operator is still setting
+    /// the domain up — used to reject the create outright with 40001, losing the
+    /// record the operator had just typed. The durable row is the valuable
+    /// thing, so it is written first, `UNVERIFIED`, and publication is a second,
+    /// best-effort step whose failure is reported on the row rather than by
+    /// discarding the record. The explicit verify operation
+    /// (`domain_zones.dns_records.verify`) is what later proves the record
+    /// actually resolves.
     async fn create_domain_zone_dns_record(
         &self,
         context: &DeployAppRequestContext,
@@ -1041,52 +1050,25 @@ impl DeployAppApi for DeployService {
         request: &sdkwork_deploy_contract::CreateDomainDnsRecordRequest,
     ) -> DeployServiceResult<sdkwork_deploy_contract::DomainDnsRecordResponse> {
         let tenant_id = Self::require_tenant(context)?;
-        let (resolved, write) = crate::domain_dns_records::resolve_zone_write_context(
+        crate::domain_dns_records::create_zone_dns_record(
             &self.repository,
             &self.certificate_dns01,
             tenant_id,
             context.ownership_reach(),
             zone_id,
+            request,
         )
-        .await?;
-        let change =
-            crate::domain_dns_records::normalize_dns_record_change(request, &write.zone_apex)?;
-        let record = resolved
-            .presenter
-            .create_record(&resolved.zone_apex, &change)
-            .await
-            .map_err(crate::domain_dns_records::map_dns_sync_error)?;
-        let hostname_assets = self
-            .repository
-            .list_domain_hostname_assets(tenant_id, context.ownership_reach(), zone_id)
-            .await?;
-        self.repository
-            .insert_domain_zone_dns_record(
-                tenant_id,
-                context.ownership_reach(),
-                zone_id,
-                &crate::repository::DomainDnsRecordUpsert {
-                    record_name: record.record_name.clone(),
-                    record_type: record.record_type.clone(),
-                    record_value: record.record_value.clone(),
-                    ttl_seconds: record
-                        .ttl_seconds
-                        .and_then(|value| i32::try_from(value).ok()),
-                    priority: record.priority.and_then(|value| i32::try_from(value).ok()),
-                    record_line: record.record_line.clone(),
-                    domain_id: crate::domain_dns_records::matched_domain(
-                        &hostname_assets,
-                        &record.record_name,
-                    ),
-                    dns_provider: write.provider,
-                    provider_account_id: write.provider_account_id,
-                    provider_record_ref: record.provider_record_ref.clone(),
-                },
-            )
-            .await
+        .await
     }
 
-    /// Replaces one record on the provider, then in the stored row.
+    /// Replaces one stored record, and the provider's copy when one is bound.
+    ///
+    /// Mirrors the create ordering: the stored row is the durable artifact, so
+    /// an edit of a record that was stored while no provider was bound must
+    /// succeed and simply stay unpublished. A bound provider that refuses still
+    /// leaves the edit stored and marks the row `MISMATCHED`, because the
+    /// operator's correction is the fixable part and losing it would be worse
+    /// than an unapplied publish.
     async fn update_domain_zone_dns_record(
         &self,
         context: &DeployAppRequestContext,
@@ -1095,62 +1077,23 @@ impl DeployAppApi for DeployService {
         request: &sdkwork_deploy_contract::UpdateDomainDnsRecordRequest,
     ) -> DeployServiceResult<sdkwork_deploy_contract::DomainDnsRecordResponse> {
         let tenant_id = Self::require_tenant(context)?;
-        let (resolved, write) = crate::domain_dns_records::resolve_zone_write_context(
+        crate::domain_dns_records::update_zone_dns_record(
             &self.repository,
             &self.certificate_dns01,
             tenant_id,
             context.ownership_reach(),
             zone_id,
+            record_id,
+            request,
         )
-        .await?;
-        let record_ref = self
-            .repository
-            .domain_zone_dns_record_ref(tenant_id, context.ownership_reach(), zone_id, record_id)
-            .await?
-            .ok_or_else(|| {
-                sdkwork_deploy_contract::DeployServiceError::NotFound(
-                    "dns record not found".to_string(),
-                )
-            })?;
-        let change =
-            crate::domain_dns_records::normalize_dns_record_change(request, &write.zone_apex)?;
-        let record = resolved
-            .presenter
-            .update_record(&resolved.zone_apex, &record_ref, &change)
-            .await
-            .map_err(crate::domain_dns_records::map_dns_sync_error)?;
-        let hostname_assets = self
-            .repository
-            .list_domain_hostname_assets(tenant_id, context.ownership_reach(), zone_id)
-            .await?;
-        self.repository
-            .update_domain_zone_dns_record(
-                tenant_id,
-                context.ownership_reach(),
-                zone_id,
-                record_id,
-                &crate::repository::DomainDnsRecordUpsert {
-                    record_name: record.record_name.clone(),
-                    record_type: record.record_type.clone(),
-                    record_value: record.record_value.clone(),
-                    ttl_seconds: record
-                        .ttl_seconds
-                        .and_then(|value| i32::try_from(value).ok()),
-                    priority: record.priority.and_then(|value| i32::try_from(value).ok()),
-                    record_line: record.record_line.clone(),
-                    domain_id: crate::domain_dns_records::matched_domain(
-                        &hostname_assets,
-                        &record.record_name,
-                    ),
-                    dns_provider: write.provider,
-                    provider_account_id: write.provider_account_id,
-                    provider_record_ref: record.provider_record_ref.clone(),
-                },
-            )
-            .await
+        .await
     }
 
-    /// Deletes one record on the provider and removes the stored row.
+    /// Removes one stored record, and the provider's copy when one is bound.
+    ///
+    /// A record stored while no provider was bound must still be deletable —
+    /// otherwise the fix for "I created it before configuring DNS" is a manual
+    /// database delete.
     async fn delete_domain_zone_dns_record(
         &self,
         context: &DeployAppRequestContext,
@@ -1158,36 +1101,57 @@ impl DeployAppApi for DeployService {
         record_id: &str,
     ) -> DeployServiceResult<()> {
         let tenant_id = Self::require_tenant(context)?;
-        let (resolved, _write) = crate::domain_dns_records::resolve_zone_write_context(
-            &self.repository,
-            &self.certificate_dns01,
-            tenant_id,
-            context.ownership_reach(),
-            zone_id,
-        )
-        .await?;
-        let record_ref = self
-            .repository
-            .domain_zone_dns_record_ref(tenant_id, context.ownership_reach(), zone_id, record_id)
+        // The provider half is best-effort for a record that was never
+        // published: there is nothing to delete there, and refusing would leave
+        // the stored row undeletable.
+        if let Some(resolved) = self
+            .certificate_dns01
+            .resolve(crate::certificate_issuance::CertificateDns01Selector {
+                tenant_id,
+                certificate_provider_account_id: None,
+                hostname: &self
+                    .repository
+                    .domain_zone_dns_sync_target(tenant_id, context.ownership_reach(), zone_id)
+                    .await?
+                    .ok_or_else(|| {
+                        sdkwork_deploy_contract::DeployServiceError::NotFound(
+                            "domain zone not found".to_string(),
+                        )
+                    })?
+                    .apex_hostname,
+            })
             .await?
-            .ok_or_else(|| {
-                sdkwork_deploy_contract::DeployServiceError::NotFound(
-                    "dns record not found".to_string(),
+        {
+            if let Some(record_ref) = self
+                .repository
+                .domain_zone_dns_record_ref(
+                    tenant_id,
+                    context.ownership_reach(),
+                    zone_id,
+                    record_id,
                 )
-            })?;
-        resolved
-            .presenter
-            .delete_record(&resolved.zone_apex, &record_ref)
-            .await
-            .map_err(crate::domain_dns_records::map_dns_sync_error)?;
+                .await?
+            {
+                resolved
+                    .presenter
+                    .delete_record(&resolved.zone_apex, &record_ref)
+                    .await
+                    .map_err(crate::domain_dns_records::map_dns_sync_error)?;
+            }
+        }
         self.repository
             .delete_domain_zone_dns_record(tenant_id, context.ownership_reach(), zone_id, record_id)
             .await
     }
 
-    /// Pauses one record (暂停解析) or resumes it — the provider first, the
-    /// stored row second, so a failed provider call never leaves the page
-    /// claiming a state the vendor did not accept.
+    /// Pauses one record (暂停解析) or resumes it — the provider first when one
+    /// is bound, the stored row second, so a failed provider call never leaves
+    /// the page claiming a state the vendor did not accept.
+    ///
+    /// A record stored with no provider gets its stored state flipped without a
+    /// vendor round trip: there is nothing at the vendor to pause, and the
+    /// alternative — refusing — would leave a stored record that cannot be
+    /// paused at all.
     async fn set_domain_zone_dns_record_status(
         &self,
         context: &DeployAppRequestContext,
@@ -1196,28 +1160,44 @@ impl DeployAppApi for DeployService {
         request: &sdkwork_deploy_contract::DomainDnsRecordStatusRequest,
     ) -> DeployServiceResult<sdkwork_deploy_contract::DomainDnsRecordResponse> {
         let tenant_id = Self::require_tenant(context)?;
-        let (resolved, _write) = crate::domain_dns_records::resolve_zone_write_context(
-            &self.repository,
-            &self.certificate_dns01,
-            tenant_id,
-            context.ownership_reach(),
-            zone_id,
-        )
-        .await?;
-        let record_ref = self
+        let target = self
             .repository
-            .domain_zone_dns_record_ref(tenant_id, context.ownership_reach(), zone_id, record_id)
+            .domain_zone_dns_sync_target(tenant_id, context.ownership_reach(), zone_id)
             .await?
             .ok_or_else(|| {
                 sdkwork_deploy_contract::DeployServiceError::NotFound(
-                    "dns record not found".to_string(),
+                    "domain zone not found".to_string(),
                 )
             })?;
-        resolved
-            .presenter
-            .set_record_status(&resolved.zone_apex, &record_ref, request.enabled)
-            .await
-            .map_err(crate::domain_dns_records::map_dns_sync_error)?;
+        if let Some(resolved) = self
+            .certificate_dns01
+            .resolve(crate::certificate_issuance::CertificateDns01Selector {
+                tenant_id,
+                certificate_provider_account_id: target.provider_account_id.as_deref(),
+                hostname: &target.apex_hostname,
+            })
+            .await?
+        {
+            let record_ref = self
+                .repository
+                .domain_zone_dns_record_ref(
+                    tenant_id,
+                    context.ownership_reach(),
+                    zone_id,
+                    record_id,
+                )
+                .await?
+                .ok_or_else(|| {
+                    sdkwork_deploy_contract::DeployServiceError::NotFound(
+                        "dns record not found".to_string(),
+                    )
+                })?;
+            resolved
+                .presenter
+                .set_record_status(&resolved.zone_apex, &record_ref, request.enabled)
+                .await
+                .map_err(crate::domain_dns_records::map_dns_sync_error)?;
+        }
         self.repository
             .set_domain_zone_dns_record_status(
                 tenant_id,
@@ -1225,6 +1205,58 @@ impl DeployAppApi for DeployService {
                 zone_id,
                 record_id,
                 request.enabled,
+            )
+            .await
+    }
+
+    /// Asks public DNS whether one stored record actually answers, and stores
+    /// the answer on the row.
+    ///
+    /// Deliberately needs no cloud account: the question "does this name resolve
+    /// for everyone else" is answered by a resolver, not by the provider's API.
+    /// That is what makes the button meaningful for a record stored before any
+    /// provider was bound — the exact case that has no other explanation.
+    ///
+    /// A resolver failure is stored as `UNREACHABLE`, never as `MISMATCHED`:
+    /// a network problem is not evidence that the record is wrong.
+    async fn verify_domain_zone_dns_record(
+        &self,
+        context: &DeployAppRequestContext,
+        zone_id: &str,
+        record_id: &str,
+    ) -> DeployServiceResult<sdkwork_deploy_contract::DomainDnsRecordResponse> {
+        let tenant_id = Self::require_tenant(context)?;
+        let record = self
+            .repository
+            .retrieve_domain_zone_dns_record(
+                tenant_id,
+                context.ownership_reach(),
+                zone_id,
+                record_id,
+            )
+            .await?;
+        let outcome = self
+            .dns_record_verifier
+            .verify_record(
+                &crate::domain_dns_verification::DnsRecordVerificationTarget {
+                    record_name: record.record_name.clone(),
+                    record_type: record.record_type.clone(),
+                    record_value: record.record_value.clone(),
+                },
+            )
+            .await?;
+        let message = outcome
+            .message
+            .as_deref()
+            .map(crate::domain_dns_verification::clamp_verification_message);
+        self.repository
+            .set_domain_zone_dns_record_verification(
+                tenant_id,
+                context.ownership_reach(),
+                zone_id,
+                record_id,
+                &outcome.status,
+                message.as_deref(),
             )
             .await
     }
@@ -1831,7 +1863,10 @@ impl DeployAppApi for DeployService {
         // unrelated setup step and destroy an intent the tenant has already
         // expressed. The row stays `PENDING`, visibly not issued, and asking again
         // once the account exists is what turns it into work.
-        match self.request_first_certificate_order(tenant_id, &certificate).await {
+        match self
+            .request_first_certificate_order(tenant_id, &certificate)
+            .await
+        {
             Ok(()) => Ok(certificate),
             Err(error) if Self::is_missing_acme_account(&error) => {
                 tracing::warn!(
@@ -1944,6 +1979,24 @@ impl DeployAppApi for DeployService {
         let tenant_id = Self::require_tenant(context)?;
         self.repository
             .update_certificate(tenant_id, certificate_id, request)
+            .await
+    }
+
+    async fn update_certificate_activation(
+        &self,
+        context: &DeployAppRequestContext,
+        certificate_id: &str,
+        request: &sdkwork_deploy_contract::UpdateCertificateActivationRequest,
+    ) -> DeployServiceResult<sdkwork_deploy_contract::CertificateActivationResponse> {
+        let tenant_id = Self::require_tenant(context)?;
+        // The actor is recorded in `state.json`, so an operator reading the Drive
+        // folder can tell who turned the certificate on or off. A service
+        // principal (no actor id) is named as such rather than left blank.
+        let actor = match context.actor_id {
+            Some(actor_id) if actor_id > 0 => format!("user:{actor_id}"),
+            _ => "principal:unknown".to_owned(),
+        };
+        self.set_certificate_activation(tenant_id, certificate_id, request.enabled, &actor)
             .await
     }
 

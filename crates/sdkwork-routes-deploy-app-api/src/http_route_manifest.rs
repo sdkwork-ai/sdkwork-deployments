@@ -136,6 +136,12 @@ const HTTP_ROUTES: &[HttpRoute] = &[
         "domainZones.dnsRecords.status.update",
     ).with_required_permission("deploy.domainZones.write").with_idempotent(true),
     HttpRoute::dual_token(
+        HttpMethod::Post,
+        "/app/v3/api/domain_zones/{zoneId}/dns_records/{recordId}/verify",
+        "domain",
+        "domainZones.dnsRecords.verify",
+    ).with_required_permission("deploy.domainZones.write").with_idempotent(true),
+    HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/cloud_accounts",
         "domain",
@@ -200,6 +206,12 @@ const HTTP_ROUTES: &[HttpRoute] = &[
         "/app/v3/api/certificates/{certificateId}/refresh",
         "certificate",
         "certificates.refresh",
+    ).with_required_permission("deploy.certificates.write"),
+    HttpRoute::dual_token(
+        HttpMethod::Patch,
+        "/app/v3/api/certificates/{certificateId}/activation",
+        "certificate",
+        "certificates.activation.update",
     ).with_required_permission("deploy.certificates.write"),
     HttpRoute::dual_token(
         HttpMethod::Get,

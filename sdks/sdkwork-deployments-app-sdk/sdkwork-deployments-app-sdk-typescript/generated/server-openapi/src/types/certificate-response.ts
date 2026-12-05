@@ -31,6 +31,8 @@ export interface CertificateResponse {
   lastRenewalAt?: string;
   /** Consecutive failed renewal attempts, reset to zero by a success. Exposed because the retry backoff hides repetition from the schedule: without it a certificate failing every day is indistinguishable from one that has never been tried. */
   renewalFailureCount: number;
+  /** 边缘是否正在用该证书解析其域名/IP。它来自运维控制的开关（Drive 中的 `state.json`），而不是由状态推导：一张 `ACTIVE` 证书可以同时被撤出解析， 用状态推断会让控制台声称域名有证书，而实际上握手会失败。缺省表示当前 API 未对该证书建模该开关，按“正在提供”处理。 */
+  enabled?: boolean;
   /** Whether this certificate's issued material has been archived to Drive. `NONE` means never issued and never attempted (the default, so a row written before the archive feature existed reads honestly); `PENDING` and `STORING` are queued and uploading; `ARCHIVED` means the material is in Drive and `archiveSpaceId`/`archiveFolderNodeId` name where; `FAILED` is the state `certificates.archive.retry` exists for; and `SKIPPED` means archiving is switched off on this deployment, which is a security-adjacent setting and must not read as a failure. */
   archiveStatus: 'NONE' | 'PENDING' | 'STORING' | 'ARCHIVED' | 'FAILED' | 'SKIPPED';
   /** Drive space holding the archived certificate material. An opaque string, not a numeric id. Present only once the archive row names one. */

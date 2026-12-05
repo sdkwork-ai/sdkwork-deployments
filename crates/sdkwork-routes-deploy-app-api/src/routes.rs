@@ -2,7 +2,7 @@ use axum::{
     extract::{Path, Query, State},
     http::{header, HeaderMap, HeaderValue},
     response::Response,
-    routing::{get, post, put},
+    routing::{get, patch, post, put},
     Extension, Json, Router,
 };
 use sdkwork_deploy_contract::{
@@ -12,8 +12,8 @@ use sdkwork_deploy_contract::{
     CreateEnvVariableRequest, CreateHealthCheckRequest, DeployAppApi, DeployAppRequestContext,
     DomainDnsRecordStatusRequest, EnsureDomainHostnameClaimsRequest, ListCloudAccountsQuery,
     ListDomainDnsRecordsQuery, ListDomainZonesQuery, UpdateAppCompositionRequest,
-    UpdateCertificateRequest, UpdateDomainDnsRecordRequest, UpdateDomainHostnameRequest,
-    UpdateDomainZoneRequest,
+    UpdateCertificateActivationRequest, UpdateCertificateRequest, UpdateDomainDnsRecordRequest,
+    UpdateDomainHostnameRequest, UpdateDomainZoneRequest,
 };
 use sdkwork_routes_deploy_common::{
     envelope, finish_api_json, finish_created_api_json, finish_no_content, ok_json, service_result,
@@ -100,6 +100,10 @@ pub fn build_domain_management_router() -> Router<AppState> {
             axum::routing::patch(set_domain_zone_dns_record_status),
         )
         .route(
+            paths::DOMAIN_ZONE_DNS_RECORD_VERIFY,
+            post(verify_domain_zone_dns_record),
+        )
+        .route(
             paths::DOMAIN_ZONE_VERIFICATION_FILES,
             get(list_domain_zone_verification_files).post(create_domain_zone_verification_file),
         )
@@ -139,6 +143,10 @@ pub fn build_certificate_management_router() -> Router<AppState> {
         )
         .route(paths::CERTIFICATE_RENEW, post(renew_certificate))
         .route(paths::CERTIFICATE_REFRESH, post(refresh_certificate))
+        .route(
+            paths::CERTIFICATE_ACTIVATION,
+            patch(update_certificate_activation),
+        )
         .route(
             paths::CERTIFICATE_CHALLENGES,
             get(list_certificate_challenges),
@@ -584,6 +592,33 @@ async fn set_domain_zone_dns_record_status(
             let item = state
                 .api
                 .set_domain_zone_dns_record_status(&context, &zone_id, &record_id, &request)
+                .await?;
+            ok_json(envelope::resource(item))
+        }
+        .await,
+    )
+}
+
+/// Asks public DNS whether one stored record actually answers.
+///
+/// A command rather than a read: it has a side effect (the row's verification
+/// state and timestamp are stored), and it deliberately does not require a
+/// cloud account — a zone with no bound provider can still have its stored
+/// record checked against the public DNS, which is exactly the case where the
+/// operator most needs the answer.
+async fn verify_domain_zone_dns_record(
+    ctx: WebRequestContext,
+    State(state): State<AppState>,
+    context: Option<Extension<DeployAppRequestContext>>,
+    Path((zone_id, record_id)): Path<(String, String)>,
+) -> Response {
+    finish_api_json(
+        &ctx,
+        async {
+            let context = require_app_context(context)?;
+            let item = state
+                .api
+                .verify_domain_zone_dns_record(&context, &zone_id, &record_id)
                 .await?;
             ok_json(envelope::resource(item))
         }
@@ -1092,6 +1127,32 @@ async fn update_certificate(
             let item = state
                 .api
                 .update_certificate(&context, &certificate_id, &request)
+                .await?;
+            ok_json(envelope::resource(item))
+        }
+        .await,
+    )
+}
+
+/// Turns a certificate's name resolution on or off.
+///
+/// The response is the state that was persisted, not an echo of the request: the
+/// edge obeys what `state.json` says, and a console that rendered the request
+/// would show a switch position nobody stored.
+async fn update_certificate_activation(
+    ctx: WebRequestContext,
+    State(state): State<AppState>,
+    context: Option<Extension<DeployAppRequestContext>>,
+    Path(certificate_id): Path<String>,
+    Json(request): Json<UpdateCertificateActivationRequest>,
+) -> Response {
+    finish_api_json(
+        &ctx,
+        async {
+            let context = require_app_context(context)?;
+            let item = state
+                .api
+                .update_certificate_activation(&context, &certificate_id, &request)
                 .await?;
             ok_json(envelope::resource(item))
         }

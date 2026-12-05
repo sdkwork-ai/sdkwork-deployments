@@ -10,8 +10,14 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use sdkwork_deploy_contract::{DeployServiceError, DeployServiceResult};
 
-use crate::layout::{certificate_folder_name, sha256_hex, version_folder_name};
-use crate::{ArchivedCertificateVersion, CertificateArchiveStore, StoreCertificateVersionArchive};
+use crate::layout::{
+    certificate_folder_name, organization_folder_name, sha256_hex, user_folder_name,
+    version_folder_name,
+};
+use crate::{
+    ArchivedCertificateState, ArchivedCertificateVersion, CertificateArchiveStore,
+    StoreCertificateState, StoreCertificateVersionArchive,
+};
 
 /// One file as the double recorded it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -32,6 +38,11 @@ struct RecordedArchive {
 pub struct MemoryCertificateArchiveStore {
     configured: bool,
     recorded: Arc<Mutex<Vec<RecordedArchive>>>,
+    /// The last `state.json` written per certificate, keyed by its node id.
+    ///
+    /// A map rather than a list because a certificate has exactly one state: a
+    /// second write replaces it, mirroring the real store's idempotency.
+    states: Arc<Mutex<std::collections::HashMap<String, Vec<u8>>>>,
     /// When set, `store_version` fails with this detail, so a test can prove the
     /// caller keeps issuance successful through a Drive outage.
     failure: Option<Arc<String>>,
@@ -75,6 +86,20 @@ impl MemoryCertificateArchiveStore {
             .iter()
             .flat_map(|archive| archive.files.iter().cloned())
             .collect())
+    }
+
+    /// The `state.json` bytes currently recorded for a certificate.
+    ///
+    /// # Errors
+    ///
+    /// [`DeployServiceError::Internal`] if another thread panicked while holding
+    /// the state lock.
+    pub fn state_bytes(&self, certificate_id: &str) -> DeployServiceResult<Option<Vec<u8>>> {
+        let states = self
+            .states
+            .lock()
+            .map_err(|_| DeployServiceError::Internal("certificate state lock poisoned".into()))?;
+        Ok(states.get(&format!("mem-state-{certificate_id}")).cloned())
     }
 
     /// Every archive recorded so far.
@@ -121,9 +146,17 @@ impl CertificateArchiveStore for MemoryCertificateArchiveStore {
                 .map_err(|error| DeployServiceError::Internal(error.to_string()))?;
         let version_folder = version_folder_name(request.version_no, &request.facts.not_after)
             .map_err(|error| DeployServiceError::Internal(error.to_string()))?;
+        // The double mirrors the real folder chain, so a test that asserts on
+        // organization/user separation exercises the same shape the adapter
+        // creates in Drive.
+        let organization_folder = organization_folder_name(request.organization_id.as_deref());
+        let user_folder = user_folder_name(request.actor_id.as_deref());
         let space_id = format!("mem-certificate-space-{}", request.scope.tenant_id);
-        let certificate_folder_node_id = format!("mem-node-{certificate_folder}");
-        let version_folder_node_id = format!("mem-node-{certificate_folder}/{version_folder}");
+        let organization_folder_node_id = format!("mem-node-{organization_folder}");
+        let user_folder_node_id = format!("mem-node-{organization_folder}/{user_folder}");
+        let certificate_folder_node_id =
+            format!("mem-node-{organization_folder}/{user_folder}/{certificate_folder}");
+        let version_folder_node_id = format!("{certificate_folder_node_id}/{version_folder}");
         let mut manifest_node_id = String::new();
         let mut manifest_sha256 = String::new();
         let mut files = Vec::with_capacity(request.files.len());
@@ -148,6 +181,8 @@ impl CertificateArchiveStore for MemoryCertificateArchiveStore {
         }
         let archived = ArchivedCertificateVersion {
             space_id,
+            organization_folder_node_id,
+            user_folder_node_id,
             certificate_folder_node_id,
             version_folder_node_id,
             manifest_node_id,
@@ -175,6 +210,30 @@ impl CertificateArchiveStore for MemoryCertificateArchiveStore {
         });
         Ok(archived)
     }
+
+    async fn store_certificate_state(
+        &self,
+        request: StoreCertificateState,
+    ) -> DeployServiceResult<ArchivedCertificateState> {
+        if let Some(detail) = self.failure.as_deref() {
+            return Err(DeployServiceError::Internal(detail.to_string()));
+        }
+        let content = request.state.to_json_bytes().map_err(|error| {
+            DeployServiceError::Internal(format!("serialize certificate state: {error}"))
+        })?;
+        let state_node_id = format!("mem-state-{}", request.certificate_id);
+        // One state per certificate: toggling twice replaces it, so the edge can
+        // never read two contradictory answers.
+        let mut states = self
+            .states
+            .lock()
+            .map_err(|_| DeployServiceError::Internal("certificate state lock poisoned".into()))?;
+        states.insert(state_node_id.clone(), content.clone());
+        Ok(ArchivedCertificateState {
+            state_node_id,
+            state_sha256: sha256_hex(&content),
+        })
+    }
 }
 
 #[cfg(test)]
@@ -182,7 +241,7 @@ mod tests {
     use sdkwork_deploy_certificate_material::MaterialKind;
 
     use super::*;
-    use crate::bundle_policy::public_bundle_files;
+    use crate::bundle_policy::archive_bundle_files;
     use crate::layout::ArchiveBundleKind;
     use crate::CertificateArchiveScope;
 
@@ -196,16 +255,18 @@ mod tests {
                 },
             )
             .collect::<Vec<_>>();
-        let files = public_bundle_files(ArchiveBundleKind::Public, &files, b"{}\n").expect("plan");
+        let files = archive_bundle_files(ArchiveBundleKind::Full, &files, b"{}\n").expect("plan");
         StoreCertificateVersionArchive {
             scope: CertificateArchiveScope { tenant_id: 7 },
-            bundle_kind: ArchiveBundleKind::Public,
+            bundle_kind: ArchiveBundleKind::Full,
             cert_name: "example.com".to_owned(),
             certificate_id: "3f7c1a9b-1111-4222-8333-444455556666".to_owned(),
             certificate_version_id: "aa11bb22-cccc-4ddd-8eee-ffff00001111".to_owned(),
             version_no: 2,
             ca_profile: "LETS_ENCRYPT_PRODUCTION".to_owned(),
             order_id: None,
+            organization_id: Some("9".to_owned()),
+            actor_id: Some("1001".to_owned()),
             facts: sdkwork_deploy_certificate_material::CertificateFacts {
                 issuer: "CN=Test CA".to_owned(),
                 subject: "CN=example.com".to_owned(),
@@ -223,9 +284,16 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_store_writes_the_documented_folder_and_never_the_private_key() {
+    async fn a_store_writes_every_file_under_the_owner_folders() {
         let store = MemoryCertificateArchiveStore::configured();
         let archived = store.store_version(request()).await.expect("store");
+        // The owner scope is part of the node path: that is what keeps two
+        // users' certificates of the same name apart inside one tenant space.
+        assert!(archived.organization_folder_node_id.ends_with("org-9"));
+        assert!(archived.user_folder_node_id.ends_with("org-9/user-1001"));
+        assert!(archived
+            .certificate_folder_node_id
+            .ends_with("org-9/user-1001/example.com-3f7c1a9b"));
         assert_eq!(
             archived.certificate_folder_name.as_str(),
             "example.com-3f7c1a9b"
@@ -250,6 +318,7 @@ mod tests {
                 "cert.pem",
                 "chain.pem",
                 "root.pem",
+                "privkey.pem",
                 "fullchain.pem",
                 "manifest.json"
             ]
@@ -263,7 +332,7 @@ mod tests {
         let second = store.store_version(request()).await.expect("second");
         assert_eq!(first, second);
         assert_eq!(store.archived_versions().expect("versions").len(), 1);
-        assert_eq!(store.files().expect("files").len(), 5);
+        assert_eq!(store.files().expect("files").len(), 6);
     }
 
     #[tokio::test]

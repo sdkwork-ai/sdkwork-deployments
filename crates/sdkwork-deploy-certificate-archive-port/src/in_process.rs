@@ -53,12 +53,13 @@ use sdkwork_drive_workspace_service::DriveServiceError;
 use sdkwork_utils_rust::to_unix_millis;
 
 use crate::layout::{
-    certificate_folder_name, sha256_hex, version_folder_name, ArchiveBundleKind, ArchiveName,
-    CERTIFICATE_SPACE_NAME, MANIFEST_FILE_NAME,
+    certificate_folder_name, organization_folder_name, sha256_hex, user_folder_name,
+    version_folder_name, ArchiveBundleKind, ArchiveName, CERTIFICATE_SPACE_NAME,
+    MANIFEST_FILE_NAME,
 };
 use crate::{
-    ArchivedCertificateVersion, CertificateArchiveScope, CertificateArchiveStore,
-    StoreCertificateVersionArchive,
+    ArchivedCertificateState, ArchivedCertificateVersion, CertificateArchiveScope,
+    CertificateArchiveStore, StoreCertificateState, StoreCertificateVersionArchive,
 };
 
 /// The Drive space type a tenant's certificate library uses.
@@ -95,6 +96,10 @@ fn map_drive_error(operation: &str, error: DriveServiceError) -> DeployServiceEr
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CertificateArchiveFolders {
     pub space_id: String,
+    pub organization_folder_node_id: String,
+    pub organization_folder_name: ArchiveName,
+    pub user_folder_node_id: String,
+    pub user_folder_name: ArchiveName,
     pub certificate_folder_node_id: String,
     pub certificate_folder_name: ArchiveName,
     pub version_folder_node_id: String,
@@ -116,22 +121,51 @@ pub fn resolve_archive_folders(
     cert_name: &str,
     version_no: i64,
     not_after: &str,
-) -> DeployServiceResult<(ArchiveName, ArchiveName, String, String)> {
+    organization_id: Option<&str>,
+    actor_id: Option<&str>,
+) -> DeployServiceResult<ResolvedArchiveFolders> {
     let certificate_folder = certificate_folder_name(cert_name, certificate_id)
         .map_err(|error| DeployServiceError::validation(error.to_string()))?;
     let version_folder = version_folder_name(version_no, not_after)
         .map_err(|error| DeployServiceError::validation(error.to_string()))?;
-    let certificate_node = format!("cert-segment-{tenant_id}-{}", certificate_folder.as_str());
-    let version_node = format!(
-        "cert-version-{tenant_id}-{}-{version_no}",
+    let organization_folder = organization_folder_name(organization_id);
+    let user_folder = user_folder_name(actor_id);
+    // Every segment of the path appears in every node id it scopes, so two
+    // certificates that differ only by owner can never address the same folder.
+    let owner_scope = format!("{}-{}", organization_folder.as_str(), user_folder.as_str());
+    let organization_node = format!("cert-org-{tenant_id}-{}", organization_folder.as_str());
+    let user_node = format!("cert-user-{tenant_id}-{owner_scope}");
+    let certificate_node = format!(
+        "cert-segment-{tenant_id}-{owner_scope}-{}",
         certificate_folder.as_str()
     );
-    Ok((
+    let version_node = format!(
+        "cert-version-{tenant_id}-{owner_scope}-{}-{version_no}",
+        certificate_folder.as_str()
+    );
+    Ok(ResolvedArchiveFolders {
+        organization_folder,
+        user_folder,
         certificate_folder,
         version_folder,
+        organization_node,
+        user_node,
         certificate_node,
         version_node,
-    ))
+    })
+}
+
+/// The deterministic names and node ids of one version's folder chain.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ResolvedArchiveFolders {
+    pub organization_folder: ArchiveName,
+    pub user_folder: ArchiveName,
+    pub certificate_folder: ArchiveName,
+    pub version_folder: ArchiveName,
+    pub organization_node: String,
+    pub user_node: String,
+    pub certificate_node: String,
+    pub version_node: String,
 }
 
 /// The in-process certificate archive.
@@ -239,19 +273,50 @@ impl InProcessCertificateArchiveStore {
         folder_node_id: &str,
         file: &crate::bundle_policy::ArchiveFileContent,
     ) -> DeployServiceResult<String> {
-        let checksum = sha256_hex(&file.content);
-        let content_length = i64::try_from(file.content.len()).map_err(|_| {
-            DeployServiceError::validation("certificate file is too large to archive")
-        })?;
         let task_id = format!(
             "cert-archive-{}-{}",
             request.certificate_version_id, file.file_name
         );
+        self.put_archive_file(tenant, &task_id, space_id, folder_node_id, file)
+            .await
+    }
+
+    /// Writes one file under an explicit idempotency key.
+    ///
+    /// Separated from [`Self::store_file`] because the state file is keyed by its
+    /// *certificate*, not by a version: toggling one certificate twice must
+    /// replace its state instead of appending a second, contradictory document.
+    async fn store_file_named(
+        &self,
+        tenant: &str,
+        certificate_id: &str,
+        space_id: &str,
+        folder_node_id: &str,
+        file: &crate::bundle_policy::ArchiveFileContent,
+    ) -> DeployServiceResult<String> {
+        let task_id = format!("cert-state-{certificate_id}-{}", file.file_name);
+        self.put_archive_file(tenant, &task_id, space_id, folder_node_id, file)
+            .await
+    }
+
+    /// prepare → put → part → complete for one archive file.
+    async fn put_archive_file(
+        &self,
+        tenant: &str,
+        task_id: &str,
+        space_id: &str,
+        folder_node_id: &str,
+        file: &crate::bundle_policy::ArchiveFileContent,
+    ) -> DeployServiceResult<String> {
+        let checksum = sha256_hex(&file.content);
+        let content_length = i64::try_from(file.content.len()).map_err(|_| {
+            DeployServiceError::validation("certificate file is too large to archive")
+        })?;
         let service = DriveUploaderService::new(SqlUploaderStore::new(self.pool.clone()));
         let prepared = service
             .prepare_upload(PrepareUploaderUploadCommand {
                 id: sdkwork_database_id::uuid_v4(),
-                task_id,
+                task_id: task_id.to_owned(),
                 tenant_id: tenant.to_owned(),
                 organization_id: None,
                 actor: UploaderActor::System {
@@ -259,7 +324,10 @@ impl InProcessCertificateArchiveStore {
                 },
                 app_id: CERTIFICATE_UPLOAD_APP_ID.to_owned(),
                 app_resource_type: "certificate_version".to_owned(),
-                app_resource_id: request.certificate_version_id.clone(),
+                // The task id already names the resource this file belongs to
+                // (a version for a bundle file, a certificate for its state), so
+                // it is the honest value here for both callers.
+                app_resource_id: task_id.to_owned(),
                 scene: Some(CERTIFICATE_UPLOAD_SCENE.to_owned()),
                 source: Some("deploy.certificate".to_owned()),
                 upload_profile_code: "document".to_owned(),
@@ -370,29 +438,51 @@ impl CertificateArchiveStore for InProcessCertificateArchiveStore {
         &self,
         request: StoreCertificateVersionArchive,
     ) -> DeployServiceResult<ArchivedCertificateVersion> {
-        if request.bundle_kind != ArchiveBundleKind::Public {
+        if request.bundle_kind != ArchiveBundleKind::Full {
             return Err(DeployServiceError::validation(
                 crate::bundle_policy::private_key_refusal_detail(),
             ));
         }
         let CertificateArchiveScope { tenant_id } = request.scope;
         let tenant = tenant_id.to_string();
-        let (certificate_folder, version_folder, certificate_node, version_node) =
-            resolve_archive_folders(
-                tenant_id,
-                &request.certificate_id,
-                &request.cert_name,
-                request.version_no,
-                &request.facts.not_after,
-            )?;
+        let folders = resolve_archive_folders(
+            tenant_id,
+            &request.certificate_id,
+            &request.cert_name,
+            request.version_no,
+            &request.facts.not_after,
+            request.organization_id.as_deref(),
+            request.actor_id.as_deref(),
+        )?;
         let space_id = self.ensure_space(&tenant).await?;
-        let certificate_folder_node_id = self
+        // Organization and user are separate folder levels so one tenant's
+        // certificates do not share one flat directory: isolation has to be
+        // visible in the tree an ACL is granted against, not only in a row.
+        let organization_folder_node_id = self
             .ensure_folder(
                 &tenant,
                 &space_id,
                 None,
-                &certificate_node,
-                &certificate_folder,
+                &folders.organization_node,
+                &folders.organization_folder,
+            )
+            .await?;
+        let user_folder_node_id = self
+            .ensure_folder(
+                &tenant,
+                &space_id,
+                Some(&organization_folder_node_id),
+                &folders.user_node,
+                &folders.user_folder,
+            )
+            .await?;
+        let certificate_folder_node_id = self
+            .ensure_folder(
+                &tenant,
+                &space_id,
+                Some(&user_folder_node_id),
+                &folders.certificate_node,
+                &folders.certificate_folder,
             )
             .await?;
         let version_folder_node_id = self
@@ -400,8 +490,8 @@ impl CertificateArchiveStore for InProcessCertificateArchiveStore {
                 &tenant,
                 &space_id,
                 Some(&certificate_folder_node_id),
-                &version_node,
-                &version_folder,
+                &folders.version_node,
+                &folders.version_folder,
             )
             .await?;
 
@@ -423,12 +513,89 @@ impl CertificateArchiveStore for InProcessCertificateArchiveStore {
         }
         Ok(ArchivedCertificateVersion {
             space_id,
+            organization_folder_node_id,
+            user_folder_node_id,
             certificate_folder_node_id,
             version_folder_node_id,
             manifest_node_id,
             manifest_sha256,
-            certificate_folder_name: certificate_folder,
-            version_folder_name: version_folder,
+            certificate_folder_name: folders.certificate_folder,
+            version_folder_name: folders.version_folder,
+        })
+    }
+
+    async fn store_certificate_state(
+        &self,
+        request: StoreCertificateState,
+    ) -> DeployServiceResult<ArchivedCertificateState> {
+        let CertificateArchiveScope { tenant_id } = request.scope;
+        let tenant = tenant_id.to_string();
+        let certificate_folder =
+            certificate_folder_name(&request.cert_name, &request.certificate_id)
+                .map_err(|error| DeployServiceError::validation(error.to_string()))?;
+        let organization_folder = organization_folder_name(request.organization_id.as_deref());
+        let user_folder = user_folder_name(request.actor_id.as_deref());
+        let owner_scope = format!("{}-{}", organization_folder.as_str(), user_folder.as_str());
+        let organization_node = format!("cert-org-{tenant_id}-{}", organization_folder.as_str());
+        let user_node = format!("cert-user-{tenant_id}-{owner_scope}");
+        let certificate_node = format!(
+            "cert-segment-{tenant_id}-{owner_scope}-{}",
+            certificate_folder.as_str()
+        );
+        let content = request.state.to_json_bytes().map_err(|error| {
+            DeployServiceError::Internal(format!(
+                "serialize certificate archive state failed: {error}"
+            ))
+        })?;
+        let space_id = self.ensure_space(&tenant).await?;
+        // The folder chain is created the same way `store_version` creates it, so
+        // a certificate switched on before its first version was archived still
+        // lands in the folder its versions will use.
+        let organization_folder_node_id = self
+            .ensure_folder(
+                &tenant,
+                &space_id,
+                None,
+                &organization_node,
+                &organization_folder,
+            )
+            .await?;
+        let user_folder_node_id = self
+            .ensure_folder(
+                &tenant,
+                &space_id,
+                Some(&organization_folder_node_id),
+                &user_node,
+                &user_folder,
+            )
+            .await?;
+        let certificate_folder_node_id = self
+            .ensure_folder(
+                &tenant,
+                &space_id,
+                Some(&user_folder_node_id),
+                &certificate_node,
+                &certificate_folder,
+            )
+            .await?;
+        let sha256 = sha256_hex(&content);
+        let file = crate::bundle_policy::ArchiveFileContent {
+            file_name: crate::layout::STATE_FILE_NAME.to_owned(),
+            content,
+            media_type: crate::layout::STATE_MEDIA_TYPE.to_owned(),
+        };
+        let state_node_id = self
+            .store_file_named(
+                &tenant,
+                &request.certificate_id,
+                &space_id,
+                &certificate_folder_node_id,
+                &file,
+            )
+            .await?;
+        Ok(ArchivedCertificateState {
+            state_node_id,
+            state_sha256: sha256,
         })
     }
 }
@@ -468,6 +635,8 @@ mod tests {
             "example.com",
             2,
             "2027-02-22T09:00:00Z",
+            Some("9"),
+            Some("377816760880988160"),
         )
         .expect("first");
         let second = resolve_archive_folders(
@@ -476,13 +645,26 @@ mod tests {
             "example.com",
             2,
             "2027-02-22T09:00:00Z",
+            Some("9"),
+            Some("377816760880988160"),
         )
         .expect("second");
         assert_eq!(first, second);
-        assert_eq!(first.0.as_str(), "example.com-3f7c1a9b");
-        assert_eq!(first.1.as_str(), "v2-2027-02-22T09-00-00Z");
-        assert_eq!(first.2, "cert-segment-7-example.com-3f7c1a9b");
-        assert_eq!(first.3, "cert-version-7-example.com-3f7c1a9b-2");
+        assert_eq!(first.organization_folder.as_str(), "org-9");
+        assert_eq!(first.user_folder.as_str(), "user-377816760880988160");
+        assert_eq!(first.certificate_folder.as_str(), "example.com-3f7c1a9b");
+        assert_eq!(first.version_folder.as_str(), "v2-2027-02-22T09-00-00Z");
+        // Every node id carries the owner scope, so two users' certificates of
+        // the same name can never address one folder.
+        assert_eq!(
+            first.certificate_node,
+            "cert-segment-7-org-9-user-377816760880988160-example.com-3f7c1a9b"
+        );
+        assert_eq!(
+            first.version_node,
+            "cert-version-7-org-9-user-377816760880988160-example.com-3f7c1a9b-2"
+        );
+        assert_eq!(first.organization_node, "cert-org-7-org-9");
     }
 
     #[test]
@@ -493,6 +675,8 @@ mod tests {
             "example.com",
             1,
             "2027-02-22T09:00:00Z",
+            None,
+            None,
         )
         .expect("v1");
         let v2 = resolve_archive_folders(
@@ -501,17 +685,91 @@ mod tests {
             "example.com",
             2,
             "2027-05-22T09:00:00Z",
+            None,
+            None,
         )
         .expect("v2");
-        assert_eq!(v1.2, v2.2, "one certificate folder per certificate");
-        assert_ne!(v1.3, v2.3, "one version folder per version");
-        assert_ne!(v1.1, v2.1);
+        assert_eq!(
+            v1.certificate_node, v2.certificate_node,
+            "one certificate folder per certificate"
+        );
+        assert_ne!(
+            v1.version_node, v2.version_node,
+            "one version folder per version"
+        );
+        assert_ne!(v1.version_folder, v2.version_folder);
+    }
+
+    #[test]
+    fn two_users_and_two_organizations_never_share_a_folder() {
+        // The isolation requirement, asserted where it is enforced: the folder
+        // chain itself. Without the owner scope both users would resolve the same
+        // certificate folder and one would silently write into the other's space.
+        let alice = resolve_archive_folders(
+            7,
+            "3f7c1a9b-1111-4222-8333-444455556666",
+            "example.com",
+            1,
+            "2027-02-22T09:00:00Z",
+            Some("9"),
+            Some("1001"),
+        )
+        .expect("alice");
+        let bob = resolve_archive_folders(
+            7,
+            "3f7c1a9b-1111-4222-8333-444455556666",
+            "example.com",
+            1,
+            "2027-02-22T09:00:00Z",
+            Some("9"),
+            Some("1002"),
+        )
+        .expect("bob");
+        let other_org = resolve_archive_folders(
+            7,
+            "3f7c1a9b-1111-4222-8333-444455556666",
+            "example.com",
+            1,
+            "2027-02-22T09:00:00Z",
+            Some("10"),
+            Some("1001"),
+        )
+        .expect("other org");
+        assert_ne!(alice.user_folder, bob.user_folder);
+        assert_ne!(alice.certificate_node, bob.certificate_node);
+        assert_ne!(alice.organization_folder, other_org.organization_folder);
+        assert_ne!(alice.user_node, other_org.user_node);
+        assert_ne!(alice.certificate_node, other_org.certificate_node);
+    }
+
+    #[test]
+    fn automation_lands_under_the_system_segments() {
+        let automated = resolve_archive_folders(
+            7,
+            "3f7c1a9b-1111-4222-8333-444455556666",
+            "example.com",
+            1,
+            "2027-02-22T09:00:00Z",
+            None,
+            None,
+        )
+        .expect("automation");
+        assert_eq!(automated.organization_folder.as_str(), "org-_none");
+        assert_eq!(automated.user_folder.as_str(), "user-_system");
     }
 
     #[test]
     fn an_unusable_identity_is_a_validation_error_not_a_folder_invented() {
-        let error = resolve_archive_folders(7, "abc", "example.com", 1, "2027-02-22T09:00:00Z")
-            .expect_err("must refuse");
+        let error = resolve_archive_folders(
+            7,
+            "abc",
+            "example.com",
+            1,
+            "2027-02-22T09:00:00Z",
+            None,
+            None,
+        )
+        .expect_err("must refuse");
         assert!(matches!(error, DeployServiceError::Validation(_)));
         let error = resolve_archive_folders(
             7,
@@ -519,6 +777,8 @@ mod tests {
             "example.com",
             1,
             "later",
+            None,
+            None,
         )
         .expect_err("must refuse");
         assert!(matches!(error, DeployServiceError::Validation(_)));

@@ -1,7 +1,7 @@
 import { appApiPath } from './paths';
 import type { ApiRequestOptions, HttpClient } from '../http/client';
 
-import type { CertificateArchiveRetryResult, CertificateArtifactResponse, CertificateChallengePresentationList, CertificateChallengeReleaseResult, CertificateRenewalResponse, CertificateResponse, CreateCertificateRequest, PageInfo, UpdateCertificateRequest } from '../types';
+import type { CertificateActivationResponse, CertificateArchiveRetryResult, CertificateArtifactResponse, CertificateChallengePresentationList, CertificateChallengeReleaseResult, CertificateRenewalResponse, CertificateResponse, CreateCertificateRequest, PageInfo, UpdateCertificateActivationRequest, UpdateCertificateRequest } from '../types';
 
 
 export interface CertificateArchiveRetryParams {
@@ -54,6 +54,20 @@ export class CertificateChallengesApi {
       {}
     );
     return this.client.request<CertificateChallengeReleaseResult>(appApiPath(`/certificates/${serializePathParameter(certificateId, { name: 'certificateId', style: 'simple', explode: false })}/challenge/verify`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'POST' as any, ...(requestHeaders !== undefined ? { headers: requestHeaders } : {}), sdkworkUnwrapKind: 'item' });
+  }
+}
+
+export class CertificateActivationApi {
+  private client: HttpClient;
+
+  constructor(client: HttpClient) {
+    this.client = client;
+  }
+
+
+/** 开启或关闭证书的域名解析 */
+  async update(certificateId: string, body: UpdateCertificateActivationRequest, requestOptions?: ApiRequestOptions): Promise<CertificateActivationResponse> {
+    return this.client.request<CertificateActivationResponse>(appApiPath(`/certificates/${serializePathParameter(certificateId, { name: 'certificateId', style: 'simple', explode: false })}/activation`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'PATCH' as any, body, contentType: 'application/json', sdkworkUnwrapKind: 'item' });
   }
 }
 
@@ -111,6 +125,7 @@ export class CertificateApi {
   private client: HttpClient;
   public readonly artifacts: CertificateArtifactsApi;
   public readonly renewals: CertificateRenewalsApi;
+  public readonly activation: CertificateActivationApi;
   public readonly challenges: CertificateChallengesApi;
   public readonly archive: CertificateArchiveApi;
 
@@ -118,6 +133,7 @@ export class CertificateApi {
     this.client = client;
     this.artifacts = new CertificateArtifactsApi(client);
     this.renewals = new CertificateRenewalsApi(client);
+    this.activation = new CertificateActivationApi(client);
     this.challenges = new CertificateChallengesApi(client);
     this.archive = new CertificateArchiveApi(client);
   }

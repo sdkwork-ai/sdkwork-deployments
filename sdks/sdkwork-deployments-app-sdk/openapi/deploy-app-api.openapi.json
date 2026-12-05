@@ -1365,7 +1365,7 @@
       "post": {
         "operationId": "domainZones.dnsRecords.create",
         "summary": "Create a resolution record through the Zone's cloud account",
-        "description": "Validates the change (type in the managed set, owner in the DNS label alphabet, value parsed per type) and writes it through the Zone's cloud account, then joins the vendor's answer to the stored snapshot. The owner is the zone-relative 主机记录 (`@`, `www`, `*`); an owner already carrying the zone suffix is refused before the vendor is asked.",
+        "description": "Validates the change (type in the managed set, owner in the DNS label alphabet, value parsed per type) and **stores the record first**. Storage never depends on a provider: a zone with no cloud account bound — the state every zone starts in — still gets its record created, so an operator never loses input to a configuration gap. The record is then published through the Zone's cloud account when one resolves.\nThe response is always the stored row. Its `verificationStatus` says what happened: `UNVERIFIED` when the record was stored (whether or not a provider accepted it), and `MISMATCHED` with `verificationMessage` when a bound provider refused the publish — the record is kept so the operator can fix and retry. The owner is the zone-relative 主机记录 (`@`, `www`, `*`); an owner already carrying the zone suffix is refused before anything is written.",
         "tags": [
           "domain"
         ],
@@ -1897,6 +1897,93 @@
           },
           "422": {
             "description": "校验错误",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "x-sdkwork-api-surface": "app-api",
+        "x-sdkwork-owner": "sdkwork-deploy",
+        "x-sdkwork-api-authority": "sdkwork-deploy-app-api",
+        "x-sdkwork-request-context": "WebRequestContext",
+        "x-sdkwork-auth-mode": "dual-token",
+        "x-sdkwork-permission": "deploy.domainZones.write"
+      }
+    },
+    "/app/v3/api/domain_zones/{zoneId}/dns_records/{recordId}/verify": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/DomainZoneIdParam"
+        },
+        {
+          "name": "recordId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "domainZones.dnsRecords.verify",
+        "summary": "Ask public DNS whether a stored resolution record answers",
+        "description": "Stores the outcome on the row and returns it as `verificationStatus`. The check reads public DNS, not the provider API, so it needs no cloud account: a record stored while its zone had no provider bound can still be verified, which is exactly when the answer matters most.\n`VERIFIED` means a resolver returned the record's own value. `MISMATCHED` means it answered authoritatively without that value — usually propagation delay, and the reason is in `verificationMessage`. `UNREACHABLE` means no resolver could be asked, which is deliberately kept apart from `MISMATCHED` because a network failure is not evidence that the record is wrong.",
+        "tags": [
+          "domain"
+        ],
+        "security": [
+          {
+            "AuthToken": [],
+            "AccessToken": []
+          }
+        ],
+        "x-sdkwork-idempotent": true,
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKeyParam"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Verification completed and its outcome stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SdkWorkApiResponse"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "required": [
+                            "item"
+                          ],
+                          "properties": {
+                            "item": {
+                              "$ref": "#/components/schemas/DomainDnsRecordResponse"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "资源不存在",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2866,6 +2953,108 @@
           },
           "404": {
             "description": "资源不存在",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "x-sdkwork-api-surface": "app-api",
+        "x-sdkwork-owner": "sdkwork-deploy",
+        "x-sdkwork-api-authority": "sdkwork-deploy-app-api",
+        "x-sdkwork-request-context": "WebRequestContext",
+        "x-sdkwork-auth-mode": "dual-token"
+      }
+    },
+    "/app/v3/api/certificates/{certificateId}/activation": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/CertificateIdParam"
+        }
+      ],
+      "patch": {
+        "operationId": "certificates.activation.update",
+        "summary": "开启或关闭证书的域名解析",
+        "description": "控制该证书是否参与边缘 TLS 名称解析。关闭后同一域名下若有其它已开启的证书， 将由那一张接管；全部关闭则该域名握手失败，绝不会回落到其它租户的证书。 同一域名存在多张证书时，只可能在已开启的证书之间产生结果，从而让「哪张在用」 由运维意图决定，而不是由到期时间推断。开关状态写入 Drive 中该证书目录下的 `state.json`，边缘按刷新周期读取，无需重启。",
+        "tags": [
+          "certificate"
+        ],
+        "security": [
+          {
+            "AuthToken": [],
+            "AccessToken": []
+          }
+        ],
+        "x-sdkwork-permission": "deploy.certificates.write",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCertificateActivationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SdkWorkApiResponse"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "required": [
+                            "item"
+                          ],
+                          "properties": {
+                            "item": {
+                              "$ref": "#/components/schemas/CertificateActivationResponse"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未认证",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "资源不存在",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "证书尚未签发或该部署未启用归档",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14544,6 +14733,49 @@
           }
         }
       },
+      "UpdateCertificateActivationRequest": {
+        "type": "object",
+        "description": "开启或关闭一张证书的域名解析。",
+        "required": [
+          "enabled"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "`true` 让该证书参与其域名/IP 的解析，`false` 将其撤出解析。关闭后同一 域名若有其它已开启证书则由其接管；全部关闭则握手失败。"
+          }
+        }
+      },
+      "CertificateActivationResponse": {
+        "type": "object",
+        "description": "证书当前的实际开启状态，与 Drive 中的 `state.json` 一致。",
+        "required": [
+          "certificateId",
+          "enabled",
+          "updatedAt",
+          "updatedBy"
+        ],
+        "properties": {
+          "certificateId": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "activeVersionId": {
+            "type": "string",
+            "description": "当前生效的证书版本；缺省表示取最新版本。"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedBy": {
+            "type": "string",
+            "description": "最近一次改动该开关的主体，例如 `user:377816760880988160`。"
+          }
+        }
+      },
       "UpdateTargetResponse": {
         "type": "object",
         "additionalProperties": false,
@@ -18022,7 +18254,8 @@
           "recordStatus",
           "dnsProvider",
           "providerAccountId",
-          "syncedAt"
+          "syncedAt",
+          "verificationStatus"
         ],
         "properties": {
           "id": {
@@ -18093,6 +18326,26 @@
             "type": "string",
             "format": "date-time",
             "description": "该行从服务商读取的时间。"
+          },
+          "verificationStatus": {
+            "type": "string",
+            "enum": [
+              "UNVERIFIED",
+              "VERIFIED",
+              "MISMATCHED",
+              "UNREACHABLE"
+            ],
+            "description": "公共 DNS 验证状态，与 `recordStatus` 是两条独立维度：`recordStatus` 是服务商侧的暂停开关，本字段是外部解析器能否真正解析到该记录。 新建记录为 `UNVERIFIED`；只有 `domainZones.dnsRecords.verify` 会写入其他取值。"
+          },
+          "verifiedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "最近一次公共 DNS 验证时间；从未验证时省略。"
+          },
+          "verificationMessage": {
+            "type": "string",
+            "maxLength": 512,
+            "description": "最近一次验证未通过时解析器返回的原因摘要；通过时省略。"
           }
         }
       },
@@ -18713,6 +18966,14 @@
             "type": "boolean",
             "description": "Whether the operator's release has already been recorded. `true` means the order is queued for CA validation and waiting on the CA, not on the operator."
           },
+          "pendingReason": {
+            "type": "string",
+            "enum": [
+              "NO_ACME_ACCOUNT",
+              "NO_ORDER"
+            ],
+            "description": "Why `items` is empty, when the platform can say so and waiting would not help. `NO_ACME_ACCOUNT` means the tenant has no active CA account, so no order can be opened; `NO_ORDER` means the certificate carries no order at all. Absent means the order simply has not been prepared yet."
+          },
           "items": {
             "type": "array",
             "items": {
@@ -18958,6 +19219,10 @@
           "renewalFailureCount": {
             "type": "integer",
             "description": "Consecutive failed renewal attempts, reset to zero by a success. Exposed because the retry backoff hides repetition from the schedule: without it a certificate failing every day is indistinguishable from one that has never been tried."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "边缘是否正在用该证书解析其域名/IP。它来自运维控制的开关（Drive 中的 `state.json`），而不是由状态推导：一张 `ACTIVE` 证书可以同时被撤出解析， 用状态推断会让控制台声称域名有证书，而实际上握手会失败。缺省表示当前 API 未对该证书建模该开关，按“正在提供”处理。"
           },
           "archiveStatus": {
             "type": "string",

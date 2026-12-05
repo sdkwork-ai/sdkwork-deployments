@@ -244,6 +244,9 @@ CREATE TABLE IF NOT EXISTS deploy_domain_dns_record (
     provider_record_ref VARCHAR(128),
     synced_at       TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
     record_status   VARCHAR(8)    NOT NULL DEFAULT 'ENABLED',
+    verification_status VARCHAR(16) NOT NULL DEFAULT 'UNVERIFIED',
+    verification_at TIMESTAMPTZ,
+    verification_message VARCHAR(512),
     created_by      BIGINT,
     created_at      TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
     updated_at      TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
@@ -255,6 +258,9 @@ CREATE TABLE IF NOT EXISTS deploy_domain_dns_record (
     CONSTRAINT fk_deploy_domain_dns_record_domain FOREIGN KEY (domain_id) REFERENCES deploy_domain(id),
     CONSTRAINT chk_deploy_domain_dns_record_owner CHECK (record_name <> ''),
     CONSTRAINT chk_deploy_domain_dns_record_status CHECK (record_status IN ('ENABLED', 'DISABLED')),
+    CONSTRAINT chk_deploy_domain_dns_record_verification_status CHECK (
+        verification_status IN ('UNVERIFIED', 'VERIFIED', 'MISMATCHED', 'UNREACHABLE')
+    ),
     CONSTRAINT chk_deploy_domain_dns_record_provider_account CHECK (
         provider_account_id ~ '^[A-Za-z0-9][A-Za-z0-9_.:-]{1,127}$'
     )
@@ -263,6 +269,9 @@ CREATE TABLE IF NOT EXISTS deploy_domain_dns_record (
 COMMENT ON TABLE deploy_domain_dns_record IS 'DNS Zone 解析记录同步快照';
 COMMENT ON COLUMN deploy_domain_dns_record.domain_id IS '该记录解析到的 hostname 行；owner 未匹配任何已登记 hostname 时为 NULL';
 COMMENT ON COLUMN deploy_domain_dns_record.record_status IS '服务商侧解析状态快照：ENABLED 或 DISABLED（已暂停）';
+COMMENT ON COLUMN deploy_domain_dns_record.verification_status IS '公共 DNS 验证状态：UNVERIFIED / VERIFIED / MISMATCHED / UNREACHABLE';
+COMMENT ON COLUMN deploy_domain_dns_record.verification_at IS '最近一次公共 DNS 验证时间；从未验证时为 NULL';
+COMMENT ON COLUMN deploy_domain_dns_record.verification_message IS '最近一次验证未通过时解析器返回的原因摘要';
 COMMENT ON COLUMN deploy_domain_dns_record.synced_at IS '本次快照从服务商读取的时间';
 
 CREATE INDEX IF NOT EXISTS idx_deploy_domain_dns_record_zone
@@ -5860,6 +5869,10 @@ CREATE TABLE IF NOT EXISTS deploy_certificate_archive (
     next_attempt_at         TIMESTAMPTZ,
     last_error_code         VARCHAR(64),
     manifest_sha256         VARCHAR(64),
+    -- Whether the edge serves this version's certificate for its names. NULL
+    -- means "never switched" and reads as serving, so every row that predates the
+    -- switch keeps answering exactly as it did.
+    enabled                 BOOLEAN,
     created_at              TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
     updated_at              TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
     version                 BIGINT       NOT NULL DEFAULT 1,
@@ -7869,3 +7882,44 @@ CREATE UNIQUE INDEX IF NOT EXISTS uk_deploy_deployment_vm_operation
 CREATE UNIQUE INDEX IF NOT EXISTS uk_deploy_deployment_vm_observation_key
     ON deploy_deployment (tenant_id, vm_observation_idempotency_key)
     WHERE vm_observation_idempotency_key IS NOT NULL;
+
+-- folded migration: migrations/postgres/0031_deploy_domain_dns_record_verification.up.sql
+-- sdkwork:migration
+-- id: 0031_deploy_domain_dns_record_verification
+-- engine: postgres
+-- module: deploy
+-- description: Records whether public DNS actually answers with a stored
+--   resolution record. `record_status` says whether the provider paused the
+--   record; this is the outside world's view of the same name, filled by an
+--   explicit check so a record stored before any provider was bound can still
+--   be verified.
+-- reversible: true
+-- rollback: down-migration drops verification_status, verification_at, and verification_message
+-- transactional: true
+-- lock: access-exclusive
+-- lock_timeout: 5s
+-- statement_timeout: 120s
+
+ALTER TABLE deploy_domain_dns_record
+    ADD COLUMN IF NOT EXISTS verification_status VARCHAR(16) NOT NULL DEFAULT 'UNVERIFIED';
+
+ALTER TABLE deploy_domain_dns_record
+    ADD COLUMN IF NOT EXISTS verification_at TIMESTAMPTZ;
+
+ALTER TABLE deploy_domain_dns_record
+    ADD COLUMN IF NOT EXISTS verification_message VARCHAR(512);
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1
+        FROM pg_constraint
+        WHERE conrelid = 'deploy_domain_dns_record'::regclass
+          AND conname = 'chk_deploy_domain_dns_record_verification_status'
+    ) THEN
+        ALTER TABLE deploy_domain_dns_record
+            ADD CONSTRAINT chk_deploy_domain_dns_record_verification_status
+            CHECK (verification_status IN ('UNVERIFIED', 'VERIFIED', 'MISMATCHED', 'UNREACHABLE'));
+    END IF;
+END
+$$;

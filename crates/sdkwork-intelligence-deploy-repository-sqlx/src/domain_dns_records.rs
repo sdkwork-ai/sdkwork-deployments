@@ -15,7 +15,9 @@ use sdkwork_intelligence_deploy_service::{
 };
 use sqlx::{postgres::PgRow, AssertSqlSafe, Row};
 
-use crate::support::{datetime_from_row, new_uuid, next_id, pagination, store_error};
+use crate::support::{
+    datetime_from_row, new_uuid, next_id, optional_datetime_from_row, pagination, store_error,
+};
 use crate::DeployRepository;
 
 /// The owner gate every caller-facing zone query carries; see
@@ -157,6 +159,59 @@ impl DeployRepository {
             .try_get("id")
             .map_err(|error| store_error("map deploy_dns_zone id", error))?;
 
+        // Read the verification states before the replace discards them. A sync
+        // re-reads *provider* inventory; it says nothing about whether public
+        // DNS serves the name, so a sync must not silently reset a record that
+        // was already verified. Only the identity `(owner, type, value)` is
+        // carried: a row whose value changed is a different record and starts
+        // over as unverified.
+        let previous_states = sqlx::query(
+            "SELECT record_name, record_type, record_value,
+                    verification_status, verification_at, verification_message
+             FROM deploy_domain_dns_record
+             WHERE tenant_id = $1 AND zone_id = $2",
+        )
+        .bind(tenant_id)
+        .bind(zone_internal_id)
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(|error| store_error("read deploy_domain_dns_record verification", error))?;
+        let mut carried: std::collections::HashMap<
+            (String, String, String),
+            (
+                String,
+                Option<chrono::DateTime<chrono::Utc>>,
+                Option<String>,
+            ),
+        > = std::collections::HashMap::new();
+        for previous in &previous_states {
+            let key = (
+                previous
+                    .try_get::<String, _>("record_name")
+                    .map_err(|error| store_error("map dns record name", error))?,
+                previous
+                    .try_get::<String, _>("record_type")
+                    .map_err(|error| store_error("map dns record type", error))?,
+                previous
+                    .try_get::<String, _>("record_value")
+                    .map_err(|error| store_error("map dns record value", error))?,
+            );
+            carried.insert(
+                key,
+                (
+                    previous
+                        .try_get::<String, _>("verification_status")
+                        .map_err(|error| store_error("map dns verification status", error))?,
+                    previous
+                        .try_get::<Option<chrono::DateTime<chrono::Utc>>, _>("verification_at")
+                        .map_err(|error| store_error("map dns verification time", error))?,
+                    previous
+                        .try_get::<Option<String>, _>("verification_message")
+                        .map_err(|error| store_error("map dns verification message", error))?,
+                ),
+            );
+        }
+
         // Whole-snapshot replace, not a merge: the truth is what the provider
         // answered at `synced_at`, and stale rows that merely *look* plausible
         // are worse than absent ones.
@@ -170,17 +225,22 @@ impl DeployRepository {
         for row in &snapshot.records {
             let id = next_id(&self.id_generator)?;
             let uuid = new_uuid();
+            let previous = carried.get(&(
+                row.record_name.clone(),
+                row.record_type.clone(),
+                row.record_value.clone(),
+            ));
             sqlx::query(AssertSqlSafe(
                 "INSERT INTO deploy_domain_dns_record (
                     id, uuid, tenant_id, zone_id, domain_id,
                     record_name, record_type, record_value, ttl_seconds, priority,
                     record_line, dns_provider, provider_account_id, provider_record_ref,
-                    synced_at
+                    synced_at, verification_status, verification_at, verification_message
                  ) VALUES (
                     $1, $2, $3, $4, $5,
                     $6, $7, $8, $9, $10,
                     $11, $12, $13, $14,
-                    $15::timestamptz
+                    $15::timestamptz, $16, $17::timestamptz, $18
                  )"
                 .to_string(),
             ))
@@ -199,6 +259,12 @@ impl DeployRepository {
             .bind(&snapshot.provider_account_id)
             .bind(row.provider_record_ref.as_deref())
             .bind(&snapshot.synced_at)
+            .bind(previous.map_or(
+                sdkwork_deploy_contract::dns_verification_status::UNVERIFIED,
+                |state| state.0.as_str(),
+            ))
+            .bind(previous.and_then(|state| state.1))
+            .bind(previous.and_then(|state| state.2.as_deref()))
             .execute(&mut *tx)
             .await
             .map_err(|error| store_error("insert deploy_domain_dns_record", error))?;
@@ -283,7 +349,8 @@ impl DeployRepository {
                     rec.record_value, rec.ttl_seconds, rec.priority, rec.record_line,
                     rec.record_status, rec.dns_provider, rec.provider_account_id,
                     rec.provider_record_ref, d.uuid AS hostname_uuid,
-                    rec.synced_at
+                    rec.synced_at, rec.verification_status, rec.verification_at,
+                    rec.verification_message
              {predicate}
              ORDER BY rec.synced_at DESC, rec.id DESC LIMIT $7 OFFSET $8"
         )))
@@ -346,12 +413,12 @@ impl DeployRepository {
                 id, uuid, tenant_id, zone_id, domain_id,
                 record_name, record_type, record_value, ttl_seconds, priority,
                 record_line, dns_provider, provider_account_id, provider_record_ref,
-                record_status, synced_at
+                record_status, synced_at, verification_status, verification_message
              ) VALUES (
                 $1, $2, $3, $4, $5,
                 $6, $7, $8, $9, $10,
                 $11, $12, $13, $14,
-                'ENABLED', $15::timestamptz
+                'ENABLED', $15::timestamptz, $16, $17
              )"
             .to_string(),
         ))
@@ -373,6 +440,8 @@ impl DeployRepository {
             sdkwork_utils_rust::datetime::now(),
             None,
         ))
+        .bind(&record.verification_status)
+        .bind(record.verification_message.as_deref())
         .execute(&self.pool)
         .await
         .map_err(|error| store_error("insert deploy_domain_dns_record", error))?;
@@ -398,7 +467,9 @@ impl DeployRepository {
              SET record_name = $4, record_type = $5, record_value = $6,
                  ttl_seconds = $7, priority = $8, record_line = $9,
                  domain_id = $10, dns_provider = $11, provider_account_id = $12,
-                 provider_record_ref = $13, updated_at = NOW(), version = version + 1
+                 provider_record_ref = $13, verification_status = $14,
+                 verification_message = $15, verification_at = NULL,
+                 updated_at = NOW(), version = version + 1
              WHERE tenant_id = $1 AND zone_id = $2 AND uuid = $3
                AND deleted_at IS NULL"
                 .to_string(),
@@ -416,6 +487,10 @@ impl DeployRepository {
         .bind(&record.dns_provider)
         .bind(&record.provider_account_id)
         .bind(record.provider_record_ref.as_deref())
+        // An edit changes the owner or the value, so a previous "verified"
+        // cannot carry over: the new pair has not been observed anywhere yet.
+        .bind(&record.verification_status)
+        .bind(record.verification_message.as_deref())
         .execute(&self.pool)
         .await
         .map_err(|error| store_error("update deploy_domain_dns_record", error))?;
@@ -560,7 +635,8 @@ impl DeployRepository {
                     rec.record_value, rec.ttl_seconds, rec.priority, rec.record_line,
                     rec.record_status, rec.dns_provider, rec.provider_account_id,
                     rec.provider_record_ref, d.uuid AS hostname_uuid,
-                    rec.synced_at
+                    rec.synced_at, rec.verification_status, rec.verification_at,
+                    rec.verification_message
              FROM deploy_domain_dns_record rec
              INNER JOIN deploy_dns_zone z ON z.id = rec.zone_id
              LEFT JOIN deploy_domain d ON d.id = rec.domain_id
@@ -576,6 +652,74 @@ impl DeployRepository {
         .ok_or_else(|| DeployServiceError::NotFound("dns record not found".to_string()))?;
         map_dns_record_row(&row)
             .map_err(|error| DeployServiceError::Internal(format!("map dns record: {error}")))
+    }
+
+    /// Loads one stored row under the caller's ownership gate.
+    ///
+    /// The verification check needs the owner and value the operator actually
+    /// saved, which is why this is a gated read rather than a bare lookup by
+    /// uuid: a record must never be verified — or even described — across the
+    /// tenant or ownership boundary.
+    pub(super) async fn retrieve_domain_zone_dns_record_gated_repo(
+        &self,
+        tenant_id: i64,
+        owner: OwnershipReach,
+        zone_id: &str,
+        record_id: &str,
+    ) -> DeployServiceResult<DomainDnsRecordResponse> {
+        let zone_internal_id = self
+            .resolve_gated_zone_internal_id(tenant_id, owner, zone_id)
+            .await?;
+        self.retrieve_domain_zone_dns_record_repo(tenant_id, zone_internal_id, record_id)
+            .await
+    }
+
+    /// Stores one verification outcome and reads the row back.
+    ///
+    /// `verification_at` is set by the store rather than passed in, so the
+    /// timestamp is the database's own clock and cannot disagree with the
+    /// rows a page later sorts by.
+    pub(super) async fn set_domain_zone_dns_record_verification_repo(
+        &self,
+        tenant_id: i64,
+        owner: OwnershipReach,
+        zone_id: &str,
+        record_id: &str,
+        verification_status: &str,
+        verification_message: Option<&str>,
+    ) -> DeployServiceResult<DomainDnsRecordResponse> {
+        if !sdkwork_deploy_contract::dns_verification_status::ALL.contains(&verification_status) {
+            return Err(DeployServiceError::Internal(format!(
+                "unknown dns verification status `{verification_status}`"
+            )));
+        }
+        let zone_internal_id = self
+            .resolve_gated_zone_internal_id(tenant_id, owner, zone_id)
+            .await?;
+        let result = sqlx::query(
+            "UPDATE deploy_domain_dns_record
+             SET verification_status = $4,
+                 verification_message = $5,
+                 verification_at = NOW(),
+                 updated_at = NOW(), version = version + 1
+             WHERE tenant_id = $1 AND zone_id = $2 AND uuid = $3
+               AND deleted_at IS NULL",
+        )
+        .bind(tenant_id)
+        .bind(zone_internal_id)
+        .bind(record_id)
+        .bind(verification_status)
+        .bind(verification_message)
+        .execute(&self.pool)
+        .await
+        .map_err(|error| store_error("verify deploy_domain_dns_record", error))?;
+        if result.rows_affected() == 0 {
+            return Err(DeployServiceError::NotFound(
+                "dns record not found".to_string(),
+            ));
+        }
+        self.retrieve_domain_zone_dns_record_repo(tenant_id, zone_internal_id, record_id)
+            .await
     }
 }
 
@@ -608,5 +752,8 @@ fn map_dns_record_row(row: &PgRow) -> Result<DomainDnsRecordResponse, sqlx::Erro
         provider_account_id: row.try_get("provider_account_id")?,
         provider_record_ref: row.try_get("provider_record_ref")?,
         synced_at: datetime_from_row(row, "synced_at")?,
+        verification_status: row.try_get("verification_status")?,
+        verified_at: optional_datetime_from_row(row, "verification_at")?,
+        verification_message: row.try_get("verification_message")?,
     })
 }

@@ -869,6 +869,76 @@ async fn the_archive_is_refused_before_issuance() {
     assert_eq!(orders, 1, "creation must request exactly one order");
 }
 
+/// An empty TXT list has to say why it is empty.
+///
+/// This is the production failure this test pins: a MANUAL certificate created
+/// while the tenant had no CA account ends up with no order at all, so the
+/// challenge list legitimately returns `items: []`. Reported bare, that empty
+/// list reads as "the worker is about to prepare the record" — the operator
+/// waits for a record no worker will ever produce. The reason tells them what to
+/// do instead, and it names the CA account before the missing order because
+/// restoring the account is what makes the order possible.
+#[tokio::test]
+#[ignore = "requires SDKWORK_DATABASE_TEST_POSTGRES_URL"]
+async fn an_empty_presentation_explains_that_no_account_exists() {
+    let ca = Arc::new(ScriptedCa::new(vec![DOMAIN.to_owned()]));
+    let inspector = Arc::new(ScriptedInspector::visible());
+    let (service, repository, pool) = fresh_service(ca, inspector).await;
+
+    // The tenant has no account yet: the creation is accepted as an intent and
+    // no order is opened, which is exactly what production recorded.
+    sqlx::query("DELETE FROM deploy_acme_account WHERE tenant_id = $1")
+        .bind(TENANT_ID)
+        .execute(&pool)
+        .await
+        .expect("remove the tenant's account");
+    let certificate = service
+        .create_certificate(
+            &console_context(),
+            "no-account-create",
+            &single_domain_request(DOMAIN),
+        )
+        .await
+        .expect("an accepted intent must not fail because an account is missing");
+    let orders: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM deploy_certificate_order o
+           JOIN deploy_certificate c ON c.id = o.certificate_id WHERE c.uuid = $1",
+    )
+    .bind(&certificate.id)
+    .fetch_one(&pool)
+    .await
+    .expect("count the certificate's orders");
+    assert_eq!(orders, 0, "no account means no order may be invented");
+
+    let presentation = repository
+        .list_certificate_presentations(TENANT_ID, &certificate.id)
+        .await
+        .expect("the console must be able to read the presentation");
+    assert_eq!(presentation.presentation_mode, "MANUAL");
+    assert!(
+        presentation.items.is_empty(),
+        "with no order there is no record to show"
+    );
+    assert_eq!(
+        presentation.pending_reason.as_deref(),
+        Some("NO_ACME_ACCOUNT"),
+        "an empty list must name the missing account, not read as 'preparing'"
+    );
+
+    // Once the account exists the reason changes to the order that was never
+    // opened, which is what "renew" retries.
+    seed_acme_account(&repository).await;
+    let presentation = repository
+        .list_certificate_presentations(TENANT_ID, &certificate.id)
+        .await
+        .expect("re-read the presentation");
+    assert_eq!(
+        presentation.pending_reason.as_deref(),
+        Some("NO_ORDER"),
+        "with an account the remaining blocker is the missing order"
+    );
+}
+
 /// The TXT configuration the console shows is computable without the CA.
 ///
 /// This test is the answer to "can I see the exact record before touching DNS?":
@@ -900,6 +970,7 @@ fn dns_configuration_is_derivable_without_a_ca() {
     let presentation = CertificateChallengePresentationList {
         presentation_mode: "MANUAL".to_owned(),
         presentation_released: false,
+        pending_reason: None,
         items: vec![
             sdkwork_deploy_contract::CertificateChallengePresentationResponse {
                 identifier: DOMAIN.to_owned(),

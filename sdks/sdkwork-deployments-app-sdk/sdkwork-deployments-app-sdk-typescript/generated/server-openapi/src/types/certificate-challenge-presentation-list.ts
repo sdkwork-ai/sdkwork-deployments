@@ -6,5 +6,7 @@ export interface CertificateChallengePresentationList {
   presentationMode: 'MANAGED' | 'MANUAL';
   /** Whether the operator's release has already been recorded. `true` means the order is queued for CA validation and waiting on the CA, not on the operator. */
   presentationReleased: boolean;
+  /** Why `items` is empty, when the platform can say so and waiting would not help. `NO_ACME_ACCOUNT` means the tenant has no active CA account, so no order can be opened; `NO_ORDER` means the certificate carries no order at all. Absent means the order simply has not been prepared yet. */
+  pendingReason?: 'NO_ACME_ACCOUNT' | 'NO_ORDER';
   items: CertificateChallengePresentationResponse[];
 }

@@ -829,6 +829,23 @@ pub trait DeployAppApi: Send + Sync {
         ))
     }
 
+    /// Asks public DNS whether one stored record actually answers, and stores
+    /// the result on the row.
+    ///
+    /// Needs no cloud account: the question is what a resolver outside the zone
+    /// sees, which is what makes it meaningful for a record stored before any
+    /// provider was bound.
+    async fn verify_domain_zone_dns_record(
+        &self,
+        _context: &DeployAppRequestContext,
+        _zone_id: &str,
+        _record_id: &str,
+    ) -> DeployServiceResult<DomainDnsRecordResponse> {
+        Err(crate::DeployServiceError::Internal(
+            "domain dns record verify API is not implemented".to_owned(),
+        ))
+    }
+
     /// Declares whatever is missing from `request.hostnames` and advances each
     /// one's ownership proof once, so a certificate order can be submitted in a
     /// single round trip instead of `N` declarations plus `N` checks.
@@ -1216,6 +1233,23 @@ pub trait DeployAppApi: Send + Sync {
     ) -> DeployServiceResult<CertificateResponse> {
         Err(crate::DeployServiceError::Internal(
             "certificate update API is not implemented".to_owned(),
+        ))
+    }
+
+    /// Turns a certificate's name resolution on or off.
+    ///
+    /// This is the switch that makes several certificates for one name
+    /// tractable: the edge serves only the enabled ones. It is a command rather
+    /// than an update because it changes what the data plane obeys, not the
+    /// certificate's own settings.
+    async fn update_certificate_activation(
+        &self,
+        _context: &DeployAppRequestContext,
+        _certificate_id: &str,
+        _request: &UpdateCertificateActivationRequest,
+    ) -> DeployServiceResult<CertificateActivationResponse> {
+        Err(crate::DeployServiceError::Internal(
+            "certificate activation API is not implemented".to_owned(),
         ))
     }
 

@@ -12,6 +12,9 @@ pub const DOMAIN_ZONE_DNS_RECORDS: &str = "/app/v3/api/domain_zones/{zoneId}/dns
 pub const DOMAIN_ZONE_DNS_RECORD: &str = "/app/v3/api/domain_zones/{zoneId}/dns_records/{recordId}";
 pub const DOMAIN_ZONE_DNS_RECORD_STATUS: &str =
     "/app/v3/api/domain_zones/{zoneId}/dns_records/{recordId}/status";
+/// Asks public DNS whether one stored resolution record actually answers.
+pub const DOMAIN_ZONE_DNS_RECORD_VERIFY: &str =
+    "/app/v3/api/domain_zones/{zoneId}/dns_records/{recordId}/verify";
 
 /// Domain-ownership verification files registered on a zone.
 ///
@@ -76,6 +79,8 @@ pub const CERTIFICATE_ARTIFACT: &str = "/app/v3/api/certificates/{certificateId}
 pub const CERTIFICATE_RENEW: &str = "/app/v3/api/certificates/{certificateId}/renew";
 /// Explicit "re-read current state" command. Does not request a new version.
 pub const CERTIFICATE_REFRESH: &str = "/app/v3/api/certificates/{certificateId}/refresh";
+/// Turns the certificate's name resolution on or off in the data plane.
+pub const CERTIFICATE_ACTIVATION: &str = "/app/v3/api/certificates/{certificateId}/activation";
 /// Manual DNS-01 instructions of the certificate's current order.
 pub const CERTIFICATE_CHALLENGES: &str = "/app/v3/api/certificates/{certificateId}/challenges";
 /// Releases a parked manual presentation so the worker validates it.
