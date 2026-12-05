@@ -1329,6 +1329,16 @@ pub struct CertificateResponse {
     )]
     pub archive_folder_node_id: Option<String>,
     pub status: String,
+    /// When the certificate was revoked, and why.
+    ///
+    /// The list hides revoked rows by default, so without these two the only way to
+    /// answer "was this revoked, when, and why" is a database query — which is not an
+    /// answer a customer-facing product can give. Present only for a revoked
+    /// certificate; the two are written together.
+    #[serde(rename = "revokedAt", skip_serializing_if = "Option::is_none")]
+    pub revoked_at: Option<String>,
+    #[serde(rename = "revocationReason", skip_serializing_if = "Option::is_none")]
+    pub revocation_reason: Option<String>,
     #[serde(rename = "createdAt")]
     pub created_at: String,
     #[serde(rename = "updatedAt")]

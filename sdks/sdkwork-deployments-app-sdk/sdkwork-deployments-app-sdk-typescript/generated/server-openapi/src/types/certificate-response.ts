@@ -39,6 +39,10 @@ export interface CertificateResponse {
   archiveSpaceId?: string;
   /** Drive folder node holding the archived certificate material. An opaque string, not a numeric id. */
   archiveFolderNodeId?: string;
+  /** 吊销时间。主列表按设计隐藏已吊销的证书，因此不提供该字段就无法回答 「这张证书是否被吊销、何时」。与 `revocationReason` 成对写入。 */
+  revokedAt?: string;
+  /** 吊销原因，会作为 reason code 转给颁发机构。封闭集合：刻意不含 `UNSPECIFIED`（引擎无法发送），并包含 `AFFILIATION_CHANGED`。 */
+  revocationReason?: 'KEY_COMPROMISE' | 'AFFILIATION_CHANGED' | 'SUPERSEDED' | 'CESSATION_OF_OPERATION' | 'PRIVILEGE_WITHDRAWN';
   createdAt: string;
   updatedAt: string;
   version: string;

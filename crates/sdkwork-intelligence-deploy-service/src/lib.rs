@@ -75,9 +75,9 @@ pub use certificate_dns::{build_dns01_presenter, DeployDnsProviderCredential};
 pub use certificate_dns_account::AccountBackedDns01PresenterResolver;
 pub use certificate_issuance::{
     resolve_challenge_type, CertificateDns01Context, CertificateDns01PresenterPort,
-    CertificateDns01Selector, CertificateIssuancePort, CertificateIssuanceRequest,
-    CertificateOrderBatchResult, PreparedCertificateChallenge, PreparedCertificateOrder,
-    UnconfiguredCertificateDns01Presenter,
+    CertificateDns01Selector, CertificateIssuanceEnvironment, CertificateIssuancePort,
+    CertificateIssuanceRequest, CertificateOrderBatchResult, PreparedCertificateChallenge,
+    PreparedCertificateOrder, UnconfiguredCertificateDns01Presenter,
 };
 pub use certificate_material::{seal_issued_material, DeclaredCertificateEvidence};
 pub use certificate_renewal::{

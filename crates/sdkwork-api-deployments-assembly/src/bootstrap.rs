@@ -48,9 +48,8 @@ pub async fn assemble_api_router_with_pool(pool: DatabasePool) -> Result<ApiAsse
     // worker binary, so the issuance loop is started here. Split deployments run
     // the binary and never reach this call; the `OnceLock` inside makes a second
     // start a no-op either way.
-    let _ = crate::certificate_worker_bootstrap::spawn_in_process_certificate_worker(
-        service.clone(),
-    );
+    let _ =
+        crate::certificate_worker_bootstrap::spawn_in_process_certificate_worker(service.clone());
     assemble_business_routes_with_service(service).await
 }
 

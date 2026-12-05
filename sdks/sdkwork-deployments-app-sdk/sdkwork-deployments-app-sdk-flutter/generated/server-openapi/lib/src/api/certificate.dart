@@ -110,6 +110,93 @@ class CertificateApi {
     })();
   }
 
+  /// 列出租户的证书颁发机构账号
+  Future<AcmeAccountsListResponse?> acmeAccountsList([int? page, int? pageSize]) async {
+    final query = buildQueryString([
+      QueryParameterSpec('page', page, 'form', true, false, null),
+      QueryParameterSpec('page_size', pageSize, 'form', true, false, null)
+    ]);
+    final response = await _client.get(ApiPaths.appendQueryString(ApiPaths.appPath('/acme_accounts'), query));
+    return (() {
+      final map = sdkworkResponseAsMap(response);
+      return map == null ? null : AcmeAccountsListResponse.fromJson(map);
+    })();
+  }
+
+  /// 为租户登记一个证书颁发机构账号
+  Future<AcmeAccountsCreateResponse201?> acmeAccountsCreate(CreateAcmeAccountRequest body, String idempotencyKey) async {
+    final requestHeaders = buildRequestHeaders(
+      <String, HeaderParameterSpec>{
+        'Idempotency-Key': HeaderParameterSpec(idempotencyKey, 'simple', false, null),
+      },
+      <String, HeaderParameterSpec>{},
+    );
+    final payload = body.toJson();
+    final response = await _client.post(ApiPaths.appPath('/acme_accounts'), body: payload, headers: requestHeaders, contentType: 'application/json');
+    return (() {
+      final map = sdkworkResponseAsMap(response);
+      return map == null ? null : AcmeAccountsCreateResponse201.fromJson(map);
+    })();
+  }
+
+  /// 列出已吊销的证书
+  Future<CertificatesRevokedListResponse?> certificatesRevokedList([int? page, int? pageSize]) async {
+    final query = buildQueryString([
+      QueryParameterSpec('page', page, 'form', true, false, null),
+      QueryParameterSpec('page_size', pageSize, 'form', true, false, null)
+    ]);
+    final response = await _client.get(ApiPaths.appendQueryString(ApiPaths.appPath('/certificates/revoked'), query));
+    return (() {
+      final map = sdkworkResponseAsMap(response);
+      return map == null ? null : CertificatesRevokedListResponse.fromJson(map);
+    })();
+  }
+
+  /// 在颁发机构吊销证书
+  Future<CertificatesRevokeResponse?> certificatesRevoke(String certificateId, RevokeCertificateRequest body) async {
+    final payload = body.toJson();
+    final response = await _client.post(ApiPaths.appPath('/certificates/${serializePathParameter(certificateId, const PathParameterSpec('certificateId', 'simple', false))}/revoke'), body: payload, contentType: 'application/json');
+    return (() {
+      final map = sdkworkResponseAsMap(response);
+      return map == null ? null : CertificatesRevokeResponse.fromJson(map);
+    })();
+  }
+
+  /// 读取签发引擎实际生效的 CA 配置
+  Future<AcmeAccountEnvironmentRetrieveResponse?> acmeAccountEnvironmentRetrieve() async {
+    final response = await _client.get(ApiPaths.appPath('/acme_account_environment'));
+    return (() {
+      final map = sdkworkResponseAsMap(response);
+      return map == null ? null : AcmeAccountEnvironmentRetrieveResponse.fromJson(map);
+    })();
+  }
+
+  /// 将证书迁到另一个 CA 账号
+  Future<CertificatesAccountUpdateResponse?> certificatesAccountUpdate(String certificateId, RebindCertificateAccountRequest body, String idempotencyKey) async {
+    final requestHeaders = buildRequestHeaders(
+      <String, HeaderParameterSpec>{
+        'Idempotency-Key': HeaderParameterSpec(idempotencyKey, 'simple', false, null),
+      },
+      <String, HeaderParameterSpec>{},
+    );
+    final payload = body.toJson();
+    final response = await _client.patch(ApiPaths.appPath('/certificates/${serializePathParameter(certificateId, const PathParameterSpec('certificateId', 'simple', false))}/account'), body: payload, headers: requestHeaders, contentType: 'application/json');
+    return (() {
+      final map = sdkworkResponseAsMap(response);
+      return map == null ? null : CertificatesAccountUpdateResponse.fromJson(map);
+    })();
+  }
+
+  /// 修改证书颁发机构账号的状态或联系邮箱
+  Future<AcmeAccountsUpdateResponse?> acmeAccountsUpdate(String accountId, UpdateAcmeAccountRequest body) async {
+    final payload = body.toJson();
+    final response = await _client.patch(ApiPaths.appPath('/acme_accounts/${serializePathParameter(accountId, const PathParameterSpec('accountId', 'simple', false))}'), body: payload, contentType: 'application/json');
+    return (() {
+      final map = sdkworkResponseAsMap(response);
+      return map == null ? null : AcmeAccountsUpdateResponse.fromJson(map);
+    })();
+  }
+
   /// 开启或关闭证书的域名解析
   Future<CertificatesActivationUpdateResponse?> certificatesActivationUpdate(String certificateId, UpdateCertificateActivationRequest body) async {
     final payload = body.toJson();

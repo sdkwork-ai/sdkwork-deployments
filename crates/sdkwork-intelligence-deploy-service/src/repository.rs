@@ -34,7 +34,7 @@ use sdkwork_deploy_contract::{
     RequestCertificateOrderRequest, ResolvedDeployServer, RetentionRunResponse, RunnerHealthPage,
     ScaffoldCategoryPage, ScaffoldCategoryResponse, ServerPage, ServerResponse,
     SigningIdentityHealthPage, SigningIdentityPage, SigningIdentityResponse, SourceEventPage,
-    SourceEventResponse, SourceRepositoryPage, SourceRepositoryResponse,
+    SourceEventResponse, SourceRepositoryPage, SourceRepositoryResponse, UpdateAcmeAccountRequest,
     UpdateAppDatabaseProfileRequest, UpdateAppEnvironmentRequest, UpdateAppRequest,
     UpdateApplicationScaffoldAdminRequest, UpdateApplicationScaffoldRequest,
     UpdateBuildStateRequest, UpdateDomainZoneRequest, UpdateNginxConfigRequest,
@@ -251,6 +251,13 @@ pub struct CertificateOrderClaim {
     /// without one is still waiting for a human (or, for a renewal nobody can
     /// click, for the worker's own self-check).
     pub presentation_released: bool,
+    /// The ACME directory of the account this order is bound to.
+    ///
+    /// Carried on the claim so issuance can prove the CA it is about to talk to is
+    /// the one the account names. Without it the engine's deployment-wide directory
+    /// silently wins, and a tenant configured for the production CA gets staging
+    /// certificates that the console still labels as production.
+    pub account_directory_url: Option<String>,
 }
 
 /// What one expiry sweep changed.
@@ -799,6 +806,23 @@ pub trait DeployRepositoryPort:
         page: i32,
         page_size: i32,
     ) -> DeployServiceResult<CertificatePage>;
+
+    /// Lists the tenant's revoked certificates, newest revocation first.
+    ///
+    /// Defaulted so a repository double keeps compiling; the concrete adapter overrides
+    /// it. A double that returned an empty page would let a test claim there were no
+    /// revocations when it simply could not answer.
+    async fn list_revoked_certificates(
+        &self,
+        tenant_id: i64,
+        page: i32,
+        page_size: i32,
+    ) -> DeployServiceResult<CertificatePage> {
+        let _ = (tenant_id, page, page_size);
+        Err(DeployServiceError::Internal(
+            "revoked certificate listing is not implemented by this repository".to_owned(),
+        ))
+    }
 
     async fn create_certificate(
         &self,
@@ -1799,6 +1823,72 @@ pub trait DeployRepositoryPort:
         tenant_id: i64,
         request: &CreateAcmeAccountRequest,
     ) -> DeployServiceResult<AcmeAccountResponse>;
+
+    /// Changes an existing CA account instead of recreating it.
+    ///
+    /// Defaulted to "unsupported" so a repository double keeps compiling; the
+    /// concrete adapter overrides it. Refusing by default is deliberate: a double
+    /// that silently accepted the change would let a test claim a status flip that
+    /// the product cannot perform.
+    async fn update_acme_account(
+        &self,
+        tenant_id: i64,
+        account_id: &str,
+        request: &UpdateAcmeAccountRequest,
+    ) -> DeployServiceResult<AcmeAccountResponse> {
+        let _ = (tenant_id, account_id, request);
+        Err(DeployServiceError::Internal(
+            "ACME account updates are not implemented by this repository".to_owned(),
+        ))
+    }
+
+    /// Reads one certificate by id even when it is revoked.
+    ///
+    /// Needed before revoking: the ordinary read hides revoked rows, so without this
+    /// an already-revoked certificate would look absent and the caller would retry the
+    /// revocation against the CA instead of reporting "already revoked".
+    async fn retrieve_certificate_including_revoked(
+        &self,
+        tenant_id: i64,
+        certificate_id: &str,
+    ) -> DeployServiceResult<CertificateResponse> {
+        let _ = (tenant_id, certificate_id);
+        Err(DeployServiceError::Internal(
+            "revoked certificate reads are not implemented by this repository".to_owned(),
+        ))
+    }
+
+    /// Retires a certificate: revoked in the record, out of service at the edge.
+    ///
+    /// Defaulted to "unsupported" so a repository double keeps compiling; a double
+    /// that silently accepted it could report a revocation the CA never heard about.
+    async fn revoke_certificate(
+        &self,
+        tenant_id: i64,
+        certificate_id: &str,
+        reason: &str,
+    ) -> DeployServiceResult<CertificateResponse> {
+        let _ = (tenant_id, certificate_id, reason);
+        Err(DeployServiceError::Internal(
+            "certificate revocation is not implemented by this repository".to_owned(),
+        ))
+    }
+
+    /// Moves a certificate onto another CA account.
+    ///
+    /// Defaulted to "unsupported" for the same reason as [`Self::update_acme_account`]:
+    /// a double that accepted it could report a rebind the product never performed.
+    async fn rebind_certificate_account(
+        &self,
+        tenant_id: i64,
+        certificate_id: &str,
+        target_account_id: &str,
+    ) -> DeployServiceResult<CertificateResponse> {
+        let _ = (tenant_id, certificate_id, target_account_id);
+        Err(DeployServiceError::Internal(
+            "certificate account rebinding is not implemented by this repository".to_owned(),
+        ))
+    }
 
     async fn list_acme_accounts(
         &self,

@@ -39,6 +39,7 @@ use sdkwork_intelligence_deploy_service::{
     UnconfiguredCertificateAuthorityAuthorization, UnconfiguredCertificateDns01Presenter,
 };
 
+mod acme_account_store_db;
 mod certificate_caa;
 mod certificate_issuance;
 mod certificate_presentation;
@@ -46,6 +47,7 @@ mod dns_record_verification;
 mod domain_verification;
 mod verification_file_probe;
 
+pub use acme_account_store_db::DatabaseAcmeAccountStore;
 use certificate_caa::HickoryCaaResolver;
 use certificate_issuance::{certificate_issuance_from_env, EnvDns01PresenterResolver};
 use domain_verification::DnsTxtDomainOwnershipVerifier;
@@ -411,6 +413,9 @@ pub async fn bootstrap_deploy_service_host_with_pool(
     let drive_pool = host_postgres_pool(&pool)?.clone();
     // The IAM installation port also runs in-process on this pool by default.
     let identity_pool = host_postgres_pool(&pool)?.clone();
+    // CA account credentials live in this same schema, keyed by CA directory, so a
+    // replica restart restores the account instead of registering a new one.
+    let acme_account_pool = host_postgres_pool(&pool)?.clone();
     let repository = repository_from_pool(pool).await?;
     let service_repository = repository.clone() as Arc<dyn DeployRepositoryPort>;
     let runtime_repository = repository as Arc<dyn DeployRuntimeAssignmentRepositoryPort>;
@@ -494,7 +499,7 @@ pub async fn bootstrap_deploy_service_host_with_pool(
     // DNS zone (HTTP-01 only, exact names), and it can own a zone while not issuing.
     // Wiring them independently keeps "no DNS provider configured" from reading as
     // "certificates are unsupported here".
-    if let Some(issuance) = certificate_issuance_from_env()? {
+    if let Some(issuance) = certificate_issuance_from_env(&acme_account_pool)? {
         service = service.with_certificate_issuance(issuance);
     }
     // Verifying a stored resolution record asks public DNS, not the provider:

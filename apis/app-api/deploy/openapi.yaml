@@ -1695,6 +1695,428 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
+  /app/v3/api/acme_accounts:
+    get:
+      operationId: acmeAccounts.list
+      summary: 列出租户的证书颁发机构账号
+      description: >-
+        返回该租户已登记的 CA 账号。账户是**租户级**资源，不是用户级：同一租户的
+        所有用户与管理员共用同一个活动账户，因此控制台把它呈现为共享前置条件，
+        而不是「我的账户」。同一 CA profile 至多一个 ACTIVE，避免「哪一行生效」
+        取决于插入顺序。
+      tags:
+      - certificate
+      security:
+      - AuthToken: []
+        AccessToken: []
+      x-sdkwork-permission: deploy.certificates.read
+      parameters:
+      - $ref: '#/components/parameters/PageParam'
+      - $ref: '#/components/parameters/PageSizeParam'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/SdkWorkApiResponse'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      type: object
+                      additionalProperties: false
+                      required:
+                      - items
+                      - pageInfo
+                      properties:
+                        items:
+                          type: array
+                          items:
+                            $ref: '#/components/schemas/AcmeAccountResponse'
+                        pageInfo:
+                          $ref: '#/components/schemas/PageInfo'
+        '401':
+          description: 未认证
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+    post:
+      operationId: acmeAccounts.create
+      summary: 为租户登记一个证书颁发机构账号
+      description: >-
+        登记 CA profile、directory URL、联系邮箱，以及可选的 external account digest。
+        账户密钥材料只保存引用，实际密钥由签发引擎的账号存储按 CA directory 管理。
+
+        同一 CA profile 已有 ACTIVE 账号时返回 409：订单创建按 profile 与更新时间
+        挑选生效账户，若允许并存，生效者将取决于插入顺序——这是运维没有选择、也
+        看不见的歧义。
+      tags:
+      - certificate
+      security:
+      - AuthToken: []
+        AccessToken: []
+      x-sdkwork-permission: deploy.certificates.write
+      x-sdkwork-idempotent: true
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+        description: >-
+          重放请求不会产生第二个账户：该 profile 已有活动账户时一律返回 409 并
+          指明现有账户，因此无论重放与否，一个 profile 至多一个活动账户。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAcmeAccountRequest'
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/SdkWorkApiResponse'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      type: object
+                      required:
+                      - item
+                      properties:
+                        item:
+                          $ref: '#/components/schemas/AcmeAccountResponse'
+        '401':
+          description: 未认证
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: 该 profile 已有活动账户
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /app/v3/api/certificates/revoked:
+    get:
+      operationId: certificates.revoked.list
+      summary: 列出已吊销的证书
+      description: >-
+        主列表按设计隐藏已吊销的记录——它回答的是「本租户正在服务什么」。审计问的是
+        另一个问题：这张证书是否被吊销、何时、为何。没有这个读接口，后者只能查数据库，
+        而这不是一个面对客户的产品可以给出的答案。
+
+        按吊销时间倒序；每条记录带 `revokedAt` 与 `revocationReason`。
+      tags:
+      - certificate
+      security:
+      - AuthToken: []
+        AccessToken: []
+      x-sdkwork-permission: deploy.certificates.read
+      parameters:
+      - $ref: '#/components/parameters/PageParam'
+      - $ref: '#/components/parameters/PageSizeParam'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/SdkWorkApiResponse'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      type: object
+                      additionalProperties: false
+                      required:
+                      - items
+                      - pageInfo
+                      properties:
+                        items:
+                          type: array
+                          items:
+                            $ref: '#/components/schemas/CertificateResponse'
+                        pageInfo:
+                          $ref: '#/components/schemas/PageInfo'
+        '401':
+          description: 未认证
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /app/v3/api/certificates/{certificateId}/revoke:
+    parameters:
+    - name: certificateId
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 64
+    post:
+      operationId: certificates.revoke
+      summary: 在颁发机构吊销证书
+      description: >-
+        先通知 CA，成功后才落库。顺序是设计的一部分：CA 拒绝时不写入任何东西，
+        证书继续服务，运维可以重试或修正原因；反之若先落库，就会出现「库里写着已
+        吊销、CA 从未收到」的状态——它撤下了一张仍然有效的证书，还掩盖了吊销没有
+        发生的事实。
+
+        成功后证书状态变为 `REVOKED`（列表不再显示）、当前版本标记为 `REVOKED`、
+        归档开关置为关闭，边缘据此撤下域名。已吊销的证书再次调用返回 409，避免覆盖
+        原始原因与时间。
+      tags:
+      - certificate
+      security:
+      - AuthToken: []
+        AccessToken: []
+      x-sdkwork-permission: deploy.certificates.write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RevokeCertificateRequest'
+      responses:
+        '200':
+          description: 已吊销
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/SdkWorkApiResponse'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      type: object
+                      required:
+                      - item
+                      properties:
+                        item:
+                          $ref: '#/components/schemas/CertificateResponse'
+        '401':
+          description: 未认证
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: 证书不存在
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: 证书已吊销
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /app/v3/api/acme_account_environment:
+    get:
+      operationId: acmeAccountEnvironment.retrieve
+      summary: 读取签发引擎实际生效的 CA 配置
+      description: >-
+        返回引擎在订单未指明账号时回退使用的 ACME directory，以及 CA 账号凭据是否
+        持久化。两者都是控制台否则只能猜测的事实：猜错的差别就是一张公开可信证书
+        与一张测试证书。
+
+        未在该部署托管签发时为 `deploymentDirectoryUrl` 缺省，表示「没有引擎」，
+        属正常配置而非错误。`accountCredentialsPersisted=false` 表示每次重启都会向
+        CA 注册新账号，消耗其账号创建配额并拆散限流归属。
+      tags:
+      - certificate
+      security:
+      - AuthToken: []
+        AccessToken: []
+      x-sdkwork-permission: deploy.certificates.read
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/SdkWorkApiResponse'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      type: object
+                      required:
+                      - item
+                      properties:
+                        item:
+                          $ref: '#/components/schemas/AcmeAccountEnvironment'
+        '401':
+          description: 未认证
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /app/v3/api/certificates/{certificateId}/account:
+    parameters:
+    - name: certificateId
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 64
+    patch:
+      operationId: certificates.account.update
+      summary: 将证书迁到另一个 CA 账号
+      description: >-
+        证书会记住首次签发所用的账号，账户停用后其续期会明确失败而不是静默换号。
+        没有改绑入口时，唯一出路是删除证书或改数据库——这正是「每个 CA profile 一个
+        活动账号」规则必须配一个逃生口的原因。
+
+        三种情况被拒绝：存在未终结订单（该订单属于旧账号）、目标不是本租户的活动账号、
+        目标与现值相同。改绑同时更新证书的 `caProfile`，使记录与展示保持一致。
+      tags:
+      - certificate
+      security:
+      - AuthToken: []
+        AccessToken: []
+      x-sdkwork-permission: deploy.certificates.write
+      x-sdkwork-idempotent: true
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+        description: 重放不会迁到第二个账号。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RebindCertificateAccountRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/SdkWorkApiResponse'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      type: object
+                      required:
+                      - item
+                      properties:
+                        item:
+                          $ref: '#/components/schemas/CertificateResponse'
+        '401':
+          description: 未认证
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: 证书不存在
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: 存在未终结订单，或目标与现值相同
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /app/v3/api/acme_accounts/{accountId}:
+    parameters:
+    - name: accountId
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 64
+    patch:
+      operationId: acmeAccounts.update
+      summary: 修改证书颁发机构账号的状态或联系邮箱
+      description: >-
+        创建受「每个 CA profile 至多一个 ACTIVE」约束，因此没有修改入口时，
+        选错 profile 或邮箱写错将无法在产品内修正。停用是受支持的退役方式；
+        重新启用会校验同 profile 是否已有其它活动账号，避免出现两个候选。
+        停用被证书固定引用的账号会让这些证书的续期明确失败（而不是静默换号），
+        因此调用方应据此先改绑或重新签发。
+      tags:
+      - certificate
+      security:
+      - AuthToken: []
+        AccessToken: []
+      x-sdkwork-permission: deploy.certificates.write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateAcmeAccountRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/SdkWorkApiResponse'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      type: object
+                      required:
+                      - item
+                      properties:
+                        item:
+                          $ref: '#/components/schemas/AcmeAccountResponse'
+        '401':
+          description: 未认证
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: 账号不存在
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: 同 profile 已有其它活动账号
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
   /app/v3/api/certificates/{certificateId}/activation:
     parameters:
     - $ref: '#/components/parameters/CertificateIdParam'
@@ -8470,6 +8892,135 @@ components:
           enum:
           - RSA
           - ECDSA
+    AcmeAccountResponse:
+      type: object
+      description: 租户的一个证书颁发机构账号。
+      required:
+      - id
+      - tenantId
+      - caProfile
+      - directoryUrl
+      - contactEmail
+      - status
+      - createdAt
+      - updatedAt
+      - version
+      properties:
+        id:
+          type: string
+        tenantId:
+          type: string
+          format: int64
+          pattern: '^-?[0-9]+$'
+          x-sdkwork-int64-string: true
+        caProfile:
+          type: string
+          enum:
+          - LETS_ENCRYPT_STAGING
+          - LETS_ENCRYPT_PRODUCTION
+        directoryUrl:
+          type: string
+          description: 该账号所属 CA 的 ACME directory。
+        contactEmail:
+          type: string
+        externalAccountDigest:
+          type: string
+          description: 需要 EAB 的 CA 所提供的账户摘要；Let's Encrypt 不需要。
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - DISABLED
+          - INVALID
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: string
+          format: int64
+          pattern: '^-?[0-9]+$'
+          x-sdkwork-int64-string: true
+    CreateAcmeAccountRequest:
+      type: object
+      description: 登记一个证书颁发机构账号所需的字段。
+      required:
+      - caProfile
+      - directoryUrl
+      - contactEmail
+      properties:
+        caProfile:
+          type: string
+          enum:
+          - LETS_ENCRYPT_STAGING
+          - LETS_ENCRYPT_PRODUCTION
+        directoryUrl:
+          type: string
+          description: 必须与该 CA profile 的 directory 一致，否则签发出的证书来源与界面声明不符。
+        contactEmail:
+          type: string
+        externalAccountDigest:
+          type: string
+          description: 需要 EAB 的 CA 才填写；Let's Encrypt 留空。
+    RevokeCertificateRequest:
+      type: object
+      description: 吊销证书所需的字段。
+      required:
+      - reason
+      properties:
+        reason:
+          type: string
+          description: >-
+            会作为 reason code 转给 CA 的封闭集合。刻意不含 `UNSPECIFIED`（引擎无法
+            发送），并包含 `AFFILIATION_CHANGED`（引擎可发送）——存下引擎无法映射的
+            原因，会让吊销永远无法完成。
+          enum:
+          - KEY_COMPROMISE
+          - AFFILIATION_CHANGED
+          - SUPERSEDED
+          - CESSATION_OF_OPERATION
+          - PRIVILEGE_WITHDRAWN
+    AcmeAccountEnvironment:
+      type: object
+      description: 签发引擎实际生效的 CA 配置。
+      required:
+      - accountCredentialsPersisted
+      properties:
+        deploymentDirectoryUrl:
+          type: string
+          description: >-
+            订单未指明账号时引擎回退使用的 ACME directory。缺省表示该部署不托管签发。
+        accountCredentialsPersisted:
+          type: boolean
+          description: >-
+            账号凭据是否跨重启保留。`false` 时每次重启都会向 CA 注册新账号。
+    RebindCertificateAccountRequest:
+      type: object
+      description: 把证书迁到另一个 CA 账号。
+      required:
+      - accountId
+      properties:
+        accountId:
+          type: string
+          description: 目标账号的 uuid，必须是本租户的活动账号。
+    UpdateAcmeAccountRequest:
+      type: object
+      description: >-
+        修改一个已有 CA 账号；未提供的字段保持原值。至少提供一项。
+      properties:
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - DISABLED
+          description: >-
+            `DISABLED` 是受支持的退役方式。置为 `ACTIVE` 时，若同 profile 已有其它
+            活动账号则拒绝，避免出现两个候选。
+        contactEmail:
+          type: string
+          description: 更正到期提醒的接收地址，不影响已签发的证书。
     UpdateCertificateActivationRequest:
       type: object
       description: 开启或关闭一张证书的域名解析。
@@ -12218,6 +12769,23 @@ components:
           description: >-
             Drive folder node holding the archived certificate material. An opaque
             string, not a numeric id.
+        revokedAt:
+          type: string
+          format: date-time
+          description: >-
+            吊销时间。主列表按设计隐藏已吊销的证书，因此不提供该字段就无法回答
+            「这张证书是否被吊销、何时」。与 `revocationReason` 成对写入。
+        revocationReason:
+          type: string
+          description: >-
+            吊销原因，会作为 reason code 转给颁发机构。封闭集合：刻意不含
+            `UNSPECIFIED`（引擎无法发送），并包含 `AFFILIATION_CHANGED`。
+          enum:
+          - KEY_COMPROMISE
+          - AFFILIATION_CHANGED
+          - SUPERSEDED
+          - CESSATION_OF_OPERATION
+          - PRIVILEGE_WITHDRAWN
         createdAt:
           type: string
           format: date-time

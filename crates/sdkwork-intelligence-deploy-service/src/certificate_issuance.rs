@@ -68,6 +68,26 @@ pub struct CertificateIssuanceRequest {
     /// path is refused by the engine before an order is created, which is why the
     /// caller must not send one.
     pub dns01: Option<CertificateDns01Context>,
+    /// The ACME directory of the account this order is bound to, when known.
+    ///
+    /// The engine is configured per deployment, so this is what lets issuance
+    /// detect that the account names a different CA than the engine will use.
+    /// `None` means the order carries no account (a legacy order or one whose
+    /// account was deleted) and the engine default applies unchecked.
+    pub ca_directory_url: Option<String>,
+}
+
+/// What an issuance engine is configured to do.
+///
+/// Reported verbatim rather than inferred by the caller: only the engine knows which
+/// CA directory it falls back to, and only the composition layer that built it knows
+/// whether its account credentials are durable.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CertificateIssuanceEnvironment {
+    /// The directory used for an order that names no account.
+    pub default_directory_url: String,
+    /// Whether account credentials survive a process restart.
+    pub credentials_persisted: bool,
 }
 
 /// One challenge response a two-phase order has to present.
@@ -100,6 +120,38 @@ pub struct PreparedCertificateOrder {
 /// one.
 #[async_trait]
 pub trait CertificateIssuancePort: Send + Sync {
+    /// What this engine is configured to do, for the console to report.
+    ///
+    /// Defaulted to `None` so a port that only implements issuance keeps compiling:
+    /// "this engine cannot describe itself" is an honest answer, and the console then
+    /// simply has nothing to say about the deployment default.
+    fn environment(&self) -> Option<CertificateIssuanceEnvironment> {
+        None
+    }
+
+    /// Tells the CA that issued `cert_pem` to revoke it.
+    ///
+    /// `ca_directory_url` selects the authority: a certificate must be revoked at the
+    /// CA that signed it, which is not necessarily the deployment default once a
+    /// tenant may choose its account.
+    ///
+    /// Defaulted to "unsupported" so a port that only issues keeps compiling. The
+    /// caller must treat that as a refusal, never as a successful revocation: a row
+    /// marked revoked whose CA was never told is worse than no revocation at all,
+    /// because it stops anyone from retrying.
+    async fn revoke_certificate(
+        &self,
+        ca_directory_url: Option<&str>,
+        _cert_pem: &str,
+        _reason: &str,
+    ) -> DeployServiceResult<()> {
+        let _ = ca_directory_url;
+        Err(DeployServiceError::validation(
+            "CERTIFICATE_REVOCATION_UNSUPPORTED: this deployment cannot revoke certificates \
+             at its authority",
+        ))
+    }
+
     async fn issue(
         &self,
         request: CertificateIssuanceRequest,
@@ -284,6 +336,7 @@ const MANUAL_PRESENTATION_TTL_HOURS: i64 = 24;
 /// before it reaches an order.
 fn manual_issuance_request(
     certificate: &sdkwork_deploy_contract::CertificateResponse,
+    ca_directory_url: Option<String>,
 ) -> DeployServiceResult<CertificateIssuanceRequest> {
     let zone_apex = certificate
         .identifiers
@@ -303,6 +356,10 @@ fn manual_issuance_request(
             zone_apex,
             provider_account_id: None,
         }),
+        // The manual path proves the same CA the managed path does: the account
+        // names the CA, and a deployment configured for another one must not
+        // quietly sign with it.
+        ca_directory_url,
     })
 }
 
@@ -526,7 +583,7 @@ impl DeployService {
         if !held {
             return Ok(OrderFulfilment::Abandoned);
         }
-        let request = manual_issuance_request(certificate)?;
+        let request = manual_issuance_request(certificate, claim.account_directory_url.clone())?;
         let prepared = issuer.prepare(request).await?;
         self.repository
             .record_certificate_order_external_url(
@@ -663,7 +720,8 @@ impl DeployService {
                     "manual certificate order has no external order url to resume",
                 )
             })?;
-            let request = manual_issuance_request(&certificate)?;
+            let request =
+                manual_issuance_request(&certificate, claim.account_directory_url.clone())?;
             let issued = issuer.complete(order_url, request, &[]).await?;
             self.repository
                 .record_challenge_result(claim.tenant_id, &claim.order_uuid, None, true, None)
@@ -836,6 +894,7 @@ impl DeployService {
             cert_name: certificate.cert_name.clone(),
             key_algorithm: certificate.preferred_key_algorithm.clone(),
             dns01,
+            ca_directory_url: claim.account_directory_url.clone(),
         })
     }
 

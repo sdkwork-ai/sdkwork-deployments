@@ -96,12 +96,8 @@ const result = await client.domain.domainZones.list(params);
 ### certificate
 
 ```typescript
-// 获取证书列表
-const params = {
-  page: 1,
-  page_size: 2,
-};
-const result = await client.certificate.list(params);
+// 读取签发引擎实际生效的 CA 配置
+const result = await client.certificate.acmeAccountEnvironment.retrieve();
 ```
 
 ### upload_session

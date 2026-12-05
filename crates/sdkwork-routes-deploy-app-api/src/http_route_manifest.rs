@@ -208,6 +208,48 @@ const HTTP_ROUTES: &[HttpRoute] = &[
         "certificates.refresh",
     ).with_required_permission("deploy.certificates.write"),
     HttpRoute::dual_token(
+        HttpMethod::Get,
+        "/app/v3/api/acme_accounts",
+        "certificate",
+        "acmeAccounts.list",
+    ).with_required_permission("deploy.certificates.read"),
+    HttpRoute::dual_token(
+        HttpMethod::Post,
+        "/app/v3/api/acme_accounts",
+        "certificate",
+        "acmeAccounts.create",
+    ).with_required_permission("deploy.certificates.write").with_idempotent(true),
+    HttpRoute::dual_token(
+        HttpMethod::Get,
+        "/app/v3/api/certificates/revoked",
+        "certificate",
+        "certificates.revoked.list",
+    ).with_required_permission("deploy.certificates.read"),
+    HttpRoute::dual_token(
+        HttpMethod::Post,
+        "/app/v3/api/certificates/{certificateId}/revoke",
+        "certificate",
+        "certificates.revoke",
+    ).with_required_permission("deploy.certificates.write"),
+    HttpRoute::dual_token(
+        HttpMethod::Get,
+        "/app/v3/api/acme_account_environment",
+        "certificate",
+        "acmeAccountEnvironment.retrieve",
+    ).with_required_permission("deploy.certificates.read"),
+    HttpRoute::dual_token(
+        HttpMethod::Patch,
+        "/app/v3/api/certificates/{certificateId}/account",
+        "certificate",
+        "certificates.account.update",
+    ).with_required_permission("deploy.certificates.write").with_idempotent(true),
+    HttpRoute::dual_token(
+        HttpMethod::Patch,
+        "/app/v3/api/acme_accounts/{accountId}",
+        "certificate",
+        "acmeAccounts.update",
+    ).with_required_permission("deploy.certificates.write"),
+    HttpRoute::dual_token(
         HttpMethod::Patch,
         "/app/v3/api/certificates/{certificateId}/activation",
         "certificate",

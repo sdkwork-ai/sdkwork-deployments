@@ -519,12 +519,12 @@ pub(crate) async fn update_zone_dns_record(
     {
         Ok(resolved) => resolved,
         Err(error) => {
-            credential_error = Some(
-                crate::domain_dns_verification::clamp_verification_message(&format!(
+            credential_error = Some(crate::domain_dns_verification::clamp_verification_message(
+                &format!(
                     "the DNS credential chain could not be resolved, so the edit is stored but \
                      not published: {error}"
-                )),
-            );
+                ),
+            ));
             None
         }
     };

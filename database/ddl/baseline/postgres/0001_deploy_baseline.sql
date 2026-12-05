@@ -360,6 +360,11 @@ CREATE TABLE IF NOT EXISTS deploy_certificate (
     certificate_scope       VARCHAR(16)  NOT NULL DEFAULT 'SINGLE_DOMAIN',
     validation_method       VARCHAR(16)  NOT NULL DEFAULT 'AUTO',
     presentation_mode       VARCHAR(16)  NOT NULL DEFAULT 'MANAGED',
+    -- The ACME account this certificate is issued under. Every later order for it
+    -- reuses this account, so creating another account cannot take over an
+    -- existing certificate and the CA's per-account limits stay attributable.
+    -- Nullable: a certificate from before the pin resolves once and is pinned then.
+    acme_account_id         BIGINT,
     preferred_key_algorithm VARCHAR(16)  NOT NULL DEFAULT 'ECDSA',
     auto_renew              BOOLEAN      NOT NULL DEFAULT TRUE,
     renewal_status          VARCHAR(16)  NOT NULL DEFAULT 'NONE',
@@ -438,6 +443,25 @@ CREATE TABLE IF NOT EXISTS deploy_certificate (
     ),
     CONSTRAINT chk_deploy_certificate_renewal_status CHECK (renewal_status IN ('NONE', 'PLANNED', 'PROCESSING', 'FAILED')),
     CONSTRAINT chk_deploy_certificate_status CHECK (status IN ('PENDING', 'ISSUING', 'ACTIVE', 'EXPIRED', 'FAILED', 'REVOKED')),
+    -- Revocation is an audit event, not just a status: the pair is written together
+    -- or not at all, and the reason is a closed set because it is forwarded to the CA
+    -- as a reason code (an unknown code fails the whole revocation).
+    revoked_at              TIMESTAMPTZ,
+    revocation_reason       VARCHAR(32),
+    CONSTRAINT chk_deploy_certificate_revocation CHECK (
+        (revoked_at IS NULL AND revocation_reason IS NULL)
+        OR (revoked_at IS NOT NULL AND revocation_reason IS NOT NULL)
+    ),
+    CONSTRAINT chk_deploy_certificate_revocation_reason CHECK (
+        revocation_reason IS NULL
+        OR revocation_reason IN (
+            'KEY_COMPROMISE',
+            'AFFILIATION_CHANGED',
+            'SUPERSEDED',
+            'CESSATION_OF_OPERATION',
+            'PRIVILEGE_WITHDRAWN'
+        )
+    ),
     CONSTRAINT chk_deploy_certificate_request_hash CHECK (request_sha256 ~ '^[0-9a-f]{64}$'),
     -- Bounded on both ends. Below 7 days a CA outage would leave no room to
     -- recover before the certificate dies. Above 90 days the window would open

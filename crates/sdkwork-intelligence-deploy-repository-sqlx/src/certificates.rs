@@ -32,7 +32,7 @@ const CERTIFICATE_SELECT: &str = "c.uuid, c.cert_name, c.certificate_source, c.c
      c.certificate_scope, c.validation_method, c.provider_account_id,
      c.preferred_key_algorithm, c.presentation_mode, c.auto_renew, c.renewal_status, c.status,
      c.renew_before_days, c.renewal_failure_count, c.last_renewal_at,
-     c.created_at, c.updated_at, c.version,
+     c.created_at, c.updated_at, c.version, c.revoked_at, c.revocation_reason,
      v.uuid AS current_version_uuid, v.issuer, v.not_before, v.not_after,
      COALESCE((
          SELECT jsonb_agg(ci.hostname_ascii ORDER BY ci.position)
@@ -146,6 +146,93 @@ impl DeployRepository {
                 DeployServiceError::Internal(format!("map deploy_certificate row: {error}"))
             })?
             .ok_or_else(|| DeployServiceError::not_found("certificate not found"))
+    }
+
+    /// Reads one certificate by id even when it is revoked.
+    ///
+    /// [`Self::retrieve_certificate_repo`] hides revoked rows, which is right for a
+    /// read that models "the certificates this tenant serves". It is wrong for the
+    /// caller that just revoked one: reporting `not found` would make a successful
+    /// revocation look like a failure and hide the reason it recorded.
+    pub(super) async fn retrieve_certificate_including_revoked_repo(
+        &self,
+        tenant_id: i64,
+        certificate_id: &str,
+    ) -> DeployServiceResult<CertificateResponse> {
+        let row = sqlx::query(AssertSqlSafe(format!(
+            "SELECT {CERTIFICATE_SELECT}
+             FROM deploy_certificate c
+             LEFT JOIN deploy_certificate_version v ON v.id = c.current_version_id
+             LEFT JOIN deploy_certificate_archive a
+                    ON a.certificate_version_id = v.id AND a.bundle_kind = 'PUBLIC'
+             WHERE c.tenant_id = $1 AND c.uuid = $2 AND c.deleted_at IS NULL"
+        )))
+        .bind(tenant_id)
+        .bind(certificate_id)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(|error| store_error("retrieve revoked deploy_certificate", error))?;
+        row.as_ref()
+            .map(map_certificate_row)
+            .transpose()
+            .map_err(|error| {
+                DeployServiceError::Internal(format!("map deploy_certificate row: {error}"))
+            })?
+            .ok_or_else(|| DeployServiceError::not_found("certificate not found"))
+    }
+
+    /// Lists the tenant's revoked certificates, newest revocation first.
+    ///
+    /// A separate read rather than a flag on the main list. The main list answers "what
+    /// does this tenant serve"; a revoked certificate is precisely what it does *not*
+    /// serve, and folding the two together would make the default view carry rows the
+    /// operator must then filter out. This read answers the other question — "was this
+    /// revoked, when, and why" — which is an audit question and deserves its own view.
+    pub(super) async fn list_revoked_certificates_repo(
+        &self,
+        tenant_id: i64,
+        page: i32,
+        page_size: i32,
+    ) -> DeployServiceResult<CertificatePage> {
+        let (page, page_size, offset) = pagination(page, page_size);
+        let total: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM deploy_certificate
+             WHERE tenant_id = $1 AND status = $2 AND deleted_at IS NULL",
+        )
+        .bind(tenant_id)
+        .bind(CERTIFICATE_STATUS_REVOKED)
+        .fetch_one(&self.pool)
+        .await
+        .map_err(|error| store_error("count revoked deploy_certificate", error))?;
+        let rows = sqlx::query(AssertSqlSafe(format!(
+            "SELECT {CERTIFICATE_SELECT}
+             FROM deploy_certificate c
+             LEFT JOIN deploy_certificate_version v ON v.id = c.current_version_id
+             LEFT JOIN deploy_certificate_archive a
+                    ON a.certificate_version_id = v.id AND a.bundle_kind = 'PUBLIC'
+             WHERE c.tenant_id = $1 AND c.status = $2 AND c.deleted_at IS NULL
+             ORDER BY c.revoked_at DESC NULLS LAST, c.id DESC LIMIT $3 OFFSET $4"
+        )))
+        .bind(tenant_id)
+        .bind(CERTIFICATE_STATUS_REVOKED)
+        .bind(page_size)
+        .bind(offset)
+        .fetch_all(&self.pool)
+        .await
+        .map_err(|error| store_error("list revoked deploy_certificate", error))?;
+        let items = rows
+            .iter()
+            .map(map_certificate_row)
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|error| {
+                DeployServiceError::Internal(format!("map revoked certificate row: {error}"))
+            })?;
+        Ok(CertificatePage {
+            items,
+            total,
+            page,
+            page_size,
+        })
     }
 
     pub(super) async fn create_certificate_repo(
@@ -1139,6 +1226,10 @@ fn map_certificate_row(row: &PgRow) -> Result<CertificateResponse, sqlx::Error> 
         archive_space_id: optional_text_column(row, "archive_space_id"),
         archive_folder_node_id: optional_text_column(row, "archive_folder_node_id"),
         status: row.try_get("status")?,
+        // Read as a pair: the row's CHECK constraint guarantees both or neither, so
+        // a half-populated pair here would mean the constraint was bypassed.
+        revoked_at: optional_datetime_from_row(row, "revoked_at")?,
+        revocation_reason: row.try_get("revocation_reason").unwrap_or(None),
         created_at: datetime_from_row(row, "created_at")?,
         updated_at: datetime_from_row(row, "updated_at")?,
         version: row.try_get::<i64, _>("version")?.to_string(),

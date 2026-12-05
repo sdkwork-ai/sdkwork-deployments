@@ -67,6 +67,16 @@ fn block_paths() -> Vec<(HttpMethod, &'static str)> {
         // be covered by several certificates; only the enabled ones answer, so
         // this route is part of the certificate surface and not an afterthought.
         (HttpMethod::Patch, paths::CERTIFICATE_ACTIVATION),
+        // Moving a certificate onto another CA account belongs to this surface for
+        // the same reason: the pin, and the escape hatch from a retired account, are
+        // certificate state the console must be able to see and change.
+        (HttpMethod::Patch, paths::CERTIFICATE_ACCOUNT),
+        // Revocation is certificate lifecycle the console must be able to perform:
+        // the record, the served version, and the edge switch retire together.
+        (HttpMethod::Post, paths::CERTIFICATE_REVOKE),
+        // The audit view. The main list hides revoked rows, so this is the only way
+        // the console can answer "when and why was this revoked".
+        (HttpMethod::Get, paths::CERTIFICATES_REVOKED),
         // The cloud account surface belongs to this block: it is what the zone
         // and certificate forms open when they need to bind a DNS provider
         // account, so it is mounted and inventoried with the same filter.

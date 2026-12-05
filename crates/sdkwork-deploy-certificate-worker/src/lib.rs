@@ -126,9 +126,7 @@ impl CertificateIssuanceWorkerConfig {
     /// lease-versus-timeout invariant, is validated exactly as before.
     pub fn from_env_with_default_worker_id(default_worker_id: &str) -> Result<Self, String> {
         let fallback = default_worker_id.trim();
-        Self::from_env_with_worker_id(
-            (!fallback.is_empty()).then_some(fallback),
-        )
+        Self::from_env_with_worker_id((!fallback.is_empty()).then_some(fallback))
     }
 
     fn from_env_with_worker_id(default_worker_id: Option<&str>) -> Result<Self, String> {

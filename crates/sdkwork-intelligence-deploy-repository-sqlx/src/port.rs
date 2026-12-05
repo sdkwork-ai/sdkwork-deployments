@@ -28,10 +28,11 @@ use sdkwork_deploy_contract::{
     RegisterPackageRequest, ReleaseStatus, RequestCertificateOrderRequest, RetentionRunResponse,
     RunnerHealthPage, ServerPage, ServerResponse, SigningIdentityHealthPage, SigningIdentityPage,
     SigningIdentityResponse, SourceEventPage, SourceEventResponse, SourceRepositoryPage,
-    SourceRepositoryResponse, UpdateAppDatabaseProfileRequest, UpdateAppEnvironmentRequest,
-    UpdateAppRequest, UpdateBuildStateRequest, UpdateDomainHostnameRequest,
-    UpdateDomainZoneRequest, UpdateNginxConfigRequest, UpdateNodeClusterRequest,
-    UpdateServerRequest, UsageEventPage, UsageEventResponse, UsageReconciliationResponse,
+    SourceRepositoryResponse, UpdateAcmeAccountRequest, UpdateAppDatabaseProfileRequest,
+    UpdateAppEnvironmentRequest, UpdateAppRequest, UpdateBuildStateRequest,
+    UpdateDomainHostnameRequest, UpdateDomainZoneRequest, UpdateNginxConfigRequest,
+    UpdateNodeClusterRequest, UpdateServerRequest, UsageEventPage, UsageEventResponse,
+    UsageReconciliationResponse,
 };
 use sdkwork_deploy_contract::{
     DeployServiceError, DeployServiceResult, DomainDnsRecordPage, DomainDnsRecordResponse,
@@ -1754,6 +1755,55 @@ impl DeployRepositoryPort for DeployRepository {
         request: &CreateAcmeAccountRequest,
     ) -> DeployServiceResult<AcmeAccountResponse> {
         self.create_acme_account_repo(tenant_id, request).await
+    }
+
+    async fn update_acme_account(
+        &self,
+        tenant_id: i64,
+        account_id: &str,
+        request: &UpdateAcmeAccountRequest,
+    ) -> DeployServiceResult<AcmeAccountResponse> {
+        self.update_acme_account_repo(tenant_id, account_id, request)
+            .await
+    }
+
+    async fn rebind_certificate_account(
+        &self,
+        tenant_id: i64,
+        certificate_id: &str,
+        target_account_id: &str,
+    ) -> DeployServiceResult<CertificateResponse> {
+        self.rebind_certificate_account_repo(tenant_id, certificate_id, target_account_id)
+            .await
+    }
+
+    async fn revoke_certificate(
+        &self,
+        tenant_id: i64,
+        certificate_id: &str,
+        reason: &str,
+    ) -> DeployServiceResult<CertificateResponse> {
+        self.revoke_certificate_repo(tenant_id, certificate_id, reason)
+            .await
+    }
+
+    async fn list_revoked_certificates(
+        &self,
+        tenant_id: i64,
+        page: i32,
+        page_size: i32,
+    ) -> DeployServiceResult<CertificatePage> {
+        self.list_revoked_certificates_repo(tenant_id, page, page_size)
+            .await
+    }
+
+    async fn retrieve_certificate_including_revoked(
+        &self,
+        tenant_id: i64,
+        certificate_id: &str,
+    ) -> DeployServiceResult<CertificateResponse> {
+        self.retrieve_certificate_including_revoked_repo(tenant_id, certificate_id)
+            .await
     }
 
     async fn list_acme_accounts(

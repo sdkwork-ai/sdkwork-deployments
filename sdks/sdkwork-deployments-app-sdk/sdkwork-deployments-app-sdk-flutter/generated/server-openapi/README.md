@@ -85,12 +85,8 @@ print(result);
 
 ### certificate
 ```dart
-// 获取证书列表
-final params = <String, dynamic>{
-  'page': 1,
-  'page_size': 2,
-};
-final result = await client.certificate.certificatesList(params);
+// 读取签发引擎实际生效的 CA 配置
+final result = await client.certificate.acmeAccountEnvironmentRetrieve();
 print(result);
 ```
 

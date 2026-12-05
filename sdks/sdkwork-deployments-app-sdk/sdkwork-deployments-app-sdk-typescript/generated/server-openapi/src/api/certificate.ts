@@ -1,7 +1,7 @@
 import { appApiPath } from './paths';
 import type { ApiRequestOptions, HttpClient } from '../http/client';
 
-import type { CertificateActivationResponse, CertificateArchiveRetryResult, CertificateArtifactResponse, CertificateChallengePresentationList, CertificateChallengeReleaseResult, CertificateRenewalResponse, CertificateResponse, CreateCertificateRequest, PageInfo, UpdateCertificateActivationRequest, UpdateCertificateRequest } from '../types';
+import type { AcmeAccountEnvironment, AcmeAccountResponse, CertificateActivationResponse, CertificateArchiveRetryResult, CertificateArtifactResponse, CertificateChallengePresentationList, CertificateChallengeReleaseResult, CertificateRenewalResponse, CertificateResponse, CreateAcmeAccountRequest, CreateCertificateRequest, PageInfo, RebindCertificateAccountRequest, RevokeCertificateRequest, UpdateAcmeAccountRequest, UpdateCertificateActivationRequest, UpdateCertificateRequest } from '../types';
 
 
 export interface CertificateArchiveRetryParams {
@@ -71,6 +71,110 @@ export class CertificateActivationApi {
   }
 }
 
+export interface CertificateAccountUpdateParams {
+  idempotencyKey: string;
+}
+
+export class CertificateAccountApi {
+  private client: HttpClient;
+
+  constructor(client: HttpClient) {
+    this.client = client;
+  }
+
+
+/** 将证书迁到另一个 CA 账号 */
+  async update(certificateId: string, body: RebindCertificateAccountRequest, params: CertificateAccountUpdateParams, requestOptions?: ApiRequestOptions): Promise<CertificateResponse> {
+    const requestHeaders = buildRequestHeaders(
+      {
+        'Idempotency-Key': { value: params.idempotencyKey, style: 'simple', explode: false },
+      },
+      {}
+    );
+    return this.client.request<CertificateResponse>(appApiPath(`/certificates/${serializePathParameter(certificateId, { name: 'certificateId', style: 'simple', explode: false })}/account`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'PATCH' as any, body, contentType: 'application/json', ...(requestHeaders !== undefined ? { headers: requestHeaders } : {}), sdkworkUnwrapKind: 'item' });
+  }
+}
+
+export class CertificateAcmeAccountEnvironmentApi {
+  private client: HttpClient;
+
+  constructor(client: HttpClient) {
+    this.client = client;
+  }
+
+
+/** 读取签发引擎实际生效的 CA 配置 */
+  async retrieve(requestOptions?: ApiRequestOptions): Promise<AcmeAccountEnvironment> {
+    return this.client.request<AcmeAccountEnvironment>(appApiPath(`/acme_account_environment`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any, sdkworkUnwrapKind: 'item' });
+  }
+}
+
+export interface CertificateRevokedListParams {
+  page?: number;
+  pageSize?: number;
+}
+
+export class CertificateRevokedApi {
+  private client: HttpClient;
+
+  constructor(client: HttpClient) {
+    this.client = client;
+  }
+
+
+/** 列出已吊销的证书 */
+  async list(params?: CertificateRevokedListParams, requestOptions?: ApiRequestOptions): Promise<{ items: CertificateResponse[]; pageInfo: PageInfo; }> {
+    const query = buildQueryString([
+      { name: 'page', value: params?.page, style: 'form', explode: true, allowReserved: false },
+      { name: 'page_size', value: params?.pageSize, style: 'form', explode: true, allowReserved: false },
+    ]);
+    return this.client.request<{ items: CertificateResponse[]; pageInfo: PageInfo; }>(appendQueryString(appApiPath(`/certificates/revoked`), query), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any, sdkworkUnwrapKind: 'page' });
+  }
+}
+
+export interface CertificateAcmeAccountsListParams {
+  page?: number;
+  pageSize?: number;
+}
+
+export interface CertificateAcmeAccountsCreateParams {
+  idempotencyKey: string;
+}
+
+export class CertificateAcmeAccountsApi {
+  private client: HttpClient;
+
+  constructor(client: HttpClient) {
+    this.client = client;
+  }
+
+
+/** 列出租户的证书颁发机构账号 */
+  async list(params?: CertificateAcmeAccountsListParams, requestOptions?: ApiRequestOptions): Promise<{ items: AcmeAccountResponse[]; pageInfo: PageInfo; }> {
+    const query = buildQueryString([
+      { name: 'page', value: params?.page, style: 'form', explode: true, allowReserved: false },
+      { name: 'page_size', value: params?.pageSize, style: 'form', explode: true, allowReserved: false },
+    ]);
+    return this.client.request<{ items: AcmeAccountResponse[]; pageInfo: PageInfo; }>(appendQueryString(appApiPath(`/acme_accounts`), query), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any, sdkworkUnwrapKind: 'page' });
+  }
+
+/** 为租户登记一个证书颁发机构账号 */
+  async create(body: CreateAcmeAccountRequest, params: CertificateAcmeAccountsCreateParams, requestOptions?: ApiRequestOptions): Promise<AcmeAccountResponse> {
+    const requestHeaders = buildRequestHeaders(
+      {
+        'Idempotency-Key': { value: params.idempotencyKey, style: 'simple', explode: false },
+      },
+      {}
+    );
+    return this.client.request<AcmeAccountResponse>(appApiPath(`/acme_accounts`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'POST' as any, body, contentType: 'application/json', ...(requestHeaders !== undefined ? { headers: requestHeaders } : {}), sdkworkUnwrapKind: 'item' });
+  }
+
+/** 修改证书颁发机构账号的状态或联系邮箱 */
+  async update(accountId: string, body: UpdateAcmeAccountRequest, requestOptions?: ApiRequestOptions): Promise<AcmeAccountResponse> {
+    return this.client.request<AcmeAccountResponse>(appApiPath(`/acme_accounts/${serializePathParameter(accountId, { name: 'accountId', style: 'simple', explode: false })}`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'PATCH' as any, body, contentType: 'application/json', sdkworkUnwrapKind: 'item' });
+  }
+}
+
 export interface CertificateRenewalsListParams {
   page?: number;
   pageSize?: number;
@@ -125,6 +229,10 @@ export class CertificateApi {
   private client: HttpClient;
   public readonly artifacts: CertificateArtifactsApi;
   public readonly renewals: CertificateRenewalsApi;
+  public readonly acmeAccounts: CertificateAcmeAccountsApi;
+  public readonly revoked: CertificateRevokedApi;
+  public readonly acmeAccountEnvironment: CertificateAcmeAccountEnvironmentApi;
+  public readonly account: CertificateAccountApi;
   public readonly activation: CertificateActivationApi;
   public readonly challenges: CertificateChallengesApi;
   public readonly archive: CertificateArchiveApi;
@@ -133,6 +241,10 @@ export class CertificateApi {
     this.client = client;
     this.artifacts = new CertificateArtifactsApi(client);
     this.renewals = new CertificateRenewalsApi(client);
+    this.acmeAccounts = new CertificateAcmeAccountsApi(client);
+    this.revoked = new CertificateRevokedApi(client);
+    this.acmeAccountEnvironment = new CertificateAcmeAccountEnvironmentApi(client);
+    this.account = new CertificateAccountApi(client);
     this.activation = new CertificateActivationApi(client);
     this.challenges = new CertificateChallengesApi(client);
     this.archive = new CertificateArchiveApi(client);
@@ -188,6 +300,11 @@ export class CertificateApi {
 /** 重新读取证书当前状态 */
   async refresh(certificateId: string, requestOptions?: ApiRequestOptions): Promise<CertificateResponse> {
     return this.client.request<CertificateResponse>(appApiPath(`/certificates/${serializePathParameter(certificateId, { name: 'certificateId', style: 'simple', explode: false })}/refresh`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'POST' as any, sdkworkUnwrapKind: 'item' });
+  }
+
+/** 在颁发机构吊销证书 */
+  async revoke(certificateId: string, body: RevokeCertificateRequest, requestOptions?: ApiRequestOptions): Promise<CertificateResponse> {
+    return this.client.request<CertificateResponse>(appApiPath(`/certificates/${serializePathParameter(certificateId, { name: 'certificateId', style: 'simple', explode: false })}/revoke`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'POST' as any, body, contentType: 'application/json', sdkworkUnwrapKind: 'item' });
   }
 }
 

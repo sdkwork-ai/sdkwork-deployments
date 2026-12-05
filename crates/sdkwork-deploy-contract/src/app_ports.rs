@@ -1253,6 +1253,105 @@ pub trait DeployAppApi: Send + Sync {
         ))
     }
 
+    /// The tenant's certificate-authority accounts.
+    ///
+    /// Tenant-scoped rather than per user: one active account per CA profile backs
+    /// every certificate of the tenant, so the console presents it as a shared
+    /// prerequisite instead of "my account".
+    async fn list_acme_accounts(
+        &self,
+        _context: &DeployAppRequestContext,
+        _page: i32,
+        _page_size: i32,
+    ) -> DeployServiceResult<AcmeAccountPage> {
+        Err(crate::DeployServiceError::Internal(
+            "ACME account API is not implemented".to_owned(),
+        ))
+    }
+
+    /// Registers one CA account for the tenant.
+    async fn create_acme_account(
+        &self,
+        _context: &DeployAppRequestContext,
+        _request: &CreateAcmeAccountRequest,
+    ) -> DeployServiceResult<AcmeAccountResponse> {
+        Err(crate::DeployServiceError::Internal(
+            "ACME account API is not implemented".to_owned(),
+        ))
+    }
+
+    /// Changes one CA account's status or contact address.
+    ///
+    /// Creation is guarded by "one active account per CA profile", so without this
+    /// a wrong profile or a bad address would be unfixable through the product.
+    async fn update_acme_account(
+        &self,
+        _context: &DeployAppRequestContext,
+        _account_id: &str,
+        _request: &UpdateAcmeAccountRequest,
+    ) -> DeployServiceResult<AcmeAccountResponse> {
+        Err(crate::DeployServiceError::Internal(
+            "ACME account update API is not implemented".to_owned(),
+        ))
+    }
+
+    /// Lists the tenant's revoked certificates.
+    ///
+    /// The main list hides revoked rows, which is right for "what do we serve" and
+    /// wrong for an audit: without this the only way to answer "when and why was this
+    /// revoked" is a database query.
+    async fn list_revoked_certificates(
+        &self,
+        _context: &DeployAppRequestContext,
+        _page: i32,
+        _page_size: i32,
+    ) -> DeployServiceResult<CertificatePage> {
+        Err(crate::DeployServiceError::Internal(
+            "revoked certificate listing is not implemented".to_owned(),
+        ))
+    }
+
+    /// Revokes a certificate at its authority, then retires it here.
+    ///
+    /// Defaulted to "unsupported": a surface that cannot reach an authority must not
+    /// report a revocation the CA never heard about.
+    async fn revoke_certificate(
+        &self,
+        _context: &DeployAppRequestContext,
+        _certificate_id: &str,
+        _request: &RevokeCertificateRequest,
+    ) -> DeployServiceResult<CertificateResponse> {
+        Err(crate::DeployServiceError::Internal(
+            "certificate revocation API is not implemented".to_owned(),
+        ))
+    }
+
+    /// What the deployment's issuance engine is configured to do.
+    ///
+    /// Reported so the console can show which CA an order without an account would
+    /// use, and whether account credentials are durable. Both are facts the operator
+    /// would otherwise have to guess.
+    async fn acme_account_environment(
+        &self,
+        _context: &DeployAppRequestContext,
+    ) -> DeployServiceResult<AcmeAccountEnvironment> {
+        Err(crate::DeployServiceError::Internal(
+            "ACME account environment API is not implemented".to_owned(),
+        ))
+    }
+
+    /// Moves a certificate onto another CA account.
+    async fn rebind_certificate_account(
+        &self,
+        _context: &DeployAppRequestContext,
+        _certificate_id: &str,
+        _request: &RebindCertificateAccountRequest,
+    ) -> DeployServiceResult<CertificateResponse> {
+        Err(crate::DeployServiceError::Internal(
+            "certificate account rebinding is not implemented".to_owned(),
+        ))
+    }
+
     /// Re-reads a certificate's current state without requesting a new version.
     ///
     /// The read path already recomputes the validity phase and renewal window on

@@ -2000,6 +2000,98 @@ impl DeployAppApi for DeployService {
             .await
     }
 
+    async fn list_acme_accounts(
+        &self,
+        context: &DeployAppRequestContext,
+        page: i32,
+        page_size: i32,
+    ) -> DeployServiceResult<sdkwork_deploy_contract::AcmeAccountPage> {
+        let tenant_id = Self::require_tenant(context)?;
+        self.repository
+            .list_acme_accounts(tenant_id, page, page_size)
+            .await
+    }
+
+    async fn create_acme_account(
+        &self,
+        context: &DeployAppRequestContext,
+        request: &sdkwork_deploy_contract::CreateAcmeAccountRequest,
+    ) -> DeployServiceResult<sdkwork_deploy_contract::AcmeAccountResponse> {
+        let tenant_id = Self::require_tenant(context)?;
+        self.repository
+            .create_acme_account(tenant_id, request)
+            .await
+    }
+
+    async fn update_acme_account(
+        &self,
+        context: &DeployAppRequestContext,
+        account_id: &str,
+        request: &sdkwork_deploy_contract::UpdateAcmeAccountRequest,
+    ) -> DeployServiceResult<sdkwork_deploy_contract::AcmeAccountResponse> {
+        let tenant_id = Self::require_tenant(context)?;
+        self.repository
+            .update_acme_account(tenant_id, account_id, request)
+            .await
+    }
+
+    async fn list_revoked_certificates(
+        &self,
+        context: &DeployAppRequestContext,
+        page: i32,
+        page_size: i32,
+    ) -> DeployServiceResult<sdkwork_deploy_contract::CertificatePage> {
+        let tenant_id = Self::require_tenant(context)?;
+        self.repository
+            .list_revoked_certificates(tenant_id, page, page_size)
+            .await
+    }
+
+    async fn revoke_certificate(
+        &self,
+        context: &DeployAppRequestContext,
+        certificate_id: &str,
+        request: &sdkwork_deploy_contract::RevokeCertificateRequest,
+    ) -> DeployServiceResult<sdkwork_deploy_contract::CertificateResponse> {
+        let tenant_id = Self::require_tenant(context)?;
+        self.revoke_certificate(tenant_id, certificate_id, &request.reason)
+            .await
+    }
+
+    async fn acme_account_environment(
+        &self,
+        context: &DeployAppRequestContext,
+    ) -> DeployServiceResult<sdkwork_deploy_contract::AcmeAccountEnvironment> {
+        // Still requires a tenant: the answer is about this deployment, but only an
+        // authenticated tenant caller may read deployment configuration.
+        let _ = Self::require_tenant(context)?;
+        let engine = self
+            .certificate_issuer
+            .as_ref()
+            .and_then(|issuer| issuer.environment());
+        Ok(sdkwork_deploy_contract::AcmeAccountEnvironment {
+            deployment_directory_url: engine
+                .as_ref()
+                .map(|environment| environment.default_directory_url.clone()),
+            account_credentials_persisted: engine
+                .as_ref()
+                .map(|environment| environment.credentials_persisted)
+                .unwrap_or(false),
+        })
+    }
+
+    async fn rebind_certificate_account(
+        &self,
+        context: &DeployAppRequestContext,
+        certificate_id: &str,
+        request: &sdkwork_deploy_contract::RebindCertificateAccountRequest,
+    ) -> DeployServiceResult<sdkwork_deploy_contract::CertificateResponse> {
+        let tenant_id = Self::require_tenant(context)?;
+        self.repository
+            .rebind_certificate_account(tenant_id, certificate_id, &request.account_id)
+            .await
+    }
+
     async fn refresh_certificate(
         &self,
         context: &DeployAppRequestContext,

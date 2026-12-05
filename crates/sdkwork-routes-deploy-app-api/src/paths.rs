@@ -81,6 +81,29 @@ pub const CERTIFICATE_RENEW: &str = "/app/v3/api/certificates/{certificateId}/re
 pub const CERTIFICATE_REFRESH: &str = "/app/v3/api/certificates/{certificateId}/refresh";
 /// Turns the certificate's name resolution on or off in the data plane.
 pub const CERTIFICATE_ACTIVATION: &str = "/app/v3/api/certificates/{certificateId}/activation";
+/// The tenant's certificate-authority accounts.
+///
+/// Deliberately not nested under `/certificates/{certificateId}`: an account is a
+/// tenant-level resource that every certificate shares, and a static sibling of
+/// the `{certificateId}` parameter would make the two routes ambiguous.
+pub const ACME_ACCOUNTS: &str = "/app/v3/api/acme_accounts";
+/// What the deployment's issuance engine is configured to do.
+///
+/// A sub-path of the account surface rather than a sibling: it answers a question
+/// about the same accounts (which CA a nameless order would use, and whether their
+/// credentials are durable).
+pub const ACME_ACCOUNT_ENVIRONMENT: &str = "/app/v3/api/acme_account_environment";
+/// One CA account, for status and contact changes.
+pub const ACME_ACCOUNT: &str = "/app/v3/api/acme_accounts/{accountId}";
+/// Moves one certificate onto another CA account.
+pub const CERTIFICATE_ACCOUNT: &str = "/app/v3/api/certificates/{certificateId}/account";
+/// Revokes a certificate at its authority and retires it here.
+///
+/// A command, not a delete: the record stays (revoked rows are hidden from the list)
+/// and the edge is told to withdraw the name.
+pub const CERTIFICATE_REVOKE: &str = "/app/v3/api/certificates/{certificateId}/revoke";
+/// The tenant's revoked certificates, for audit.
+pub const CERTIFICATES_REVOKED: &str = "/app/v3/api/certificates/revoked";
 /// Manual DNS-01 instructions of the certificate's current order.
 pub const CERTIFICATE_CHALLENGES: &str = "/app/v3/api/certificates/{certificateId}/challenges";
 /// Releases a parked manual presentation so the worker validates it.

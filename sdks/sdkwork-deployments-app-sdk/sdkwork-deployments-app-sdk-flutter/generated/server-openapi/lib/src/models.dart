@@ -44,6 +44,272 @@ class UpdateCertificateRequest {
   }
 }
 
+class AcmeAccountResponse {
+  final String id;
+  final String tenantId;
+  final String caProfile;
+  final String directoryUrl;
+  final String contactEmail;
+  final String? externalAccountDigest;
+  final String status;
+  final String createdAt;
+  final String updatedAt;
+  final String version;
+
+  AcmeAccountResponse({
+    required this.id,
+    required this.tenantId,
+    required this.caProfile,
+    required this.directoryUrl,
+    required this.contactEmail,
+    this.externalAccountDigest,
+    required this.status,
+    required this.createdAt,
+    required this.updatedAt,
+    required this.version
+  });
+
+  factory AcmeAccountResponse.fromJson(Map<String, dynamic> json) {
+    return AcmeAccountResponse(
+      id: (() {
+        final value = json['id']?.toString();
+        if (value == null) {
+          throw FormatException('AcmeAccountResponse.id is required');
+        }
+        return value;
+      })(),
+      tenantId: (() {
+        final value = json['tenantId']?.toString();
+        if (value == null) {
+          throw FormatException('AcmeAccountResponse.tenantId is required');
+        }
+        return value;
+      })(),
+      caProfile: (() {
+        final value = json['caProfile']?.toString();
+        if (value == null) {
+          throw FormatException('AcmeAccountResponse.caProfile is required');
+        }
+        return value;
+      })(),
+      directoryUrl: (() {
+        final value = json['directoryUrl']?.toString();
+        if (value == null) {
+          throw FormatException('AcmeAccountResponse.directoryUrl is required');
+        }
+        return value;
+      })(),
+      contactEmail: (() {
+        final value = json['contactEmail']?.toString();
+        if (value == null) {
+          throw FormatException('AcmeAccountResponse.contactEmail is required');
+        }
+        return value;
+      })(),
+      externalAccountDigest: json['externalAccountDigest']?.toString(),
+      status: (() {
+        final value = json['status']?.toString();
+        if (value == null) {
+          throw FormatException('AcmeAccountResponse.status is required');
+        }
+        return value;
+      })(),
+      createdAt: (() {
+        final value = json['createdAt']?.toString();
+        if (value == null) {
+          throw FormatException('AcmeAccountResponse.createdAt is required');
+        }
+        return value;
+      })(),
+      updatedAt: (() {
+        final value = json['updatedAt']?.toString();
+        if (value == null) {
+          throw FormatException('AcmeAccountResponse.updatedAt is required');
+        }
+        return value;
+      })(),
+      version: (() {
+        final value = json['version']?.toString();
+        if (value == null) {
+          throw FormatException('AcmeAccountResponse.version is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'id': id,
+      'tenantId': tenantId,
+      'caProfile': caProfile,
+      'directoryUrl': directoryUrl,
+      'contactEmail': contactEmail,
+      'externalAccountDigest': externalAccountDigest,
+      'status': status,
+      'createdAt': createdAt,
+      'updatedAt': updatedAt,
+      'version': version,
+    };
+  }
+}
+
+class CreateAcmeAccountRequest {
+  final String caProfile;
+  final String directoryUrl;
+  final String contactEmail;
+  final String? externalAccountDigest;
+
+  CreateAcmeAccountRequest({
+    required this.caProfile,
+    required this.directoryUrl,
+    required this.contactEmail,
+    this.externalAccountDigest
+  });
+
+  factory CreateAcmeAccountRequest.fromJson(Map<String, dynamic> json) {
+    return CreateAcmeAccountRequest(
+      caProfile: (() {
+        final value = json['caProfile']?.toString();
+        if (value == null) {
+          throw FormatException('CreateAcmeAccountRequest.caProfile is required');
+        }
+        return value;
+      })(),
+      directoryUrl: (() {
+        final value = json['directoryUrl']?.toString();
+        if (value == null) {
+          throw FormatException('CreateAcmeAccountRequest.directoryUrl is required');
+        }
+        return value;
+      })(),
+      contactEmail: (() {
+        final value = json['contactEmail']?.toString();
+        if (value == null) {
+          throw FormatException('CreateAcmeAccountRequest.contactEmail is required');
+        }
+        return value;
+      })(),
+      externalAccountDigest: json['externalAccountDigest']?.toString()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'caProfile': caProfile,
+      'directoryUrl': directoryUrl,
+      'contactEmail': contactEmail,
+      'externalAccountDigest': externalAccountDigest,
+    };
+  }
+}
+
+class RevokeCertificateRequest {
+  final String reason;
+
+  RevokeCertificateRequest({
+    required this.reason
+  });
+
+  factory RevokeCertificateRequest.fromJson(Map<String, dynamic> json) {
+    return RevokeCertificateRequest(
+      reason: (() {
+        final value = json['reason']?.toString();
+        if (value == null) {
+          throw FormatException('RevokeCertificateRequest.reason is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'reason': reason,
+    };
+  }
+}
+
+class AcmeAccountEnvironment {
+  final String? deploymentDirectoryUrl;
+  final bool accountCredentialsPersisted;
+
+  AcmeAccountEnvironment({
+    this.deploymentDirectoryUrl,
+    required this.accountCredentialsPersisted
+  });
+
+  factory AcmeAccountEnvironment.fromJson(Map<String, dynamic> json) {
+    return AcmeAccountEnvironment(
+      deploymentDirectoryUrl: json['deploymentDirectoryUrl']?.toString(),
+      accountCredentialsPersisted: (() {
+        final value = json['accountCredentialsPersisted'];
+        if (value is! bool) {
+          throw FormatException('AcmeAccountEnvironment.accountCredentialsPersisted is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'deploymentDirectoryUrl': deploymentDirectoryUrl,
+      'accountCredentialsPersisted': accountCredentialsPersisted,
+    };
+  }
+}
+
+class RebindCertificateAccountRequest {
+  final String accountId;
+
+  RebindCertificateAccountRequest({
+    required this.accountId
+  });
+
+  factory RebindCertificateAccountRequest.fromJson(Map<String, dynamic> json) {
+    return RebindCertificateAccountRequest(
+      accountId: (() {
+        final value = json['accountId']?.toString();
+        if (value == null) {
+          throw FormatException('RebindCertificateAccountRequest.accountId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'accountId': accountId,
+    };
+  }
+}
+
+class UpdateAcmeAccountRequest {
+  final String? status;
+  final String? contactEmail;
+
+  UpdateAcmeAccountRequest({
+    this.status,
+    this.contactEmail
+  });
+
+  factory UpdateAcmeAccountRequest.fromJson(Map<String, dynamic> json) {
+    return UpdateAcmeAccountRequest(
+      status: json['status']?.toString(),
+      contactEmail: json['contactEmail']?.toString()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'status': status,
+      'contactEmail': contactEmail,
+    };
+  }
+}
+
 class UpdateCertificateActivationRequest {
   final bool enabled;
 
@@ -6234,6 +6500,8 @@ class CertificateResponse {
   final String archiveStatus;
   final String? archiveSpaceId;
   final String? archiveFolderNodeId;
+  final String? revokedAt;
+  final String? revocationReason;
   final String createdAt;
   final String updatedAt;
   final String version;
@@ -6266,6 +6534,8 @@ class CertificateResponse {
     required this.archiveStatus,
     this.archiveSpaceId,
     this.archiveFolderNodeId,
+    this.revokedAt,
+    this.revocationReason,
     required this.createdAt,
     required this.updatedAt,
     required this.version
@@ -6393,6 +6663,8 @@ class CertificateResponse {
       })(),
       archiveSpaceId: json['archiveSpaceId']?.toString(),
       archiveFolderNodeId: json['archiveFolderNodeId']?.toString(),
+      revokedAt: json['revokedAt']?.toString(),
+      revocationReason: json['revocationReason']?.toString(),
       createdAt: (() {
         final value = json['createdAt']?.toString();
         if (value == null) {
@@ -6446,6 +6718,8 @@ class CertificateResponse {
       'archiveStatus': archiveStatus,
       'archiveSpaceId': archiveSpaceId,
       'archiveFolderNodeId': archiveFolderNodeId,
+      'revokedAt': revokedAt,
+      'revocationReason': revocationReason,
       'createdAt': createdAt,
       'updatedAt': updatedAt,
       'version': version,
@@ -15372,6 +15646,328 @@ class CertificatesRefreshResponse {
         final value = json['traceId']?.toString();
         if (value == null) {
           throw FormatException('CertificatesRefreshResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class AcmeAccountsListResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  AcmeAccountsListResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory AcmeAccountsListResponse.fromJson(Map<String, dynamic> json) {
+    return AcmeAccountsListResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('AcmeAccountsListResponse.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('AcmeAccountsListResponse.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('AcmeAccountsListResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class AcmeAccountsCreateResponse201 {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  AcmeAccountsCreateResponse201({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory AcmeAccountsCreateResponse201.fromJson(Map<String, dynamic> json) {
+    return AcmeAccountsCreateResponse201(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('AcmeAccountsCreateResponse201.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('AcmeAccountsCreateResponse201.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('AcmeAccountsCreateResponse201.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class CertificatesRevokedListResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  CertificatesRevokedListResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory CertificatesRevokedListResponse.fromJson(Map<String, dynamic> json) {
+    return CertificatesRevokedListResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('CertificatesRevokedListResponse.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('CertificatesRevokedListResponse.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('CertificatesRevokedListResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class CertificatesRevokeResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  CertificatesRevokeResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory CertificatesRevokeResponse.fromJson(Map<String, dynamic> json) {
+    return CertificatesRevokeResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('CertificatesRevokeResponse.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('CertificatesRevokeResponse.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('CertificatesRevokeResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class AcmeAccountEnvironmentRetrieveResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  AcmeAccountEnvironmentRetrieveResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory AcmeAccountEnvironmentRetrieveResponse.fromJson(Map<String, dynamic> json) {
+    return AcmeAccountEnvironmentRetrieveResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('AcmeAccountEnvironmentRetrieveResponse.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('AcmeAccountEnvironmentRetrieveResponse.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('AcmeAccountEnvironmentRetrieveResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class CertificatesAccountUpdateResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  CertificatesAccountUpdateResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory CertificatesAccountUpdateResponse.fromJson(Map<String, dynamic> json) {
+    return CertificatesAccountUpdateResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('CertificatesAccountUpdateResponse.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('CertificatesAccountUpdateResponse.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('CertificatesAccountUpdateResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class AcmeAccountsUpdateResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  AcmeAccountsUpdateResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory AcmeAccountsUpdateResponse.fromJson(Map<String, dynamic> json) {
+    return AcmeAccountsUpdateResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('AcmeAccountsUpdateResponse.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('AcmeAccountsUpdateResponse.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('AcmeAccountsUpdateResponse.traceId is required');
         }
         return value;
       })()

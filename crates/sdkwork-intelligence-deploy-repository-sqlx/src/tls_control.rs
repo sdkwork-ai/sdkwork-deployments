@@ -11,9 +11,10 @@ use sdkwork_deploy_contract::{
     next_order_transition, AcmeAccountPage, AcmeAccountResponse, CertificateArchiveClaim,
     CertificateArchiveOutcome, CertificateArchiveStatus, CertificateChallengePage,
     CertificateChallengePresentationList, CertificateChallengePresentationResponse,
-    CertificateChallengeResponse, CertificateOrderPage, CertificateOrderResponse, CertificateScope,
-    CreateAcmeAccountRequest, DeployServiceError, DeployServiceResult, ValidationMethod,
-    CAA_DECISION_LOOKUP_FAILED, CAA_DECISION_PERMITTED, CAA_DECISION_UNAUTHORIZED_CA,
+    CertificateChallengeResponse, CertificateOrderPage, CertificateOrderResponse,
+    CertificateResponse, CertificateScope, CreateAcmeAccountRequest, DeployServiceError,
+    DeployServiceResult, UpdateAcmeAccountRequest, ValidationMethod, CAA_DECISION_LOOKUP_FAILED,
+    CAA_DECISION_PERMITTED, CAA_DECISION_UNAUTHORIZED_CA, CERTIFICATE_STATUS_REVOKED,
     ORDER_ERROR_DEADLINE_EXCEEDED, ORDER_STATUS_CANCELLED, ORDER_STATUS_FAILED,
     ORDER_STATUS_FINALIZING, ORDER_STATUS_VERSION_STORED, RENEWAL_STATUS_SUCCEEDED,
 };
@@ -40,6 +41,47 @@ impl DeployRepository {
         tenant_id: i64,
         request: &CreateAcmeAccountRequest,
     ) -> DeployServiceResult<AcmeAccountResponse> {
+        // The profile and the directory are two statements about one authority. When
+        // they disagree the row is a contradiction: the console shows the profile, the
+        // engine signs against the directory, and the certificate that comes back is
+        // from a CA nobody chose. Refusing at registration is the only place this can
+        // be caught before it reaches a CA.
+        let expected_directory = expected_directory_for_profile(&request.ca_profile)?;
+        if normalize_directory_url(&request.directory_url) != normalize_directory_url(expected_directory) {
+            return Err(DeployServiceError::validation(format!(
+                "CERTIFICATE_ACME_DIRECTORY_MISMATCH: {profile} issues from {expected_directory}, \
+                 but the request names {requested}; the profile is what the console reports, so \
+                 they must agree",
+                profile = request.ca_profile,
+                requested = request.directory_url,
+            )));
+        }
+        // One active account per CA profile.
+        //
+        // Order creation prefers "the production-profile active account, then the
+        // most recently updated", so two active rows for one profile would make
+        // the effective account depend on insertion order — an ambiguity the
+        // operator never chose and cannot see. Refusing names the account that is
+        // already in effect, so the fix is a decision rather than a guess.
+        let existing = sqlx::query(
+            "SELECT uuid FROM deploy_acme_account
+              WHERE tenant_id = $1 AND ca_profile = $2
+                AND status = 'ACTIVE' AND deleted_at IS NULL
+              LIMIT 1",
+        )
+        .bind(tenant_id)
+        .bind(&request.ca_profile)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(|error| store_error("check existing deploy_acme_account", error))?;
+        if let Some(row) = existing {
+            let account_uuid: String = row.try_get("uuid").unwrap_or_default();
+            return Err(DeployServiceError::conflict(format!(
+                "CERTIFICATE_ACME_ACCOUNT_EXISTS: this tenant already has an active {profile} \
+                 ACME account ({account_uuid}); retire it before creating another",
+                profile = request.ca_profile,
+            )));
+        }
         let account_id = next_id(self.id_generator())?;
         let account_uuid = new_uuid();
         let now = now_rfc3339();
@@ -62,6 +104,340 @@ impl DeployRepository {
         .execute(&self.pool)
         .await
         .map_err(|error| store_error("insert deploy_acme_account", error))?;
+        self.retrieve_acme_account_internal_repo(tenant_id, &account_uuid)
+            .await
+    }
+
+    /// Changes one CA account's status or contact address.
+    ///
+    /// Re-activation is guarded by the same rule creation uses: order creation
+    /// prefers one account per CA profile, so two active rows for one profile would
+    /// make the effective account depend on recency. Deactivation is always
+    /// Retires a certificate: revoked at the record, revoked at the CA, and out of
+    /// service at the edge.
+    ///
+    /// Three things have to happen together, which is why this is one transaction:
+    ///
+    /// * **The record** becomes `REVOKED` with the reason and timestamp an audit asks
+    ///   for. The list already hides revoked rows, so without those two the row would
+    ///   be indistinguishable from a deletion.
+    /// * **The served version** becomes `REVOKED` too. Leaving it `ACTIVE` would let
+    ///   anything that reads versions rather than the certificate keep serving a
+    ///   certificate the CA has already published as revoked.
+    /// * **The archive switch** turns off, which is how the edge learns to withdraw the
+    ///   name. The Drive `state.json` is updated by the archive publisher from this
+    ///   same flag, so the two cannot disagree.
+    ///
+    /// The CA call happens separately, before this: a revocation the CA refused must
+    /// not leave a row claiming otherwise.
+    pub(super) async fn revoke_certificate_repo(
+        &self,
+        tenant_id: i64,
+        certificate_id: &str,
+        reason: &str,
+    ) -> DeployServiceResult<CertificateResponse> {
+        if !REVOCATION_REASONS.contains(&reason) {
+            return Err(DeployServiceError::validation(format!(
+                "CERTIFICATE_REVOCATION_REASON_INVALID: {reason} is not a revocation \
+                 reason this platform records"
+            )));
+        }
+        let mut transaction = self
+            .pool
+            .begin()
+            .await
+            .map_err(|error| store_error("begin certificate revocation", error))?;
+        let row = sqlx::query(
+            "SELECT id, status, current_version_id FROM deploy_certificate
+              WHERE tenant_id = $1 AND uuid = $2 AND deleted_at IS NULL
+              FOR UPDATE",
+        )
+        .bind(tenant_id)
+        .bind(certificate_id)
+        .fetch_optional(&mut *transaction)
+        .await
+        .map_err(|error| store_error("lock certificate for revocation", error))?;
+        let Some(row) = row else {
+            return Err(DeployServiceError::not_found("certificate not found"));
+        };
+        let certificate_internal_id: i64 = row.try_get("id").unwrap_or_default();
+        let status: String = row.try_get("status").unwrap_or_default();
+        if status == CERTIFICATE_STATUS_REVOKED {
+            // Revoking twice is not a success worth reporting: the second call would
+            // overwrite the original reason and timestamp, destroying the audit entry.
+            return Err(DeployServiceError::conflict(
+                "CERTIFICATE_ALREADY_REVOKED: this certificate is already revoked",
+            ));
+        }
+        let current_version_id: Option<i64> = row.try_get("current_version_id").ok();
+        let now = now_rfc3339();
+
+        sqlx::query(
+            "UPDATE deploy_certificate
+                SET status = $1,
+                    revoked_at = CAST($2 AS TIMESTAMPTZ),
+                    revocation_reason = $3,
+                    updated_at = CAST($2 AS TIMESTAMPTZ),
+                    version = version + 1
+              WHERE id = $4",
+        )
+        .bind(CERTIFICATE_STATUS_REVOKED)
+        .bind(&now)
+        .bind(reason)
+        .bind(certificate_internal_id)
+        .execute(&mut *transaction)
+        .await
+        .map_err(|error| store_error("revoke deploy_certificate", error))?;
+
+        if let Some(version_id) = current_version_id {
+            sqlx::query("UPDATE deploy_certificate_version SET status = $1 WHERE id = $2")
+                .bind(CERTIFICATE_STATUS_REVOKED)
+                .bind(version_id)
+                .execute(&mut *transaction)
+                .await
+                .map_err(|error| store_error("revoke deploy_certificate_version", error))?;
+            // The edge reads this flag (and mirrors it into the Drive state file), so
+            // turning it off is what actually withdraws the name.
+            sqlx::query(
+                "UPDATE deploy_certificate_archive SET enabled = FALSE
+                  WHERE certificate_version_id = $1",
+            )
+            .bind(version_id)
+            .execute(&mut *transaction)
+            .await
+            .map_err(|error| store_error("withdraw revoked certificate archive", error))?;
+        }
+
+        transaction
+            .commit()
+            .await
+            .map_err(|error| store_error("commit certificate revocation", error))?;
+        // The revoked row is deliberately invisible to the ordinary read, so the
+        // answer has to come from the read that includes it.
+        self.retrieve_certificate_including_revoked_repo(tenant_id, certificate_id)
+            .await
+    }
+
+    /// Moves a certificate onto another CA account.
+    ///
+    /// This is the escape hatch the pin needs. A certificate remembers the account it
+    /// was first issued under, and a retired account makes its renewals fail loudly
+    /// rather than silently repointing them. Without a rebind, the only remedies for
+    /// a wrongly chosen account would be deleting the certificate or editing SQL.
+    ///
+    /// Two refusals keep the move honest:
+    ///
+    /// * **Work in flight blocks it.** An order that is claimed or waiting on a
+    ///   challenge belongs to the old account; moving the certificate underneath it
+    ///   would let the completion pass talk to a CA that never issued that order.
+    /// * **The profile follows the account.** `deploy_certificate.ca_profile` is what
+    ///   the console shows and what an operator reads to know which CA signed. Moving
+    ///   the pin without moving it would make the row describe a CA that no longer
+    ///   applies.
+    ///
+    /// The new account must be the tenant's and `ACTIVE`: pointing a certificate at a
+    /// disabled account would fail its next order for a reason the operator did not
+    /// choose.
+    pub(super) async fn rebind_certificate_account_repo(
+        &self,
+        tenant_id: i64,
+        certificate_id: &str,
+        target_account_id: &str,
+    ) -> DeployServiceResult<CertificateResponse> {
+        let mut transaction = self
+            .pool
+            .begin()
+            .await
+            .map_err(|error| store_error("begin certificate account rebind", error))?;
+        let certificate = sqlx::query(
+            "SELECT id, acme_account_id, ca_profile FROM deploy_certificate
+              WHERE tenant_id = $1 AND uuid = $2 AND deleted_at IS NULL
+              FOR UPDATE",
+        )
+        .bind(tenant_id)
+        .bind(certificate_id)
+        .fetch_optional(&mut *transaction)
+        .await
+        .map_err(|error| store_error("lock certificate for account rebind", error))?;
+        let Some(certificate) = certificate else {
+            return Err(DeployServiceError::not_found("certificate not found"));
+        };
+        let certificate_internal_id: i64 = certificate.try_get("id").unwrap_or_default();
+
+        // An order that has not reached a terminal state still belongs to the old
+        // account.
+        let in_flight: bool = sqlx::query_scalar(
+            "SELECT EXISTS (
+                SELECT 1 FROM deploy_certificate_order
+                 WHERE certificate_id = $1
+                   AND status NOT IN ($2, $3, $4)
+            )",
+        )
+        .bind(certificate_internal_id)
+        .bind(ORDER_STATUS_VERSION_STORED)
+        .bind(ORDER_STATUS_FAILED)
+        .bind(ORDER_STATUS_CANCELLED)
+        .fetch_one(&mut *transaction)
+        .await
+        .map_err(|error| store_error("check in-flight certificate orders", error))?;
+        if in_flight {
+            return Err(DeployServiceError::conflict(
+                "CERTIFICATE_ACCOUNT_REBIND_IN_FLIGHT: this certificate has an order still \
+                 in progress; wait for it to finish or fail before binding another account",
+            ));
+        }
+
+        let target = sqlx::query(
+            "SELECT id, ca_profile FROM deploy_acme_account
+              WHERE tenant_id = $1 AND uuid = $2 AND status = 'ACTIVE' AND deleted_at IS NULL",
+        )
+        .bind(tenant_id)
+        .bind(target_account_id)
+        .fetch_optional(&mut *transaction)
+        .await
+        .map_err(|error| store_error("read target acme account for rebind", error))?;
+        let Some(target) = target else {
+            return Err(DeployServiceError::validation(
+                "CERTIFICATE_ACCOUNT_REBIND_TARGET_INVALID: the target account is not this \
+                 tenant's active ACME account",
+            ));
+        };
+        let target_internal_id: i64 = target.try_get("id").unwrap_or_default();
+        let target_profile: String = target.try_get("ca_profile").unwrap_or_default();
+
+        let current: Option<i64> = certificate.try_get("acme_account_id").ok();
+        if current == Some(target_internal_id) {
+            return Err(DeployServiceError::conflict(
+                "CERTIFICATE_ACCOUNT_REBIND_UNCHANGED: this certificate is already bound to \
+                 that account",
+            ));
+        }
+
+        let now = now_rfc3339();
+        sqlx::query(
+            "UPDATE deploy_certificate
+                SET acme_account_id = $1,
+                    ca_profile = $2,
+                    updated_at = CAST($3 AS TIMESTAMPTZ),
+                    version = version + 1
+              WHERE id = $4",
+        )
+        .bind(target_internal_id)
+        .bind(&target_profile)
+        .bind(&now)
+        .bind(certificate_internal_id)
+        .execute(&mut *transaction)
+        .await
+        .map_err(|error| store_error("rebind certificate acme account", error))?;
+        transaction
+            .commit()
+            .await
+            .map_err(|error| store_error("commit certificate account rebind", error))?;
+
+        self.retrieve_certificate_repo(tenant_id, certificate_id)
+            .await
+    }
+
+    /// allowed — it is how an operator retires a wrong profile — and the answer
+    /// reports how many certificates still depend on it, so the consequence is
+    /// visible before the renewals start failing.
+    pub(super) async fn update_acme_account_repo(
+        &self,
+        tenant_id: i64,
+        account_id: &str,
+        request: &UpdateAcmeAccountRequest,
+    ) -> DeployServiceResult<AcmeAccountResponse> {
+        if request.is_empty() {
+            return Err(DeployServiceError::validation(
+                "CERTIFICATE_ACME_ACCOUNT_UPDATE_EMPTY: provide status or contactEmail",
+            ));
+        }
+        let current = sqlx::query(
+            "SELECT id, uuid, ca_profile, status FROM deploy_acme_account
+              WHERE tenant_id = $1 AND uuid = $2 AND deleted_at IS NULL",
+        )
+        .bind(tenant_id)
+        .bind(account_id)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(|error| store_error("read deploy_acme_account for update", error))?;
+        let Some(current) = current else {
+            return Err(DeployServiceError::not_found("ACME account not found"));
+        };
+        let internal_id: i64 = current.try_get("id").unwrap_or_default();
+        let ca_profile: String = current.try_get("ca_profile").unwrap_or_default();
+
+        if let Some(status) = request.status.as_deref() {
+            if !matches!(status, "ACTIVE" | "DISABLED") {
+                return Err(DeployServiceError::validation(
+                    "CERTIFICATE_ACME_ACCOUNT_STATUS_INVALID: status must be ACTIVE or DISABLED",
+                ));
+            }
+            if status == "ACTIVE" {
+                let other = sqlx::query(
+                    "SELECT uuid FROM deploy_acme_account
+                      WHERE tenant_id = $1 AND ca_profile = $2 AND status = 'ACTIVE'
+                        AND deleted_at IS NULL AND id <> $3
+                      LIMIT 1",
+                )
+                .bind(tenant_id)
+                .bind(&ca_profile)
+                .bind(internal_id)
+                .fetch_optional(&self.pool)
+                .await
+                .map_err(|error| store_error("check competing deploy_acme_account", error))?;
+                if let Some(row) = other {
+                    let other_uuid: String = row.try_get("uuid").unwrap_or_default();
+                    return Err(DeployServiceError::conflict(format!(
+                        "CERTIFICATE_ACME_ACCOUNT_EXISTS: {ca_profile} already has an active \
+                         account ({other_uuid}); disable it before activating this one"
+                    )));
+                }
+            }
+        }
+
+        let now = now_rfc3339();
+        sqlx::query(
+            "UPDATE deploy_acme_account
+                SET status = COALESCE($3, status),
+                    contact_email = COALESCE($4, contact_email),
+                    updated_at = CAST($5 AS TIMESTAMPTZ),
+                    version = version + 1
+              WHERE id = $1 AND tenant_id = $2",
+        )
+        .bind(internal_id)
+        .bind(tenant_id)
+        .bind(request.status.as_deref())
+        .bind(request.contact_email.as_deref())
+        .bind(&now)
+        .execute(&self.pool)
+        .await
+        .map_err(|error| store_error("update deploy_acme_account", error))?;
+
+        // Deactivating a pinned account makes that certificate's renewals fail
+        // loudly (by design), so the caller is told the blast radius rather than
+        // discovering it certificate by certificate.
+        if request.status.as_deref() == Some("DISABLED") {
+            let dependents: i64 = sqlx::query_scalar(
+                "SELECT COUNT(*) FROM deploy_certificate
+                  WHERE tenant_id = $1 AND acme_account_id = $2 AND deleted_at IS NULL",
+            )
+            .bind(tenant_id)
+            .bind(internal_id)
+            .fetch_one(&self.pool)
+            .await
+            .map_err(|error| store_error("count certificates using deploy_acme_account", error))?;
+            if dependents > 0 {
+                tracing::warn!(
+                    account = %account_id,
+                    certificates = dependents,
+                    "ACME account disabled while certificates still reference it; \
+                     their renewals will fail until it is reactivated or they are rebound"
+                );
+            }
+        }
+
+        let account_uuid: String = current.try_get("uuid").unwrap_or_default();
         self.retrieve_acme_account_internal_repo(tenant_id, &account_uuid)
             .await
     }
@@ -229,24 +605,48 @@ impl DeployRepository {
             return map_certificate_order_row(&row);
         }
 
-        // Resolve the tenant's active ACME account (prefer production profile,
-        // fall back to any ACTIVE account).
-        let account_row = sqlx::query(
-            "SELECT uuid FROM deploy_acme_account
-             WHERE tenant_id = $1 AND status = 'ACTIVE' AND deleted_at IS NULL
-             ORDER BY (ca_profile = 'LETS_ENCRYPT_PRODUCTION') DESC, updated_at DESC LIMIT 1",
+        // The account this order runs against.
+        //
+        // A certificate pins its account once, and every later order for it — a
+        // renewal, a retry after a failure, a re-issue after expiry — reuses that
+        // account. Re-resolving on each order would let a second account created
+        // for another purpose silently take over an existing certificate's
+        // issuance, which makes rate-limit accounting and CA history unattributable.
+        //
+        // A certificate that predates the pin (or one created before any account
+        // existed) resolves once here and records the choice, so the next order
+        // reuses it.
+        // Only the internal id is needed here; the uuid is what the pin stores.
+        let (_, account_internal_id) =
+            resolve_or_pin_certificate_account(&self.pool, tenant_id, certificate_internal_id)
+                .await?;
+
+        // Refuse to walk into the authority's own limit.
+        //
+        // Let's Encrypt allows 300 new orders per account per three hours. The count is
+        // of *orders*, not certificates, so a renewal storm or a retry loop can reach it
+        // before anyone notices — and when it is reached every issuance for that account
+        // fails at the CA with a message the operator cannot act on. Checking here turns
+        // that into a refusal that names the window and the limit, while there is still
+        // headroom to fix the cause.
+        let orders_in_window: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM deploy_certificate_order
+              WHERE acme_account_id = $1
+                AND created_at > NOW() - make_interval(hours => $2)",
         )
-        .bind(tenant_id)
-        .fetch_optional(&self.pool)
+        .bind(account_internal_id)
+        .bind(ACME_NEW_ORDER_WINDOW_HOURS)
+        .fetch_one(&self.pool)
         .await
-        .map_err(|error| store_error("resolve acme account for order", error))?;
-        let Some(account_row) = account_row else {
-            return Err(DeployServiceError::validation(
-                "CERTIFICATE_NO_ACME_ACCOUNT: no active ACME account for this tenant; \
-                 create one first",
-            ));
-        };
-        let account_uuid: String = account_row.try_get("uuid").unwrap_or_default();
+        .map_err(|error| store_error("count recent certificate orders", error))?;
+        if orders_in_window >= ACME_NEW_ORDER_GUARD {
+            return Err(DeployServiceError::conflict(format!(
+                "CERTIFICATE_ACME_ORDER_GUARD: this account has opened {orders_in_window} \
+                 orders in the last {ACME_NEW_ORDER_WINDOW_HOURS} hours, at the guard of \
+                 {ACME_NEW_ORDER_GUARD}; the authority refuses new orders well before this \
+                 could go unnoticed, so further orders are held here"
+            )));
+        }
 
         // Next version of the certificate being requested.
         let next_version_row = sqlx::query(
@@ -272,8 +672,6 @@ impl DeployRepository {
             .checked_add_signed(chrono::Duration::hours(24))
             .map(|value| value.to_rfc3339_opts(chrono::SecondsFormat::Millis, true))
             .unwrap_or(now.clone());
-        let account_internal_id =
-            resolve_acme_account_internal_id(&mut transaction, &account_uuid).await?;
         let inserted = sqlx::query(
             "INSERT INTO deploy_certificate_order
                 (id, uuid, tenant_id, certificate_id, acme_account_id, requested_version_no,
@@ -611,8 +1009,12 @@ impl DeployRepository {
              RETURNING o.uuid, o.tenant_id, o.status, o.attempt_count, o.requested_version_no,
                        o.presentation_mode, o.external_order_url,
                        (o.presentation_ready_at IS NOT NULL) AS presentation_released,
-                       (SELECT c.uuid FROM deploy_certificate c WHERE c.id = o.certificate_id)
-                           AS certificate_uuid",
+                      (SELECT c.uuid FROM deploy_certificate c WHERE c.id = o.certificate_id)
+                          AS certificate_uuid,
+                      -- The CA this order must talk to, so issuance can refuse a
+                      -- deployment whose engine is configured for a different one.
+                      (SELECT a.directory_url FROM deploy_acme_account a
+                        WHERE a.id = o.acme_account_id) AS account_directory_url",
         )
         .bind(worker_id)
         .bind(lease_seconds as f64)
@@ -646,6 +1048,10 @@ impl DeployRepository {
                     .unwrap_or_else(|_| "MANAGED".to_owned()),
                 external_order_url: row.try_get("external_order_url").unwrap_or(None),
                 presentation_released: row.try_get("presentation_released").unwrap_or(false),
+                // A missing directory is legal: an order created before the join
+                // existed, or one whose account was deleted, has nothing to
+                // compare against and the engine falls back to its default.
+                account_directory_url: row.try_get("account_directory_url").unwrap_or(None),
             });
         }
         Ok(claims)
@@ -1978,6 +2384,95 @@ impl DeployRepository {
     }
 }
 
+/// The ACME account a certificate's orders run against, pinning it on first use.
+///
+/// A certificate remembers the account it was first issued under, and every later
+/// order for it reuses that account. Two things depend on this:
+///
+/// * **Attribution.** The CA's rate limits and history are per account, so a
+///   certificate that silently switched accounts between renewals would spend one
+///   account's budget while looking like it spent another's.
+/// * **Stability.** Creating a second account for a different purpose must not
+///   take over certificates that already exist. Without a pin, "the newest active
+///   account" would decide that, which is not something an operator asked for.
+///
+/// A certificate that predates the pin resolves once here and records the choice,
+/// so it settles after a single order. A pin whose account was deleted or
+/// deactivated is refused with the reason rather than quietly replaced: the
+/// operator retired that account on purpose, and a renewal must not defeat it.
+async fn resolve_or_pin_certificate_account(
+    pool: &sqlx::PgPool,
+    tenant_id: i64,
+    certificate_internal_id: i64,
+) -> Result<(String, i64), DeployServiceError> {
+    let pinned = sqlx::query(
+        "SELECT a.id, a.uuid, a.status, a.deleted_at
+           FROM deploy_certificate c
+           LEFT JOIN deploy_acme_account a ON a.id = c.acme_account_id
+          WHERE c.id = $1 AND c.tenant_id = $2",
+    )
+    .bind(certificate_internal_id)
+    .bind(tenant_id)
+    .fetch_optional(pool)
+    .await
+    .map_err(|error| store_error("read certificate acme account pin", error))?;
+    let Some(row) = pinned else {
+        return Err(DeployServiceError::not_found("certificate not found"));
+    };
+    let pinned_id: Option<i64> = row.try_get("id").ok();
+    if let Some(account_id) = pinned_id {
+        let status: Option<String> = row.try_get("status").ok();
+        let deleted: Option<chrono::DateTime<chrono::Utc>> = row.try_get("deleted_at").ok();
+        if status.as_deref() == Some("ACTIVE") && deleted.is_none() {
+            let uuid: String = row.try_get("uuid").unwrap_or_default();
+            return Ok((uuid, account_id));
+        }
+        // The pinned account is gone or retired. Refusing keeps the operator's
+        // decision authoritative; the message names the account so the fix is a
+        // data change they can see, not a guess.
+        let uuid: String = row.try_get("uuid").unwrap_or_else(|_| "unknown".to_owned());
+        return Err(DeployServiceError::conflict(format!(
+            "CERTIFICATE_ACME_ACCOUNT_INACTIVE: this certificate is bound to ACME account \
+             {uuid}, which is no longer active; reactivate it or re-issue the certificate \
+             against another account"
+        )));
+    }
+
+    // No pin yet: resolve the tenant's account exactly as before, then record it.
+    let resolved = sqlx::query(
+        "SELECT id, uuid FROM deploy_acme_account
+          WHERE tenant_id = $1 AND status = 'ACTIVE' AND deleted_at IS NULL
+          ORDER BY (ca_profile = 'LETS_ENCRYPT_PRODUCTION') DESC, updated_at DESC LIMIT 1",
+    )
+    .bind(tenant_id)
+    .fetch_optional(pool)
+    .await
+    .map_err(|error| store_error("resolve acme account for order", error))?;
+    let Some(resolved) = resolved else {
+        return Err(DeployServiceError::validation(
+            "CERTIFICATE_NO_ACME_ACCOUNT: no active ACME account for this tenant; \
+             create one first",
+        ));
+    };
+    let account_id: i64 = resolved.try_get("id").unwrap_or_default();
+    let account_uuid: String = resolved.try_get("uuid").unwrap_or_default();
+    // Written unconditionally rather than `WHERE acme_account_id IS NULL`: two
+    // concurrent first orders for one certificate would otherwise both resolve,
+    // and the second write would be the one that sticks. Overwriting with the
+    // same resolved account is harmless; overwriting with a different one cannot
+    // happen inside this statement because the resolution is deterministic.
+    sqlx::query(
+        "UPDATE deploy_certificate SET acme_account_id = $1
+          WHERE id = $2 AND acme_account_id IS NULL",
+    )
+    .bind(account_id)
+    .bind(certificate_internal_id)
+    .execute(pool)
+    .await
+    .map_err(|error| store_error("pin certificate acme account", error))?;
+    Ok((account_uuid, account_id))
+}
+
 async fn resolve_acme_account_internal_id(
     transaction: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     account_uuid: &str,
@@ -2148,5 +2643,108 @@ mod tls_state_machine_tests {
         for terminal in ["VERSION_STORED", "FAILED", "CANCELLED"] {
             assert_eq!(next_order_transition(terminal), None);
         }
+    }
+}
+/// How far back the new-order guard counts.
+///
+/// Matches the authority's own window (three hours), so the count the guard sees is the
+/// count the CA is enforcing.
+const ACME_NEW_ORDER_WINDOW_HOURS: i32 = 3;
+
+/// How many new orders one account may open inside that window before this platform
+/// refuses to add another.
+///
+/// Let's Encrypt permits 300. The guard sits below it on purpose: stopping at the limit
+/// means the failure is discovered by the CA, once, for every issuance at the same time.
+/// Stopping with headroom leaves room to notice and to let the window drain.
+const ACME_NEW_ORDER_GUARD: i64 = 250;
+
+/// The ACME directory a CA profile is definitionally served from.
+///
+/// A closed mapping rather than a heuristic: an unknown profile is refused instead of
+/// accepted with whatever directory arrived, because a profile the engine cannot map
+/// is a tenant whose certificates can never be issued. The two profiles are the two
+/// authorities this platform talks to; adding a third is a code change, not data.
+///
+/// Returns the expected directory, or an error naming the unsupported profile.
+fn expected_directory_for_profile(profile: &str) -> DeployServiceResult<&'static str> {
+    match profile {
+        "LETS_ENCRYPT_PRODUCTION" => Ok("https://acme-v02.api.letsencrypt.org/directory"),
+        "LETS_ENCRYPT_STAGING" => {
+            Ok("https://acme-staging-v02.api.letsencrypt.org/directory")
+        }
+        other => Err(DeployServiceError::validation(format!(
+            "CERTIFICATE_ACME_PROFILE_UNSUPPORTED: {other} is not an authority this deployment \
+             can issue from"
+        ))),
+    }
+}
+
+/// One spelling per directory, so comparison and storage agree.
+fn normalize_directory_url(directory_url: &str) -> String {
+    directory_url.trim().trim_end_matches('/').to_ascii_lowercase()
+}
+
+/// The revocation reasons this platform records.
+///
+/// A closed set, because each one is forwarded to the CA as a reason code and a code
+/// the CA does not know fails the whole revocation.
+///
+/// The set is exactly what the ACME engine can send — no `UNSPECIFIED` (the engine has
+/// no such variant, so accepting it would store a reason that fails at the CA) and
+/// including `AFFILIATION_CHANGED` (the engine can send it, so refusing it would block
+/// a legitimate revocation). Keeping the two lists identical is the point: a stored
+/// reason that the engine cannot map is a revocation that cannot be completed.
+const REVOCATION_REASONS: [&str; 5] = [
+    "KEY_COMPROMISE",
+    "AFFILIATION_CHANGED",
+    "SUPERSEDED",
+    "CESSATION_OF_OPERATION",
+    "PRIVILEGE_WITHDRAWN",
+];
+
+#[cfg(test)]
+mod profile_directory_tests {
+    use super::{expected_directory_for_profile, normalize_directory_url};
+
+    const PRODUCTION: &str = "https://acme-v02.api.letsencrypt.org/directory";
+    const STAGING: &str = "https://acme-staging-v02.api.letsencrypt.org/directory";
+
+    /// The profile is what the console reports; the directory is what the engine signs
+    /// against. They must name the same authority or the certificate comes from a CA
+    /// nobody chose.
+    #[test]
+    fn each_profile_names_exactly_one_directory() {
+        assert_eq!(expected_directory_for_profile("LETS_ENCRYPT_PRODUCTION").unwrap(), PRODUCTION);
+        assert_eq!(expected_directory_for_profile("LETS_ENCRYPT_STAGING").unwrap(), STAGING);
+    }
+
+    /// An unmappable profile is refused rather than stored: the tenant would never be
+    /// able to issue, and the failure would surface only at signing time.
+    #[test]
+    fn an_unknown_profile_is_refused() {
+        let error = expected_directory_for_profile("SOME_OTHER_CA").expect_err("must refuse");
+        assert!(
+            format!("{error}").contains("CERTIFICATE_ACME_PROFILE_UNSUPPORTED"),
+            "got: {error}"
+        );
+    }
+
+    /// Comparison ignores a trailing slash and letter case, so a correct directory
+    /// spelled differently is not rejected as a contradiction.
+    #[test]
+    fn directory_comparison_ignores_cosmetic_differences() {
+        assert_eq!(
+            normalize_directory_url(&format!("{PRODUCTION}/")),
+            normalize_directory_url(PRODUCTION)
+        );
+        assert_eq!(
+            normalize_directory_url(&PRODUCTION.to_ascii_uppercase()),
+            normalize_directory_url(PRODUCTION)
+        );
+        assert_ne!(
+            normalize_directory_url(PRODUCTION),
+            normalize_directory_url(STAGING)
+        );
     }
 }

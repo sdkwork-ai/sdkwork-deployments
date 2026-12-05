@@ -4358,6 +4358,7 @@ dependencies = [
  "sdkwork-intelligence-deploy-service",
  "sdkwork-utils-rust",
  "sdkwork-webserver-acme-service",
+ "serde_json",
  "sqlx",
  "tokio",
  "tracing",

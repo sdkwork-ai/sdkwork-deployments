@@ -217,6 +217,61 @@ impl DeployService {
         Ok(files)
     }
 
+    /// Revokes a certificate at the authority that issued it, then retires it here.
+    ///
+    /// The order is the whole design. The CA is told **first**: if it refuses, nothing
+    /// is written, so the certificate keeps serving and the operator can retry or fix
+    /// the cause. A row marked revoked whose CA was never told is worse than no
+    /// revocation at all — it withdraws a certificate that is still valid, and it
+    /// hides that the revocation never happened.
+    pub async fn revoke_certificate(
+        &self,
+        tenant_id: i64,
+        certificate_id: &str,
+        reason: &str,
+    ) -> DeployServiceResult<sdkwork_deploy_contract::CertificateResponse> {
+        // The read that includes revoked rows: the ordinary one hides them, which would
+        // make an already-revoked certificate look absent and send a second revocation
+        // to the CA.
+        let certificate = self
+            .repository
+            .retrieve_certificate_including_revoked(tenant_id, certificate_id)
+            .await?;
+        if certificate.status == sdkwork_deploy_contract::CERTIFICATE_STATUS_REVOKED {
+            return Err(sdkwork_deploy_contract::DeployServiceError::conflict(
+                "CERTIFICATE_ALREADY_REVOKED: this certificate is already revoked",
+            ));
+        }
+        let version_id = certificate.current_version_id.clone().ok_or_else(|| {
+            sdkwork_deploy_contract::DeployServiceError::validation(
+                "CERTIFICATE_REVOCATION_NO_VERSION: this certificate has no issued version to revoke",
+            )
+        })?;
+        // A certificate that was never issued has nothing to revoke at the CA.
+        let files = self
+            .open_certificate_material(tenant_id, &version_id)
+            .await?;
+        let cert_pem = files
+            .iter()
+            .find(|file| file.kind == sdkwork_deploy_certificate_material::MaterialKind::LeafCert)
+            .map(|file| String::from_utf8_lossy(&file.content).into_owned())
+            .ok_or_else(|| {
+                sdkwork_deploy_contract::DeployServiceError::not_found(
+                    "CERTIFICATE_REVOCATION_NO_LEAF: the stored version has no leaf certificate",
+                )
+            })?;
+        let issuer = self.certificate_issuer.as_ref().ok_or_else(|| {
+            sdkwork_deploy_contract::DeployServiceError::validation(
+                "CERTIFICATE_REVOCATION_UNSUPPORTED: this deployment does not host certificate \
+                 issuance, so it cannot revoke at the authority",
+            )
+        })?;
+        issuer.revoke_certificate(None, &cert_pem, reason).await?;
+        self.repository
+            .revoke_certificate(tenant_id, certificate_id, reason)
+            .await
+    }
+
     /// Builds the downloadable public bundle of the certificate's served version.
     pub async fn retrieve_certificate_artifact(
         &self,

@@ -1,5 +1,11 @@
 export * from './common';
 export type { UpdateCertificateRequest } from './update-certificate-request';
+export type { AcmeAccountResponse } from './acme-account-response';
+export type { CreateAcmeAccountRequest } from './create-acme-account-request';
+export type { RevokeCertificateRequest } from './revoke-certificate-request';
+export type { AcmeAccountEnvironment } from './acme-account-environment';
+export type { RebindCertificateAccountRequest } from './rebind-certificate-account-request';
+export type { UpdateAcmeAccountRequest } from './update-acme-account-request';
 export type { UpdateCertificateActivationRequest } from './update-certificate-activation-request';
 export type { CertificateActivationResponse } from './certificate-activation-response';
 export type { UpdateTargetResponse } from './update-target-response';
@@ -251,6 +257,13 @@ export type { CertificatesArtifactsRetrieveResponse } from './certificates-artif
 export type { CertificatesRenewResponse } from './certificates-renew-response';
 export type { CertificatesRenewalsListResponse } from './certificates-renewals-list-response';
 export type { CertificatesRefreshResponse } from './certificates-refresh-response';
+export type { AcmeAccountsListResponse } from './acme-accounts-list-response';
+export type { AcmeAccountsCreateResponse201 } from './acme-accounts-create-response201';
+export type { CertificatesRevokedListResponse } from './certificates-revoked-list-response';
+export type { CertificatesRevokeResponse } from './certificates-revoke-response';
+export type { AcmeAccountEnvironmentRetrieveResponse } from './acme-account-environment-retrieve-response';
+export type { CertificatesAccountUpdateResponse } from './certificates-account-update-response';
+export type { AcmeAccountsUpdateResponse } from './acme-accounts-update-response';
 export type { CertificatesActivationUpdateResponse } from './certificates-activation-update-response';
 export type { CertificatesChallengesListResponse } from './certificates-challenges-list-response';
 export type { CertificatesChallengeVerifyResponse } from './certificates-challenge-verify-response';

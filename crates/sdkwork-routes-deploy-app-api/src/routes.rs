@@ -6,14 +6,15 @@ use axum::{
     Extension, Json, Router,
 };
 use sdkwork_deploy_contract::{
-    CompleteDeployUploadSessionRequest, CreateArtifactRequest, CreateCertificateRequest,
-    CreateCloudAccountRequest, CreateDeployUploadSessionRequest, CreateDomainDnsRecordRequest,
-    CreateDomainHostnameRequest, CreateDomainVerificationFileRequest, CreateDomainZoneRequest,
-    CreateEnvVariableRequest, CreateHealthCheckRequest, DeployAppApi, DeployAppRequestContext,
-    DomainDnsRecordStatusRequest, EnsureDomainHostnameClaimsRequest, ListCloudAccountsQuery,
-    ListDomainDnsRecordsQuery, ListDomainZonesQuery, UpdateAppCompositionRequest,
-    UpdateCertificateActivationRequest, UpdateCertificateRequest, UpdateDomainDnsRecordRequest,
-    UpdateDomainHostnameRequest, UpdateDomainZoneRequest,
+    CompleteDeployUploadSessionRequest, CreateAcmeAccountRequest, CreateArtifactRequest,
+    CreateCertificateRequest, CreateCloudAccountRequest, CreateDeployUploadSessionRequest,
+    CreateDomainDnsRecordRequest, CreateDomainHostnameRequest, CreateDomainVerificationFileRequest,
+    CreateDomainZoneRequest, CreateEnvVariableRequest, CreateHealthCheckRequest, DeployAppApi,
+    DeployAppRequestContext, DomainDnsRecordStatusRequest, EnsureDomainHostnameClaimsRequest,
+    ListCloudAccountsQuery, ListDomainDnsRecordsQuery, ListDomainZonesQuery,
+    RebindCertificateAccountRequest, RevokeCertificateRequest, UpdateAcmeAccountRequest,
+    UpdateAppCompositionRequest, UpdateCertificateActivationRequest, UpdateCertificateRequest,
+    UpdateDomainDnsRecordRequest, UpdateDomainHostnameRequest, UpdateDomainZoneRequest,
 };
 use sdkwork_routes_deploy_common::{
     envelope, finish_api_json, finish_created_api_json, finish_no_content, ok_json, service_result,
@@ -147,6 +148,21 @@ pub fn build_certificate_management_router() -> Router<AppState> {
             paths::CERTIFICATE_ACTIVATION,
             patch(update_certificate_activation),
         )
+        .route(
+            paths::ACME_ACCOUNTS,
+            get(list_acme_accounts).post(create_acme_account),
+        )
+        .route(paths::ACME_ACCOUNT, patch(update_acme_account))
+        .route(
+            paths::ACME_ACCOUNT_ENVIRONMENT,
+            get(read_acme_account_environment),
+        )
+        .route(
+            paths::CERTIFICATE_ACCOUNT,
+            patch(rebind_certificate_account),
+        )
+        .route(paths::CERTIFICATE_REVOKE, post(revoke_certificate))
+        .route(paths::CERTIFICATES_REVOKED, get(list_revoked_certificates))
         .route(
             paths::CERTIFICATE_CHALLENGES,
             get(list_certificate_challenges),
@@ -1127,6 +1143,178 @@ async fn update_certificate(
             let item = state
                 .api
                 .update_certificate(&context, &certificate_id, &request)
+                .await?;
+            ok_json(envelope::resource(item))
+        }
+        .await,
+    )
+}
+
+/// The tenant's CA accounts.
+///
+/// Tenant-level, not per user: every certificate of the tenant is issued under one
+/// of these, which is why the console shows them as a shared prerequisite rather
+/// than "my account".
+async fn list_acme_accounts(
+    ctx: WebRequestContext,
+    State(state): State<AppState>,
+    context: Option<Extension<DeployAppRequestContext>>,
+    Query(query): Query<PageQuery>,
+) -> Response {
+    finish_api_json(
+        &ctx,
+        async {
+            let context = require_app_context(context)?;
+            let page = state
+                .api
+                .list_acme_accounts(&context, query.page, query.page_size)
+                .await?;
+            ok_json(envelope::offset_page(
+                page.items,
+                query.page,
+                query.page_size,
+                page.total,
+            ))
+        }
+        .await,
+    )
+}
+
+/// Registers one CA account for the tenant.
+///
+/// Refused when the tenant already has an active account for the same CA profile:
+/// order creation prefers one of them by profile and recency, so a second active
+/// row would make the effective account depend on insertion order.
+async fn create_acme_account(
+    ctx: WebRequestContext,
+    State(state): State<AppState>,
+    context: Option<Extension<DeployAppRequestContext>>,
+    Json(request): Json<CreateAcmeAccountRequest>,
+) -> Response {
+    finish_api_json(
+        &ctx,
+        async {
+            let context = require_app_context(context)?;
+            let item = state.api.create_acme_account(&context, &request).await?;
+            ok_json(envelope::resource(item))
+        }
+        .await,
+    )
+}
+
+/// The tenant's revoked certificates, newest revocation first.
+async fn list_revoked_certificates(
+    ctx: WebRequestContext,
+    State(state): State<AppState>,
+    context: Option<Extension<DeployAppRequestContext>>,
+    Query(query): Query<PageQuery>,
+) -> Response {
+    finish_api_json(
+        &ctx,
+        async {
+            let context = require_app_context(context)?;
+            let page = state
+                .api
+                .list_revoked_certificates(&context, query.page, query.page_size)
+                .await?;
+            ok_json(envelope::offset_page(
+                page.items,
+                query.page,
+                query.page_size,
+                page.total,
+            ))
+        }
+        .await,
+    )
+}
+
+/// Revokes a certificate at its authority, then retires it here.
+///
+/// The authority is told first: a refusal leaves the certificate serving, so the
+/// operator can retry instead of discovering later that a row claims a revocation the
+/// CA never performed.
+async fn revoke_certificate(
+    ctx: WebRequestContext,
+    State(state): State<AppState>,
+    context: Option<Extension<DeployAppRequestContext>>,
+    Path(certificate_id): Path<String>,
+    Json(request): Json<RevokeCertificateRequest>,
+) -> Response {
+    finish_api_json(
+        &ctx,
+        async {
+            let context = require_app_context(context)?;
+            let item = state
+                .api
+                .revoke_certificate(&context, &certificate_id, &request)
+                .await?;
+            ok_json(envelope::resource(item))
+        }
+        .await,
+    )
+}
+
+/// What the deployment's issuance engine is configured to do.
+async fn read_acme_account_environment(
+    ctx: WebRequestContext,
+    State(state): State<AppState>,
+    context: Option<Extension<DeployAppRequestContext>>,
+) -> Response {
+    finish_api_json(
+        &ctx,
+        async {
+            let context = require_app_context(context)?;
+            let item = state.api.acme_account_environment(&context).await?;
+            ok_json(envelope::resource(item))
+        }
+        .await,
+    )
+}
+
+/// Moves one certificate onto another CA account.
+///
+/// Refused while an order is in flight (it belongs to the old account), when the
+/// target is not this tenant's active account, and when nothing would change.
+async fn rebind_certificate_account(
+    ctx: WebRequestContext,
+    State(state): State<AppState>,
+    context: Option<Extension<DeployAppRequestContext>>,
+    Path(certificate_id): Path<String>,
+    Json(request): Json<RebindCertificateAccountRequest>,
+) -> Response {
+    finish_api_json(
+        &ctx,
+        async {
+            let context = require_app_context(context)?;
+            let item = state
+                .api
+                .rebind_certificate_account(&context, &certificate_id, &request)
+                .await?;
+            ok_json(envelope::resource(item))
+        }
+        .await,
+    )
+}
+
+/// Changes one CA account's status or contact address.
+///
+/// Disabling is how an operator retires a wrong profile; re-activating is refused
+/// while another account of the same profile is active, because order creation
+/// would then have two candidates and pick by recency.
+async fn update_acme_account(
+    ctx: WebRequestContext,
+    State(state): State<AppState>,
+    context: Option<Extension<DeployAppRequestContext>>,
+    Path(account_id): Path<String>,
+    Json(request): Json<UpdateAcmeAccountRequest>,
+) -> Response {
+    finish_api_json(
+        &ctx,
+        async {
+            let context = require_app_context(context)?;
+            let item = state
+                .api
+                .update_acme_account(&context, &account_id, &request)
                 .await?;
             ok_json(envelope::resource(item))
         }

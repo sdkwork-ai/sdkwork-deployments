@@ -43,9 +43,7 @@ static STARTED: OnceLock<()> = OnceLock::new();
 /// including the case where the loop was already started or the deployment is not
 /// configured for background issuance.
 #[must_use]
-pub fn spawn_in_process_certificate_worker(
-    service: Arc<DeployService>,
-) -> Option<JoinHandle<()>> {
+pub fn spawn_in_process_certificate_worker(service: Arc<DeployService>) -> Option<JoinHandle<()>> {
     if STARTED.set(()).is_err() {
         return None;
     }

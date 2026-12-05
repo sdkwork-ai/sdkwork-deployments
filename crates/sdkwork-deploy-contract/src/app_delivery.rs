@@ -2514,6 +2514,81 @@ pub struct CreateAcmeAccountRequest {
     pub external_account_digest: Option<String>,
 }
 
+/// Revokes a certificate at its authority and retires it here.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct RevokeCertificateRequest {
+    /// A reason code the authority accepts. The set is closed because it is forwarded
+    /// to the CA: `UNSPECIFIED` is absent (the engine cannot send it) and
+    /// `AFFILIATION_CHANGED` is present (the engine can).
+    pub reason: String,
+}
+
+/// What the deployment's issuance engine is actually configured to do.
+///
+/// The console lists the tenant's accounts, but until this existed nothing told an
+/// operator which CA the engine itself would use for an order that names no account,
+/// or whether the CA account credentials are durable. Both are things a reader of the
+/// console otherwise has to guess, and guessing wrong is the difference between a
+/// publicly trusted certificate and a staging one.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct AcmeAccountEnvironment {
+    /// The ACME directory the engine falls back to when an order names no account.
+    ///
+    /// Absent when this deployment does not host certificate issuance at all, which
+    /// is a legitimate configuration and reads as "no engine", not as an error.
+    #[serde(
+        rename = "deploymentDirectoryUrl",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub deployment_directory_url: Option<String>,
+    /// Whether CA account credentials survive a restart.
+    ///
+    /// `false` means every restart registers a new account with the CA, which spends
+    /// its account-creation limit and splits the rate-limit history it attributes to
+    /// that account.
+    #[serde(rename = "accountCredentialsPersisted")]
+    pub account_credentials_persisted: bool,
+}
+
+/// Moves a certificate onto another CA account.
+///
+/// The escape hatch the account pin needs: a certificate remembers the account it
+/// was first issued under, so a wrongly chosen or later-retired account would
+/// otherwise leave deletion or hand-written SQL as the only remedies.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct RebindCertificateAccountRequest {
+    /// The target account's uuid, which must be this tenant's and `ACTIVE`.
+    #[serde(rename = "accountId")]
+    pub account_id: String,
+}
+
+/// Changes an existing CA account without recreating it.
+///
+/// Needed because creating is guarded: one active account per CA profile. Without
+/// an update path a typo in the contact email, or a switch from staging to
+/// production, would be unfixable through the product — the tenant would have to
+/// edit the database.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct UpdateAcmeAccountRequest {
+    /// `ACTIVE` or `DISABLED`. Re-activating is refused while another account of
+    /// the same profile is active, because order creation would then have two
+    /// candidates and pick by recency.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub status: Option<String>,
+    /// Corrects the address the CA sends expiry notices to. Does not affect
+    /// certificates already issued under this account.
+    #[serde(rename = "contactEmail", skip_serializing_if = "Option::is_none")]
+    pub contact_email: Option<String>,
+}
+
+impl UpdateAcmeAccountRequest {
+    /// Whether the request asks to change anything.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.status.is_none() && self.contact_email.is_none()
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct AcmeAccountResponse {
     pub id: String,
