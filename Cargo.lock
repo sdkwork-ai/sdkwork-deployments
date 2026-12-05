@@ -3874,6 +3874,7 @@ version = "0.1.0"
 dependencies = [
  "axum",
  "sdkwork-database-sqlx",
+ "sdkwork-deploy-certificate-worker",
  "sdkwork-deploy-database-host",
  "sdkwork-deploy-service-host",
  "sdkwork-intelligence-deploy-service",
@@ -3883,6 +3884,7 @@ dependencies = [
  "sdkwork-web-core",
  "serde_json",
  "tokio",
+ "tracing",
 ]
 
 [[package]]

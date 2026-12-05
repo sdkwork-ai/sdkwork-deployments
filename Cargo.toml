@@ -104,6 +104,8 @@ sdkwork-deploy-identity-lifecycle-port = { path = "crates/sdkwork-deploy-identit
 sdkwork-deploy-app-token = { path = "crates/sdkwork-deploy-app-token" }
 sdkwork-deploy-runtime-compiler = { path = "crates/sdkwork-deploy-runtime-compiler" }
 sdkwork-deploy-service-host = { path = "crates/sdkwork-deploy-service-host" }
+# The issuance loop an all-in-one host embeds instead of running the worker binary.
+sdkwork-deploy-certificate-worker = { path = "crates/sdkwork-deploy-certificate-worker" }
 sdkwork-deploy-web-port = { path = "crates/sdkwork-deploy-web-port" }
 sdkwork-deploy-database-host = { path = "crates/sdkwork-deploy-database-host" }
 sdkwork-intelligence-deploy-service = { path = "crates/sdkwork-intelligence-deploy-service" }

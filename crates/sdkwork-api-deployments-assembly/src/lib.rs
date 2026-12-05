@@ -3,6 +3,7 @@
 // SDKWORK-ASSEMBLY-LIB-CUSTOM: exports beyond the canonical materializer template.
 
 mod bootstrap;
+mod certificate_worker_bootstrap;
 mod generated;
 
 pub use bootstrap::{
@@ -11,6 +12,11 @@ pub use bootstrap::{
     ensure_database_lifecycle_from_env, migrate_database_from_env, web_module,
     web_module_with_pool, ApiAssembly, DomainCertificateBlocks,
 };
+
+// SDKWORK-ASSEMBLY-LIB-CUSTOM: hosts that embed this assembly in one process
+// (an all-in-one gateway) have no certificate worker binary, so they start the
+// issuance loop through this entry point instead of a container.
+pub use certificate_worker_bootstrap::spawn_in_process_certificate_worker;
 
 // SDKWORK-ASSEMBLY-LIB-CUSTOM: the domain/certificate route manifest is part
 // of the assembly integration surface. Host applications (for example

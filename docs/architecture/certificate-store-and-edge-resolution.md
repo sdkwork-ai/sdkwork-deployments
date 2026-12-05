@@ -377,6 +377,26 @@ notAfter 排序已等价于"最新版本"。显式固定版本属于后续增强
 3. 默认值调整：`SDKWORK_DEPLOY_CERTIFICATE_ARCHIVE` 缺省由 `off` 改为 `drive`；
    依赖「默认不归档」的部署须显式设置 `off`。
 
+### 6.4 签发循环的运行形态（all-in-one 与拆分部署）
+
+只有 `sdkwork-deploy-certificate-worker` 二进制会调用
+`process_due_certificate_orders` / `drain_due_certificate_archive`。all-in-one 网关镜像
+内嵌 `sdkwork-deploy-app-api` 并**配置了签发引擎**，却没有该二进制——于是订单只能被创建，
+永远不会被推进，最终超时。
+
+因此 `sdkwork-api-deployments-assembly` 在 `assemble_api_router_with_pool` 装配完成后
+**在进程内启动同一循环**：
+
+| 项 | 行为 |
+|---|---|
+| 去重 | `OnceLock` 保证每进程至多一条循环；拆分部署的 worker 二进制走自己的路径，不受影响 |
+| 身份 | 优先读 `SDKWORK_DEPLOY_CERTIFICATE_ISSUANCE_WORKER_ID` / `SDKWORK_NODE_INSTANCE_ID`；缺失时用 `in-process:{host}:{pid}`，同进程稳定、跨副本唯一（这正是租约持有者需要的两条性质） |
+| 配置 | 与 worker 二进制共用 `CertificateIssuanceWorkerConfig`，租约必须大于 ACME 操作超时的校验照旧 |
+| 失败 | 配置不完整只记一条日志并跳过——API 面必须起得来，一个变量拼错不该拖垮控制面 |
+
+> 该方案不新增容器、不改镜像：当前生产是 all-in-one 形态，拆分为独立 worker 容器是
+> 后续可选演进（届时删掉这一个 spawn 即可，二进制路径已就绪）。
+
 ---
 
 ## 7. 验收

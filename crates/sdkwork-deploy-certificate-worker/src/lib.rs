@@ -112,8 +112,35 @@ impl CertificateIssuanceWorkerConfig {
     }
 
     pub fn from_env() -> Result<Self, String> {
+        Self::from_env_with_worker_id(None)
+    }
+
+    /// Like [`Self::from_env`], for a host that embeds this worker in a larger
+    /// process and therefore has an identity of its own to lend it.
+    ///
+    /// A standalone worker must be *told* who it is in a production-like
+    /// environment, because the lease it takes is attributed to that identity. An
+    /// embedded loop already has one — the process that started it — so the caller
+    /// passes it here instead of an operator having to configure a second identity
+    /// for a process that already knows itself. Everything else, including the
+    /// lease-versus-timeout invariant, is validated exactly as before.
+    pub fn from_env_with_default_worker_id(default_worker_id: &str) -> Result<Self, String> {
+        let fallback = default_worker_id.trim();
+        Self::from_env_with_worker_id(
+            (!fallback.is_empty()).then_some(fallback),
+        )
+    }
+
+    fn from_env_with_worker_id(default_worker_id: Option<&str>) -> Result<Self, String> {
+        let worker_id = match worker_id_from_env() {
+            Ok(worker_id) => worker_id,
+            Err(error) => match default_worker_id {
+                Some(default_worker_id) => default_worker_id.to_owned(),
+                None => return Err(error),
+            },
+        };
         let config = Self::new(
-            worker_id_from_env()?,
+            worker_id,
             parse_env(
                 "SDKWORK_DEPLOY_CERTIFICATE_ISSUANCE_BATCH_SIZE",
                 DEFAULT_BATCH_SIZE,

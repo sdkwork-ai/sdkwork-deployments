@@ -16,11 +16,15 @@ path = "src/lib.rs"
 [dependencies]
 axum.workspace = true
 tokio.workspace = true
+tracing.workspace = true
 sdkwork-web-bootstrap.workspace = true
 sdkwork-web-core.workspace = true
 serde_json.workspace = true
 sdkwork-deploy-database-host.workspace = true
 sdkwork-deploy-service-host.workspace = true
+# The in-process issuance loop: an all-in-one gateway embeds this assembly and has
+# no separate worker container, so the periodic pass has to live in this process.
+sdkwork-deploy-certificate-worker.workspace = true
 sdkwork-database-sqlx.workspace = true
 sdkwork-intelligence-deploy-service.workspace = true
 sdkwork-routes-deploy-app-api.workspace = true
