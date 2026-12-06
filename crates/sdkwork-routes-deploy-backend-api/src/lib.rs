@@ -13,7 +13,10 @@ pub use http_route_manifest::backend_route_manifest;
 pub use routes::{build_router_with_backend_api, build_router_with_shared_backend_api};
 pub use sdkwork_deploy_contract::{DeployBackendApi, DeployBackendRequestContext};
 pub use update_targets_routes::{build_update_targets_backend_router, UpdateTargetsBackendState};
-pub use web_bootstrap::wrap_router_with_web_framework_from_env;
+pub use web_bootstrap::{
+    deploy_backend_api_domain_context_injectors, wrap_router_with_web_framework_from_env,
+    DeployBackendContextInjector,
+};
 
 use sdkwork_web_core::HttpRouteManifest;
 use std::sync::Arc;

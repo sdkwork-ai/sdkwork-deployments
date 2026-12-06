@@ -14,7 +14,8 @@ use sdkwork_routes_deploy_app_api::{
 };
 use sdkwork_routes_deploy_backend_api::{
     build_downloads_backend_router, build_update_targets_backend_router,
-    gateway_mount as mount_backend, gateway_route_manifest as backend_route_manifest,
+    deploy_backend_api_domain_context_injectors, gateway_mount as mount_backend,
+    gateway_route_manifest as backend_route_manifest,
     wrap_router_with_web_framework_from_env as wrap_backend,
 };
 use sdkwork_web_bootstrap::{ApiAssemblyContribution, ReadinessCheck, ReadinessFuture, WebModule};
@@ -78,7 +79,13 @@ async fn assemble_business_routes_with_service(
     routes.extend(backend_route_manifest().routes().iter().cloned());
     let route_manifest = HttpRouteManifest::from_owned_routes(routes);
 
-    let domain_context_injectors = deploy_app_api_domain_context_injectors();
+    // Both surfaces contribute injectors. The backend handlers read
+    // `DeployBackendRequestContext`, which only the backend injector writes:
+    // registering the app injector alone left every `/backend/v3/api/...`
+    // route answering `40101 authenticated backend request context is
+    // required` for a valid operator session.
+    let mut domain_context_injectors = deploy_app_api_domain_context_injectors();
+    domain_context_injectors.extend(deploy_backend_api_domain_context_injectors());
     let readiness_check: Arc<dyn ReadinessCheck> = Arc::new(DeployServiceReadinessCheck {
         service: service.clone(),
     });

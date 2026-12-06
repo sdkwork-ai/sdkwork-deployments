@@ -16,7 +16,7 @@ use crate::http_route_manifest::backend_route_manifest;
 use crate::paths;
 
 #[derive(Clone, Default)]
-struct DeployBackendContextInjector;
+pub struct DeployBackendContextInjector;
 
 impl DomainContextInjector for DeployBackendContextInjector {
     fn inject(&self, request: &mut axum::extract::Request, context: &WebRequestContext) {
@@ -34,6 +34,21 @@ fn deploy_backend_context_from_web_request(
         operator_id: principal.user_id().parse().ok(),
         tenant_id: principal.tenant_id().parse().ok(),
     })
+}
+
+/// Domain context injectors registered by hosts that mount Deployments
+/// backend-API blocks.
+///
+/// A host that merges the backend router built by
+/// [`crate::build_router_with_shared_backend_api`] into its own Web Framework
+/// layer MUST install these injectors as well. The backend handlers take
+/// `Option<Extension<DeployBackendRequestContext>>` and fail closed with
+/// `40101` when the extension is absent, so an assembly that registers only the
+/// app-API injectors answers every `/backend/v3/api/apps/...` route with
+/// "authenticated backend request context is required" even for a perfectly
+/// valid operator session.
+pub fn deploy_backend_api_domain_context_injectors() -> Vec<Arc<dyn DomainContextInjector>> {
+    vec![Arc::new(DeployBackendContextInjector)]
 }
 
 fn build_deploy_backend_api_framework_layer<R>(resolver: R) -> WebFrameworkLayer<R>

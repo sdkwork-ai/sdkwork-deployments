@@ -125,3 +125,36 @@ fn the_sub_surface_helper_warns_that_it_is_not_the_entrypoint() {
          same-origin dependency entrypoint"
     );
 }
+
+/// The combined assembly mounts the backend router, so it must install the
+/// backend domain-context injector as well.
+///
+/// Every `/backend/v3/api/...` handler fails closed with
+/// `40101 authenticated backend request context is required` when
+/// `DeployBackendRequestContext` is absent, and only the backend injector
+/// writes it. The assembly registered the app injectors alone, so
+/// `/backend/v3/api/apps/{appId}/update_targets` answered 401 for a signed-in
+/// admin while the sibling `/app/v3/api/...` calls on the same page returned
+/// 200. The injector's own behaviour is covered by
+/// `sdkwork-routes-deploy-backend-api/tests/backend_context_injection.rs`.
+#[test]
+fn combined_assembly_registers_the_backend_context_injector() {
+    // The combined assembly is a private helper, so `function_body` (which
+    // requires `pub async fn`) does not apply here.
+    let source = normalized_source();
+    let signature = "async fn assemble_business_routes_with_service(";
+    let start = source.find(signature).unwrap_or_else(|| {
+        panic!("assemble_business_routes_with_service is missing from bootstrap.rs")
+    });
+    let body = &source[start..];
+    assert!(
+        body.contains("build_update_targets_backend_router") || body.contains("mount_backend"),
+        "this test only applies while the assembly mounts the backend router"
+    );
+    assert!(
+        body.contains("deploy_backend_api_domain_context_injectors"),
+        "the assembly mounts backend routes but does not register \
+         deploy_backend_api_domain_context_injectors(); every backend handler then \
+         answers 40101 'authenticated backend request context is required'"
+    );
+}
