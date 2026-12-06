@@ -2502,6 +2502,7 @@ pub const CHALLENGE_TYPE_DNS_01: &str = "DNS_01";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct CreateAcmeAccountRequest {
+    #[serde(rename = "caProfile")]
     pub ca_profile: String,
     #[serde(rename = "directoryUrl")]
     pub directory_url: String,
