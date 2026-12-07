@@ -55,7 +55,7 @@ use sdkwork_intelligence_deploy_service::VerificationFileRecord;
 use sdkwork_intelligence_deploy_service::{
     CertificateOrderCaaSubject, CertificateOrderClaim, CertificateRenewalClaim,
     ChannelReleaseStore, DeployRepositoryPort, DomainVerificationChallenge,
-    ExpiredCertificateSweep,
+    ExpiredCertificateSweep, IssuanceAccountScope,
 };
 
 use crate::DeployRepository;
@@ -1755,6 +1755,16 @@ impl DeployRepositoryPort for DeployRepository {
         request: &CreateAcmeAccountRequest,
     ) -> DeployServiceResult<AcmeAccountResponse> {
         self.create_acme_account_repo(tenant_id, request).await
+    }
+
+    async fn resolve_issuance_account(
+        &self,
+        tenant_id: i64,
+        scope: IssuanceAccountScope,
+        ca_profile: Option<&str>,
+    ) -> DeployServiceResult<AcmeAccountResponse> {
+        self.resolve_issuance_account_repo(tenant_id, scope, ca_profile)
+            .await
     }
 
     async fn update_acme_account(

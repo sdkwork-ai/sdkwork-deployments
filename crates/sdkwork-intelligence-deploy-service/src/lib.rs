@@ -23,6 +23,8 @@ pub mod certificate_caa;
 pub mod certificate_dns;
 pub mod certificate_dns_account;
 pub mod certificate_issuance;
+pub mod certificate_issuance_scope;
+pub use certificate_issuance_scope::{issuance_scope_for_caller, ISSUE_AS_PLATFORM_PERMISSION};
 pub mod certificate_material;
 pub mod certificate_presentation;
 pub mod certificate_renewal;
@@ -131,7 +133,7 @@ pub use repository::{
     AppIdentityProvisioningTarget, CertificateOrderClaim, CertificateRenewalClaim,
     DeployRepositoryPort, DnsChallengeZone, DnsRecordSnapshotRow, DomainDnsRecordFilter,
     DomainDnsRecordUpsert, DomainDnsSnapshotWrite, DomainHostnameAsset, ExpiredCertificateSweep,
-    GitRepositoryValidationWrite, ScaffoldReadScope, UpdateAppSourceCommand,
+    GitRepositoryValidationWrite, IssuanceAccountScope, ScaffoldReadScope, UpdateAppSourceCommand,
     UpdateAppSourceGitCommand, ZoneDnsSyncTarget,
 };
 pub use runtime_publication::{

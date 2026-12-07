@@ -13,7 +13,8 @@
 
 use sqlx::postgres::PgPoolOptions;
 
-const BASELINE: &str = include_str!("../../../database/ddl/baseline/postgres/0001_deploy_baseline.sql");
+const BASELINE: &str =
+    include_str!("../../../database/ddl/baseline/postgres/0001_deploy_baseline.sql");
 const ACCOUNT_UP: &str = include_str!(
     "../../../database/migrations/postgres/0032_deploy_certificate_acme_account.up.sql"
 );
@@ -26,9 +27,8 @@ const CREDENTIAL_UP: &str = include_str!(
 const CREDENTIAL_DOWN: &str = include_str!(
     "../../../database/migrations/postgres/0033_deploy_acme_account_credential.down.sql"
 );
-const REVOCATION_UP: &str = include_str!(
-    "../../../database/migrations/postgres/0034_deploy_certificate_revocation.up.sql"
-);
+const REVOCATION_UP: &str =
+    include_str!("../../../database/migrations/postgres/0034_deploy_certificate_revocation.up.sql");
 const REVOCATION_DOWN: &str = include_str!(
     "../../../database/migrations/postgres/0034_deploy_certificate_revocation.down.sql"
 );
@@ -60,11 +60,9 @@ async fn baseline_pool() -> sqlx::PgPool {
             move |connection, _metadata| {
                 let schema = schema.clone();
                 Box::pin(async move {
-                    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
-                        "SET search_path TO {schema}"
-                    )))
-                    .execute(connection)
-                    .await?;
+                    sqlx::raw_sql(sqlx::AssertSqlSafe(format!("SET search_path TO {schema}")))
+                        .execute(connection)
+                        .await?;
                     Ok(())
                 })
             }
@@ -167,7 +165,10 @@ async fn the_account_pin_migration_rolls_back_and_reapplies() {
     .fetch_one(&pool)
     .await
     .expect("inspect constraints");
-    assert!(has_fk, "the re-applied migration must restore the foreign key");
+    assert!(
+        has_fk,
+        "the re-applied migration must restore the foreign key"
+    );
 }
 
 /// 0033: the credential table is created and dropped; its absence in the baseline is

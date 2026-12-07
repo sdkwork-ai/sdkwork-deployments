@@ -15416,6 +15416,8 @@
           "directoryUrl",
           "contactEmail",
           "status",
+          "ownerKind",
+          "isDefault",
           "createdAt",
           "updatedAt",
           "version"
@@ -15469,6 +15471,29 @@
             "format": "int64",
             "pattern": "^-?[0-9]+$",
             "x-sdkwork-int64-string": true
+          },
+          "ownerKind": {
+            "type": "string",
+            "enum": [
+              "PLATFORM",
+              "ORGANIZATION",
+              "USER"
+            ],
+            "description": "账户归属：`PLATFORM` 为平台默认账户（管理端签发使用），`ORGANIZATION` 为组织共享， `USER` 为个人。控制台据此分组，并标出实际生效的那一个。"
+          },
+          "ownerOrganizationId": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "归属组织；`ownerKind=ORGANIZATION` 时存在。"
+          },
+          "ownerUserId": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "归属用户；`ownerKind=USER` 时存在。"
+          },
+          "isDefault": {
+            "type": "boolean",
+            "description": "是否为该颁发机构的默认账户。仅 `PLATFORM` 可为真，且每个 profile 至多一个。"
           }
         }
       },
@@ -15498,6 +15523,29 @@
           "externalAccountDigest": {
             "type": "string",
             "description": "需要 EAB 的 CA 才填写；Let's Encrypt 留空。"
+          },
+          "ownerKind": {
+            "type": "string",
+            "enum": [
+              "PLATFORM",
+              "ORGANIZATION",
+              "USER"
+            ],
+            "description": "账户归属。缺省为 `PLATFORM`（管理端登记的默认账户）；用户自助登记应显式给 `USER` 与 `ownerUserId`。"
+          },
+          "ownerOrganizationId": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "ownerKind 为 ORGANIZATION 时必填。"
+          },
+          "ownerUserId": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "ownerKind 为 USER 时必填。"
+          },
+          "isDefault": {
+            "type": "boolean",
+            "description": "设为该 profile 的默认账户。仅 `PLATFORM` 允许；设为真时同 profile 的原默认账户 会被降级（同一事务内完成）。"
           }
         }
       },

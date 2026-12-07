@@ -20,7 +20,7 @@ use sdkwork_deploy_contract::{
 };
 use sdkwork_intelligence_deploy_service::{
     repository::CertificateArchiveOwnership, resolve_challenge_type, CertificateOrderCaaSubject,
-    CertificateOrderClaim,
+    CertificateOrderClaim, IssuanceAccountScope,
 };
 use sqlx::Row;
 
@@ -46,8 +46,12 @@ impl DeployRepository {
         // engine signs against the directory, and the certificate that comes back is
         // from a CA nobody chose. Refusing at registration is the only place this can
         // be caught before it reaches a CA.
+        // Only a *known-wrong* pairing is refused. A profile with no canonical directory is
+        // a custom authority, and the operator's value is the only truth there.
         let expected_directory = expected_directory_for_profile(&request.ca_profile)?;
-        if normalize_directory_url(&request.directory_url) != normalize_directory_url(expected_directory) {
+        if let Some(expected_directory) = expected_directory.filter(|expected| {
+            normalize_directory_url(&request.directory_url) != normalize_directory_url(expected)
+        }) {
             return Err(DeployServiceError::validation(format!(
                 "CERTIFICATE_ACME_DIRECTORY_MISMATCH: {profile} issues from {expected_directory}, \
                  but the request names {requested}; the profile is what the console reports, so \
@@ -56,7 +60,8 @@ impl DeployRepository {
                 requested = request.directory_url,
             )));
         }
-        // One active account per CA profile.
+        let ownership = resolve_account_ownership(request)?;
+        // One active account per CA profile **per owner**.
         //
         // Order creation prefers "the production-profile active account, then the
         // most recently updated", so two active rows for one profile would make
@@ -67,10 +72,16 @@ impl DeployRepository {
             "SELECT uuid FROM deploy_acme_account
               WHERE tenant_id = $1 AND ca_profile = $2
                 AND status = 'ACTIVE' AND deleted_at IS NULL
+                AND owner_kind = $3
+                AND owner_organization_id IS NOT DISTINCT FROM $4
+                AND owner_user_id IS NOT DISTINCT FROM $5
               LIMIT 1",
         )
         .bind(tenant_id)
         .bind(&request.ca_profile)
+        .bind(&ownership.kind)
+        .bind(ownership.organization_id)
+        .bind(ownership.user_id)
         .fetch_optional(&self.pool)
         .await
         .map_err(|error| store_error("check existing deploy_acme_account", error))?;
@@ -85,12 +96,33 @@ impl DeployRepository {
         let account_id = next_id(self.id_generator())?;
         let account_uuid = new_uuid();
         let now = now_rfc3339();
+        let mut transaction = self
+            .pool
+            .begin()
+            .await
+            .map_err(|error| store_error("begin deploy_acme_account insert", error))?;
+        if ownership.is_default {
+            // Exactly one default per authority: promoting this one demotes the previous,
+            // in the same transaction so no reader ever sees two defaults.
+            sqlx::query(
+                "UPDATE deploy_acme_account SET is_default = FALSE, updated_at = CAST($3 AS TIMESTAMPTZ)
+                  WHERE tenant_id = $1 AND ca_profile = $2 AND is_default AND deleted_at IS NULL",
+            )
+            .bind(tenant_id)
+            .bind(&request.ca_profile)
+            .bind(&now)
+            .execute(&mut *transaction)
+            .await
+            .map_err(|error| store_error("demote previous default acme account", error))?;
+        }
         sqlx::query(
             "INSERT INTO deploy_acme_account
                 (id, uuid, tenant_id, ca_profile, directory_url, contact_email,
                  external_account_digest, account_key_secret_ref, status,
+                 owner_kind, owner_organization_id, owner_user_id, is_default,
                  created_at, updated_at)
              VALUES ($1, $2, $3, $4, $5, $6, $7, 'secret://acme-account-key/' || $2, 'ACTIVE',
+                     $9, $10, $11, $12,
                      CAST($8 AS TIMESTAMPTZ), CAST($8 AS TIMESTAMPTZ))",
         )
         .bind(account_id)
@@ -101,9 +133,17 @@ impl DeployRepository {
         .bind(&request.contact_email)
         .bind(request.external_account_digest.as_deref())
         .bind(&now)
-        .execute(&self.pool)
+        .bind(&ownership.kind)
+        .bind(ownership.organization_id)
+        .bind(ownership.user_id)
+        .bind(ownership.is_default)
+        .execute(&mut *transaction)
         .await
         .map_err(|error| store_error("insert deploy_acme_account", error))?;
+        transaction
+            .commit()
+            .await
+            .map_err(|error| store_error("commit deploy_acme_account insert", error))?;
         self.retrieve_acme_account_internal_repo(tenant_id, &account_uuid)
             .await
     }
@@ -215,6 +255,86 @@ impl DeployRepository {
         // The revoked row is deliberately invisible to the ordinary read, so the
         // answer has to come from the read that includes it.
         self.retrieve_certificate_including_revoked_repo(tenant_id, certificate_id)
+            .await
+    }
+
+    /// The CA account a certificate request must use, chosen by who is asking.
+    ///
+    /// Platform scope takes the profile's default (or the most recently updated platform
+    /// account when no profile is named). User scope takes that user's own account and
+    /// nothing else — a user must never inherit the platform's.
+    pub(super) async fn resolve_issuance_account_repo(
+        &self,
+        tenant_id: i64,
+        scope: IssuanceAccountScope,
+        ca_profile: Option<&str>,
+    ) -> DeployServiceResult<AcmeAccountResponse> {
+        let row = match scope {
+            IssuanceAccountScope::Platform => sqlx::query(
+                "SELECT uuid FROM deploy_acme_account
+                  WHERE tenant_id = $1 AND owner_kind = 'PLATFORM'
+                    AND status = 'ACTIVE' AND deleted_at IS NULL
+                  -- The named profile is a preference, not a filter: the account is what
+                  -- decides which CA signs, so a certificate asking for a profile that has
+                  -- no account yet must still resolve to the default rather than fail.
+                  ORDER BY ($2::text IS NOT NULL AND ca_profile = $2) DESC,
+                           is_default DESC, updated_at DESC LIMIT 1",
+            )
+            .bind(tenant_id)
+            .bind(ca_profile)
+            .fetch_optional(&self.pool)
+            .await
+            .map_err(|error| store_error("resolve platform issuance account", error))?,
+            IssuanceAccountScope::User { user_id } => sqlx::query(
+                "SELECT uuid FROM deploy_acme_account
+                  WHERE tenant_id = $1 AND owner_kind = 'USER' AND owner_user_id = $2
+                    AND status = 'ACTIVE' AND deleted_at IS NULL
+                  ORDER BY ($3::text IS NOT NULL AND ca_profile = $3) DESC,
+                           updated_at DESC LIMIT 1",
+            )
+            .bind(tenant_id)
+            .bind(user_id)
+            .bind(ca_profile)
+            .fetch_optional(&self.pool)
+            .await
+            .map_err(|error| store_error("resolve user issuance account", error))?,
+            IssuanceAccountScope::Organization { organization_id } => sqlx::query(
+                "SELECT uuid FROM deploy_acme_account
+                  WHERE tenant_id = $1 AND owner_kind = 'ORGANIZATION'
+                    AND owner_organization_id = $2
+                    AND status = 'ACTIVE' AND deleted_at IS NULL
+                  ORDER BY ($3::text IS NOT NULL AND ca_profile = $3) DESC,
+                           updated_at DESC LIMIT 1",
+            )
+            .bind(tenant_id)
+            .bind(organization_id)
+            .bind(ca_profile)
+            .fetch_optional(&self.pool)
+            .await
+            .map_err(|error| store_error("resolve organization issuance account", error))?,
+        };
+        let Some(row) = row else {
+            // The two refusals carry different instructions, so they must not collapse
+            // into one message: an administrator registers a default, a user registers
+            // their own.
+            return Err(match scope {
+                IssuanceAccountScope::Platform => DeployServiceError::validation(
+                    "CERTIFICATE_ACME_DEFAULT_ACCOUNT_REQUIRED: this tenant has no active \
+                     default CA account; register one before issuing certificates from the \
+                     administration surface",
+                ),
+                IssuanceAccountScope::User { .. } => DeployServiceError::validation(
+                    "CERTIFICATE_ACME_USER_ACCOUNT_REQUIRED: you have no active CA account; \
+                     enter your own CA account details before requesting a certificate",
+                ),
+                IssuanceAccountScope::Organization { .. } => DeployServiceError::validation(
+                    "CERTIFICATE_ACME_ORGANIZATION_ACCOUNT_REQUIRED: this organization has no \
+                     active CA account; register one before issuing certificates for it",
+                ),
+            });
+        };
+        let account_uuid: String = row.try_get("uuid").unwrap_or_default();
+        self.retrieve_acme_account_internal_repo(tenant_id, &account_uuid)
             .await
     }
 
@@ -461,7 +581,8 @@ impl DeployRepository {
 
         let rows = sqlx::query(
             "SELECT uuid, tenant_id, ca_profile, directory_url, contact_email,
-                    external_account_digest, status, created_at, updated_at, version
+                    external_account_digest, status, created_at, updated_at, version,
+                    owner_kind, owner_organization_id, owner_user_id, is_default
              FROM deploy_acme_account
              WHERE tenant_id = $1 AND deleted_at IS NULL
              ORDER BY updated_at DESC, id DESC LIMIT $2 OFFSET $3",
@@ -492,7 +613,8 @@ impl DeployRepository {
     ) -> DeployServiceResult<AcmeAccountResponse> {
         let row = sqlx::query(
             "SELECT uuid, tenant_id, ca_profile, directory_url, contact_email,
-                    external_account_digest, status, created_at, updated_at, version
+                    external_account_digest, status, created_at, updated_at, version,
+                    owner_kind, owner_organization_id, owner_user_id, is_default
              FROM deploy_acme_account
              WHERE tenant_id = $1 AND uuid = $2 AND deleted_at IS NULL",
         )
@@ -1014,7 +1136,11 @@ impl DeployRepository {
                       -- The CA this order must talk to, so issuance can refuse a
                       -- deployment whose engine is configured for a different one.
                       (SELECT a.directory_url FROM deploy_acme_account a
-                        WHERE a.id = o.acme_account_id) AS account_directory_url",
+                        WHERE a.id = o.acme_account_id) AS account_directory_url,
+                      -- The address the authority will validate at registration. Taken
+                      -- from the account row so the console's value is the one submitted.
+                      (SELECT a.contact_email FROM deploy_acme_account a
+                        WHERE a.id = o.acme_account_id) AS account_contact_email",
         )
         .bind(worker_id)
         .bind(lease_seconds as f64)
@@ -1052,6 +1178,7 @@ impl DeployRepository {
                 // existed, or one whose account was deleted, has nothing to
                 // compare against and the engine falls back to its default.
                 account_directory_url: row.try_get("account_directory_url").unwrap_or(None),
+                account_contact_email: row.try_get("account_contact_email").unwrap_or(None),
             });
         }
         Ok(claims)
@@ -2536,6 +2663,18 @@ fn map_acme_account_row(
         contact_email: row.try_get("contact_email").unwrap_or_default(),
         external_account_digest: row.try_get("external_account_digest").ok(),
         status: row.try_get("status").unwrap_or_default(),
+        owner_kind: row
+            .try_get("owner_kind")
+            .unwrap_or_else(|_| "PLATFORM".to_owned()),
+        owner_organization_id: row
+            .try_get::<Option<i64>, _>("owner_organization_id")
+            .unwrap_or(None)
+            .map(|id| id.to_string()),
+        owner_user_id: row
+            .try_get::<Option<i64>, _>("owner_user_id")
+            .unwrap_or(None)
+            .map(|id| id.to_string()),
+        is_default: row.try_get("is_default").unwrap_or(false),
         created_at,
         updated_at,
         version: version.to_string(),
@@ -2659,6 +2798,92 @@ const ACME_NEW_ORDER_WINDOW_HOURS: i32 = 3;
 /// Stopping with headroom leaves room to notice and to let the window drain.
 const ACME_NEW_ORDER_GUARD: i64 = 250;
 
+/// The ownership a new CA account is registered under.
+struct AccountOwnership {
+    kind: String,
+    organization_id: Option<i64>,
+    user_id: Option<i64>,
+    is_default: bool,
+}
+
+/// Validates and normalizes the requested ownership of a new CA account.
+///
+/// Refusing here rather than letting the table's CHECK constraint answer keeps the
+/// message actionable: a database violation reads "chk_deploy_acme_account_owner_pairing",
+/// while the caller needs to know which field it forgot.
+fn resolve_account_ownership(
+    request: &CreateAcmeAccountRequest,
+) -> DeployServiceResult<AccountOwnership> {
+    let kind = request
+        .owner_kind
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .unwrap_or("PLATFORM")
+        .to_ascii_uppercase();
+    let organization_id = parse_optional_id(request.owner_organization_id.as_deref())?;
+    let user_id = parse_optional_id(request.owner_user_id.as_deref())?;
+    let is_default = request.is_default.unwrap_or(false);
+
+    match kind.as_str() {
+        "PLATFORM" => {
+            if organization_id.is_some() || user_id.is_some() {
+                return Err(DeployServiceError::validation(
+                    "CERTIFICATE_ACME_OWNER_INVALID: a PLATFORM account must not name an \
+                     organization or a user",
+                ));
+            }
+        }
+        "ORGANIZATION" => {
+            if organization_id.is_none() || user_id.is_some() {
+                return Err(DeployServiceError::validation(
+                    "CERTIFICATE_ACME_OWNER_INVALID: an ORGANIZATION account needs \
+                     ownerOrganizationId and no ownerUserId",
+                ));
+            }
+        }
+        "USER" => {
+            if user_id.is_none() || organization_id.is_some() {
+                return Err(DeployServiceError::validation(
+                    "CERTIFICATE_ACME_OWNER_INVALID: a USER account needs ownerUserId and no \
+                     ownerOrganizationId",
+                ));
+            }
+        }
+        other => {
+            return Err(DeployServiceError::validation(format!(
+                "CERTIFICATE_ACME_OWNER_INVALID: {other} is not an account owner; expected \
+                 PLATFORM, ORGANIZATION, or USER"
+            )));
+        }
+    }
+    if is_default && kind != "PLATFORM" {
+        // Making a customer's account the default would let administration issuance
+        // depend on that customer's data — and let their deletion break the platform.
+        return Err(DeployServiceError::validation(
+            "CERTIFICATE_ACME_OWNER_INVALID: only a PLATFORM account can be the default",
+        ));
+    }
+    Ok(AccountOwnership {
+        kind,
+        organization_id,
+        user_id,
+        is_default,
+    })
+}
+
+/// Parses an int64 identifier carried as a string on the wire.
+fn parse_optional_id(value: Option<&str>) -> DeployServiceResult<Option<i64>> {
+    let Some(value) = value.map(str::trim).filter(|value| !value.is_empty()) else {
+        return Ok(None);
+    };
+    value.parse::<i64>().map(Some).map_err(|_| {
+        DeployServiceError::validation(format!(
+            "CERTIFICATE_ACME_OWNER_INVALID: {value} is not a valid identifier"
+        ))
+    })
+}
+
 /// The ACME directory a CA profile is definitionally served from.
 ///
 /// A closed mapping rather than a heuristic: an unknown profile is refused instead of
@@ -2667,22 +2892,34 @@ const ACME_NEW_ORDER_GUARD: i64 = 250;
 /// authorities this platform talks to; adding a third is a code change, not data.
 ///
 /// Returns the expected directory, or an error naming the unsupported profile.
-fn expected_directory_for_profile(profile: &str) -> DeployServiceResult<&'static str> {
+fn expected_directory_for_profile(
+    profile: &str,
+) -> DeployServiceResult<Option<&'static str>> {
     match profile {
-        "LETS_ENCRYPT_PRODUCTION" => Ok("https://acme-v02.api.letsencrypt.org/directory"),
-        "LETS_ENCRYPT_STAGING" => {
-            Ok("https://acme-staging-v02.api.letsencrypt.org/directory")
+        "LETS_ENCRYPT_PRODUCTION" => {
+            Ok(Some("https://acme-v02.api.letsencrypt.org/directory"))
         }
-        other => Err(DeployServiceError::validation(format!(
-            "CERTIFICATE_ACME_PROFILE_UNSUPPORTED: {other} is not an authority this deployment \
-             can issue from"
-        ))),
+        "LETS_ENCRYPT_STAGING" => {
+            Ok(Some("https://acme-staging-v02.api.letsencrypt.org/directory"))
+        }
+        // Any other profile names a custom authority: an internal PKI, an enterprise CA, a
+        // controlled test CA. Its directory is whatever the operator registered, so there
+        // is no canonical value to compare against.
+        //
+        // Deliberately permissive where it used to refuse. Refusing every unrecognised
+        // profile meant the platform could only ever talk to the two public CAs — which
+        // blocks private CA deployments and made the controlled-CA test unable to
+        // register an account at all.
+        _ => Ok(None),
     }
 }
 
 /// One spelling per directory, so comparison and storage agree.
 fn normalize_directory_url(directory_url: &str) -> String {
-    directory_url.trim().trim_end_matches('/').to_ascii_lowercase()
+    directory_url
+        .trim()
+        .trim_end_matches('/')
+        .to_ascii_lowercase()
 }
 
 /// The revocation reasons this platform records.
@@ -2715,19 +2952,22 @@ mod profile_directory_tests {
     /// nobody chose.
     #[test]
     fn each_profile_names_exactly_one_directory() {
-        assert_eq!(expected_directory_for_profile("LETS_ENCRYPT_PRODUCTION").unwrap(), PRODUCTION);
-        assert_eq!(expected_directory_for_profile("LETS_ENCRYPT_STAGING").unwrap(), STAGING);
+        assert_eq!(
+            expected_directory_for_profile("LETS_ENCRYPT_PRODUCTION").unwrap(),
+            Some(PRODUCTION)
+        );
+        assert_eq!(
+            expected_directory_for_profile("LETS_ENCRYPT_STAGING").unwrap(),
+            Some(STAGING)
+        );
     }
 
-    /// An unmappable profile is refused rather than stored: the tenant would never be
-    /// able to issue, and the failure would surface only at signing time.
+    /// A profile with no canonical directory is a custom authority, and the operator's
+    /// directory is the only truth — refusing these made the platform unable to talk to
+    /// an internal PKI or a controlled test CA.
     #[test]
-    fn an_unknown_profile_is_refused() {
-        let error = expected_directory_for_profile("SOME_OTHER_CA").expect_err("must refuse");
-        assert!(
-            format!("{error}").contains("CERTIFICATE_ACME_PROFILE_UNSUPPORTED"),
-            "got: {error}"
-        );
+    fn a_custom_profile_has_no_canonical_directory() {
+        assert_eq!(expected_directory_for_profile("SOME_OTHER_CA").unwrap(), None);
     }
 
     /// Comparison ignores a trailing slash and letter case, so a correct directory

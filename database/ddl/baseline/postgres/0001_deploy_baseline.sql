@@ -422,7 +422,7 @@ CREATE TABLE IF NOT EXISTS deploy_certificate (
     CONSTRAINT uk_deploy_certificate_uuid UNIQUE (uuid),
     CONSTRAINT uk_deploy_certificate_idempotency UNIQUE (tenant_id, idempotency_key),
     CONSTRAINT chk_deploy_certificate_source CHECK (certificate_source IN ('MANAGED', 'CUSTOM')),
-    CONSTRAINT chk_deploy_certificate_ca_profile CHECK (ca_profile IN ('LETS_ENCRYPT_STAGING', 'LETS_ENCRYPT_PRODUCTION', 'CUSTOM')),
+    CONSTRAINT chk_deploy_certificate_ca_profile CHECK (ca_profile ~ '^[A-Z][A-Z0-9_]{1,31}$'),
     CONSTRAINT chk_deploy_certificate_scope CHECK (certificate_scope IN ('SINGLE_DOMAIN', 'WILDCARD')),
     CONSTRAINT chk_deploy_certificate_validation_method CHECK (validation_method IN ('AUTO', 'HTTP_01', 'DNS_01')),
     CONSTRAINT chk_deploy_certificate_presentation_mode CHECK (presentation_mode IN ('MANAGED', 'MANUAL')),
@@ -1537,13 +1537,33 @@ CREATE TABLE IF NOT EXISTS deploy_acme_account (
     external_account_digest VARCHAR(64),
     account_key_secret_ref VARCHAR(1024) NOT NULL,
     status             VARCHAR(16)   NOT NULL DEFAULT 'ACTIVE',
+    -- Who owns this CA account, at one of the three levels a multi-tenant SaaS has:
+    -- the platform (its default account), an organization (shared by its members), or
+    -- one user. Exactly one owner column is set, and it matches the kind.
+    owner_kind         VARCHAR(16)   NOT NULL DEFAULT 'PLATFORM',
+    owner_organization_id BIGINT,
+    owner_user_id      BIGINT,
+    -- "The default account" is a platform concept: administration issuance uses it.
+    is_default         BOOLEAN       NOT NULL DEFAULT FALSE,
     created_at         TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
     updated_at         TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
     version            BIGINT        NOT NULL DEFAULT 1,
     deleted_at         TIMESTAMPTZ,
     PRIMARY KEY (id),
     CONSTRAINT uk_deploy_acme_account_uuid UNIQUE (uuid),
-    CONSTRAINT chk_deploy_acme_account_profile CHECK (ca_profile IN ('LETS_ENCRYPT_STAGING', 'LETS_ENCRYPT_PRODUCTION')),
+    CONSTRAINT chk_deploy_acme_account_profile CHECK (ca_profile ~ '^[A-Z][A-Z0-9_]{1,31}$'),
+    CONSTRAINT chk_deploy_acme_account_owner_kind
+        CHECK (owner_kind IN ('PLATFORM', 'ORGANIZATION', 'USER')),
+    CONSTRAINT chk_deploy_acme_account_owner_pairing CHECK (
+        (owner_kind = 'PLATFORM'
+            AND owner_organization_id IS NULL AND owner_user_id IS NULL)
+        OR (owner_kind = 'ORGANIZATION'
+            AND owner_organization_id IS NOT NULL AND owner_user_id IS NULL)
+        OR (owner_kind = 'USER'
+            AND owner_user_id IS NOT NULL AND owner_organization_id IS NULL)
+    ),
+    CONSTRAINT chk_deploy_acme_account_default_kind
+        CHECK (NOT is_default OR owner_kind = 'PLATFORM'),
     CONSTRAINT chk_deploy_acme_account_status CHECK (status IN ('ACTIVE', 'DISABLED', 'INVALID')),
     CONSTRAINT chk_deploy_acme_account_secret_ref CHECK (account_key_secret_ref LIKE 'secret://%'),
     CONSTRAINT chk_deploy_acme_account_external_digest CHECK (

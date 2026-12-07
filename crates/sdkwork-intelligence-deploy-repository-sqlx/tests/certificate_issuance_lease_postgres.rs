@@ -65,6 +65,10 @@ async fn repository_lifecycle(repository: &DeployRepository) {
                 directory_url: "https://acme-staging-v02.api.letsencrypt.org/directory".to_owned(),
                 contact_email: "ops@lease-e2e.test".to_owned(),
                 external_account_digest: None,
+                owner_kind: None,
+                owner_organization_id: None,
+                owner_user_id: None,
+                is_default: None,
             },
         )
         .await

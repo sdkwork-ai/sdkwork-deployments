@@ -55,6 +55,10 @@ class AcmeAccountResponse {
   final String createdAt;
   final String updatedAt;
   final String version;
+  final String ownerKind;
+  final String? ownerOrganizationId;
+  final String? ownerUserId;
+  final bool isDefault;
 
   AcmeAccountResponse({
     required this.id,
@@ -66,7 +70,11 @@ class AcmeAccountResponse {
     required this.status,
     required this.createdAt,
     required this.updatedAt,
-    required this.version
+    required this.version,
+    required this.ownerKind,
+    this.ownerOrganizationId,
+    this.ownerUserId,
+    required this.isDefault
   });
 
   factory AcmeAccountResponse.fromJson(Map<String, dynamic> json) {
@@ -134,6 +142,22 @@ class AcmeAccountResponse {
           throw FormatException('AcmeAccountResponse.version is required');
         }
         return value;
+      })(),
+      ownerKind: (() {
+        final value = json['ownerKind']?.toString();
+        if (value == null) {
+          throw FormatException('AcmeAccountResponse.ownerKind is required');
+        }
+        return value;
+      })(),
+      ownerOrganizationId: json['ownerOrganizationId']?.toString(),
+      ownerUserId: json['ownerUserId']?.toString(),
+      isDefault: (() {
+        final value = json['isDefault'];
+        if (value is! bool) {
+          throw FormatException('AcmeAccountResponse.isDefault is required');
+        }
+        return value;
       })()
     );
   }
@@ -150,6 +174,10 @@ class AcmeAccountResponse {
       'createdAt': createdAt,
       'updatedAt': updatedAt,
       'version': version,
+      'ownerKind': ownerKind,
+      'ownerOrganizationId': ownerOrganizationId,
+      'ownerUserId': ownerUserId,
+      'isDefault': isDefault,
     };
   }
 }
@@ -159,12 +187,20 @@ class CreateAcmeAccountRequest {
   final String directoryUrl;
   final String contactEmail;
   final String? externalAccountDigest;
+  final String? ownerKind;
+  final String? ownerOrganizationId;
+  final String? ownerUserId;
+  final bool? isDefault;
 
   CreateAcmeAccountRequest({
     required this.caProfile,
     required this.directoryUrl,
     required this.contactEmail,
-    this.externalAccountDigest
+    this.externalAccountDigest,
+    this.ownerKind,
+    this.ownerOrganizationId,
+    this.ownerUserId,
+    this.isDefault
   });
 
   factory CreateAcmeAccountRequest.fromJson(Map<String, dynamic> json) {
@@ -190,7 +226,11 @@ class CreateAcmeAccountRequest {
         }
         return value;
       })(),
-      externalAccountDigest: json['externalAccountDigest']?.toString()
+      externalAccountDigest: json['externalAccountDigest']?.toString(),
+      ownerKind: json['ownerKind']?.toString(),
+      ownerOrganizationId: json['ownerOrganizationId']?.toString(),
+      ownerUserId: json['ownerUserId']?.toString(),
+      isDefault: json['isDefault'] is bool ? json['isDefault'] : null
     );
   }
 
@@ -200,6 +240,10 @@ class CreateAcmeAccountRequest {
       'directoryUrl': directoryUrl,
       'contactEmail': contactEmail,
       'externalAccountDigest': externalAccountDigest,
+      'ownerKind': ownerKind,
+      'ownerOrganizationId': ownerOrganizationId,
+      'ownerUserId': ownerUserId,
+      'isDefault': isDefault,
     };
   }
 }

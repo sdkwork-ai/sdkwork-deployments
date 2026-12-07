@@ -58,6 +58,13 @@ const WORKER_ID: &str = "pebble-e2e-worker";
 
 /// Everything the run needs from the environment, read once so a missing value fails
 /// with its own name instead of as a timeout inside the ACME engine.
+/// The CA profile a controlled authority registers under.
+///
+/// Not `LETS_ENCRYPT_STAGING`: that profile names a specific public directory, so an
+/// account claiming it while pointing at a local CA is a contradiction — and correctly
+/// refused. A dedicated profile is how a private CA is expressed.
+const PEBBLE_PROFILE: &str = "SDKWORK_PEBBLE_TEST";
+
 struct PebbleEnv {
     directory_url: String,
     trust_roots_file: String,
@@ -186,15 +193,23 @@ async fn seed_zone(pool: &PgPool) {
 /// The CA profile and directory here are fixtures — the order row records them, while
 /// the engine reads its own directory from the environment — so they only have to be
 /// a consistent pair.
-async fn seed_acme_account(repository: &DeployRepository) {
+async fn seed_acme_account(repository: &DeployRepository, env: &PebbleEnv) {
     repository
         .create_acme_account(
             TENANT_ID,
             &CreateAcmeAccountRequest {
-                ca_profile: "LETS_ENCRYPT_STAGING".to_owned(),
-                directory_url: "https://acme-staging-v02.api.letsencrypt.org/directory".to_owned(),
+                // The account, not the engine environment, is what decides which CA an
+                // order talks to. Registering the controlled CA under its own profile is
+                // therefore the only registration that can exercise it — a public profile
+                // naming this directory is a contradiction the repository refuses.
+                ca_profile: PEBBLE_PROFILE.to_owned(),
+                directory_url: env.directory_url.clone(),
                 contact_email: "ops@deploy-e2e.test".to_owned(),
                 external_account_digest: None,
+                owner_kind: None,
+                owner_organization_id: None,
+                owner_user_id: None,
+                is_default: Some(true),
             },
         )
         .await
@@ -272,7 +287,12 @@ fn app_context() -> DeployAppRequestContext {
         service_principal: false,
         auth_token: None,
         access_token: None,
-        permissions: Vec::new(),
+        // This suite drives the administration path, which is what the seeded account
+        // belongs to. Without the capability the request resolves to the organization's
+        // account and is refused — correct behaviour, wrong caller for this test.
+        permissions: vec![
+            sdkwork_intelligence_deploy_service::ISSUE_AS_PLATFORM_PERMISSION.to_owned(),
+        ],
     }
 }
 
@@ -356,7 +376,10 @@ fn issuance_service(
     dns01: Option<Arc<dyn CertificateDns01PresenterPort>>,
 ) -> DeployService {
     let repository_port: Arc<dyn DeployRepositoryPort> = repository.clone();
-    let issuance = acme_issuance_from_env()
+    // The engine now owns its CA account credentials, so it needs the database handle
+    // they live in — the same one the repository uses. Passing the repository's pool
+    // keeps this suite exercising the real wiring rather than a parallel one.
+    let issuance = acme_issuance_from_env(repository.pool())
         .expect("ACME issuance configuration")
         .expect("an ACME engine must be configured for this suite");
     let anchors = TrustAnchorBundle::from_pem(&env.issuing_root_pem())
@@ -432,7 +455,7 @@ async fn http01_exact_domain_reaches_version_stored() {
         common::migrated_repository_with_pool("sdkwork-deploy-certificate-issuance-pebble-test")
             .await;
     seed_zone(&pool).await;
-    seed_acme_account(&repository).await;
+    seed_acme_account(&repository, &env).await;
     seed_domain(&pool, "domain-e2e-exact", 40, E2E_HOSTNAME, "EXACT").await;
 
     let certificate_id = create_certificate(
@@ -470,7 +493,7 @@ async fn dns01_wildcard_reaches_version_stored() {
         common::migrated_repository_with_pool("sdkwork-deploy-certificate-issuance-pebble-test")
             .await;
     seed_zone(&pool).await;
-    seed_acme_account(&repository).await;
+    seed_acme_account(&repository, &env).await;
     // Two rows with *different* hostname strings, which is what the unique index on
     // `deploy_domain.hostname_ascii` permits and requires: the wildcard identifier is
     // derived from the string itself (`*.name`), and the apex is a separate claim that
@@ -565,7 +588,7 @@ async fn creating_a_certificate_issues_it_against_the_controlled_ca() {
         common::migrated_repository_with_pool("sdkwork-deploy-certificate-creation-pebble-test")
             .await;
     seed_zone(&pool).await;
-    seed_acme_account(&repository).await;
+    seed_acme_account(&repository, &env).await;
     seed_domain(&pool, "domain-e2e-create", 40, E2E_HOSTNAME, "EXACT").await;
 
     let service = issuance_service(&Arc::new(repository), &env, None);
@@ -627,7 +650,7 @@ async fn an_expiring_certificate_is_renewed_to_a_second_version() {
         common::migrated_repository_with_pool("sdkwork-deploy-certificate-renewal-pebble-test")
             .await;
     seed_zone(&pool).await;
-    seed_acme_account(&repository).await;
+    seed_acme_account(&repository, &env).await;
     seed_domain(&pool, "domain-e2e-renew", 40, E2E_HOSTNAME, "EXACT").await;
 
     let service = issuance_service(&Arc::new(repository), &env, None);
@@ -762,7 +785,7 @@ async fn a_wildcard_certificate_is_renewed_through_dns01() {
         common::migrated_repository_with_pool("sdkwork-deploy-certificate-wildcard-pebble-test")
             .await;
     seed_zone(&pool).await;
-    seed_acme_account(&repository).await;
+    seed_acme_account(&repository, &env).await;
     seed_domain(
         &pool,
         "domain-e2e-wc-renew",

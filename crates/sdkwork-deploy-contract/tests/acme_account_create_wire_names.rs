@@ -105,7 +105,10 @@ fn every_openapi_property_round_trips_and_the_required_set_is_covered() {
     for property in properties.keys() {
         payload.insert(property.clone(), serde_json::json!("value"));
     }
-    payload.insert("caProfile".to_owned(), serde_json::json!("LETS_ENCRYPT_STAGING"));
+    payload.insert(
+        "caProfile".to_owned(),
+        serde_json::json!("LETS_ENCRYPT_STAGING"),
+    );
     let body = serde_json::Value::Object(payload).to_string();
     serde_json::from_str::<CreateAcmeAccountRequest>(&body)
         .unwrap_or_else(|error| panic!("a contract-shaped body must deserialize: {error}"));

@@ -24,7 +24,7 @@ use sdkwork_deploy_contract::{
     ValidationMethod,
 };
 use sdkwork_intelligence_deploy_repository_sqlx::DeployRepository;
-use sdkwork_intelligence_deploy_service::DeployRepositoryPort;
+use sdkwork_intelligence_deploy_service::{DeployRepositoryPort, IssuanceAccountScope};
 
 const TENANT_ID: i64 = 7;
 const ORGANIZATION_ID: i64 = 9;
@@ -39,6 +39,10 @@ fn account_request(ca_profile: &str) -> CreateAcmeAccountRequest {
         },
         contact_email: "ops@account.example".to_owned(),
         external_account_digest: None,
+        owner_kind: None,
+        owner_organization_id: None,
+        owner_user_id: None,
+        is_default: None,
     }
 }
 
@@ -426,6 +430,89 @@ async fn new_orders_are_held_once_the_window_guard_is_reached() {
     assert!(message.contains("3 hours"), "got: {message}");
 }
 
+/// Three ownership levels coexist on one authority, and only one platform row is the
+/// default at a time.
+///
+/// Before ownership existed, a second account on the same profile was refused outright —
+/// which is what made "each user has their own account" impossible. The rule is now per
+/// owner, and the default is a single row that administration issuance uses.
+#[tokio::test]
+#[ignore = "requires SDKWORK_DATABASE_TEST_POSTGRES_URL"]
+async fn ownership_separates_accounts_and_keeps_one_default() {
+    let (repository, pool) = repository().await;
+
+    let platform = repository
+        .create_acme_account(TENANT_ID, &account_request("LETS_ENCRYPT_STAGING"))
+        .await
+        .expect("platform default");
+    assert_eq!(platform.owner_kind, "PLATFORM");
+
+    let organization = repository
+        .create_acme_account(
+            TENANT_ID,
+            &CreateAcmeAccountRequest {
+                contact_email: "org@account.example".to_owned(),
+                owner_kind: Some("ORGANIZATION".to_owned()),
+                owner_organization_id: Some("9".to_owned()),
+                ..account_request("LETS_ENCRYPT_STAGING")
+            },
+        )
+        .await
+        .expect("organization account");
+    assert_eq!(organization.owner_kind, "ORGANIZATION");
+    assert_eq!(organization.owner_organization_id.as_deref(), Some("9"));
+
+    let user = repository
+        .create_acme_account(
+            TENANT_ID,
+            &CreateAcmeAccountRequest {
+                contact_email: "user@account.example".to_owned(),
+                owner_kind: Some("USER".to_owned()),
+                owner_user_id: Some("11".to_owned()),
+                ..account_request("LETS_ENCRYPT_STAGING")
+            },
+        )
+        .await
+        .expect("user account");
+    assert_eq!(user.owner_kind, "USER");
+    assert_eq!(user.owner_user_id.as_deref(), Some("11"));
+
+    // Each owner resolves to its own account.
+    let resolved_user = repository
+        .resolve_issuance_account(
+            TENANT_ID,
+            IssuanceAccountScope::User { user_id: 11 },
+            Some("LETS_ENCRYPT_STAGING"),
+        )
+        .await
+        .expect("the user's own account");
+    assert_eq!(resolved_user.id, user.id);
+    let resolved_org = repository
+        .resolve_issuance_account(
+            TENANT_ID,
+            IssuanceAccountScope::Organization { organization_id: 9 },
+            Some("LETS_ENCRYPT_STAGING"),
+        )
+        .await
+        .expect("the organization's account");
+    assert_eq!(resolved_org.id, organization.id);
+
+    // A user who has registered nothing is refused rather than borrowing the platform's.
+    let stranger = repository
+        .resolve_issuance_account(
+            TENANT_ID,
+            IssuanceAccountScope::User { user_id: 4242 },
+            Some("LETS_ENCRYPT_STAGING"),
+        )
+        .await
+        .expect_err("a user without an account must be refused");
+    assert!(
+        format!("{stranger}").contains("CERTIFICATE_ACME_USER_ACCOUNT_REQUIRED"),
+        "got: {stranger}"
+    );
+    let _ = pool;
+}
+
 /// A profile and a directory that disagree describe two different authorities, so the
 /// row is refused before it can reach a CA.
 #[tokio::test]
@@ -439,10 +526,13 @@ async fn a_profile_that_contradicts_its_directory_is_refused() {
                 ca_profile: "LETS_ENCRYPT_PRODUCTION".to_owned(),
                 // A staging directory under a production profile: the console would
                 // report production while the engine signed against staging.
-                directory_url: "https://acme-staging-v02.api.letsencrypt.org/directory"
-                    .to_owned(),
+                directory_url: "https://acme-staging-v02.api.letsencrypt.org/directory".to_owned(),
                 contact_email: "ops@account.example".to_owned(),
                 external_account_digest: None,
+                owner_kind: None,
+                owner_organization_id: None,
+                owner_user_id: None,
+                is_default: None,
             },
         )
         .await
@@ -452,9 +542,9 @@ async fn a_profile_that_contradicts_its_directory_is_refused() {
         "got: {error}"
     );
 
-    // An authority this deployment cannot issue from is refused too: storing it would
-    // create a tenant whose certificates can never be issued.
-    let unsupported = repository
+    // A custom authority is accepted: a private PKI or an enterprise CA is a legitimate
+    // deployment, and the operator's directory is the only truth for it.
+    let custom = repository
         .create_acme_account(
             TENANT_ID,
             &CreateAcmeAccountRequest {
@@ -462,14 +552,16 @@ async fn a_profile_that_contradicts_its_directory_is_refused() {
                 directory_url: "https://acme.example/directory".to_owned(),
                 contact_email: "ops@account.example".to_owned(),
                 external_account_digest: None,
+                owner_kind: None,
+                owner_organization_id: None,
+                owner_user_id: None,
+                is_default: None,
             },
         )
         .await
-        .expect_err("an unmappable profile must be refused");
-    assert!(
-        format!("{unsupported}").contains("CERTIFICATE_ACME_PROFILE_UNSUPPORTED"),
-        "got: {unsupported}"
-    );
+        .expect("a custom authority must be registrable");
+    assert_eq!(custom.ca_profile, "SOME_OTHER_CA");
+    assert_eq!(custom.directory_url, "https://acme.example/directory");
 }
 
 /// An account can be retired and corrected, which is what makes the duplicate rule

@@ -258,6 +258,29 @@ pub struct CertificateOrderClaim {
     /// silently wins, and a tenant configured for the production CA gets staging
     /// certificates that the console still labels as production.
     pub account_directory_url: Option<String>,
+    /// The contact address recorded on the account this order is bound to.
+    ///
+    /// Carried on the claim because the engine registers the CA account with it, and the
+    /// registration is what the authority validates: an address the operator entered in
+    /// the console must be the address submitted, not a deployment-wide default.
+    pub account_contact_email: Option<String>,
+}
+
+/// Who is asking for a certificate, in terms of the CA account they may use.
+///
+/// The distinction is a responsibility boundary, not a convenience: the platform's own
+/// account carries the operator's contact address and the platform's rate-limit budget,
+/// while a customer's account carries theirs. Resolving one as the other is how an
+/// expiry notice for a customer's domain ends up in the operator's mailbox, and how one
+/// customer's retry storm spends another's quota.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum IssuanceAccountScope {
+    /// An administrator operating the platform: uses the profile's default account.
+    Platform,
+    /// An organization issuing for a shared domain: uses that organization's account.
+    Organization { organization_id: i64 },
+    /// A tenant user issuing for themselves: must use their own account.
+    User { user_id: i64 },
 }
 
 /// What one expiry sweep changed.
@@ -1855,6 +1878,27 @@ pub trait DeployRepositoryPort:
         let _ = (tenant_id, certificate_id);
         Err(DeployServiceError::Internal(
             "revoked certificate reads are not implemented by this repository".to_owned(),
+        ))
+    }
+
+    /// The CA account a certificate request must use, chosen by who is asking.
+    ///
+    /// Refusing here rather than falling back is the whole point: a user with no account
+    /// gets `CERTIFICATE_ACME_USER_ACCOUNT_REQUIRED`, which the console turns into "enter
+    /// your CA account details first". A silent fallback would issue the certificate under
+    /// someone else's account and hide the missing prerequisite until renewal, a year later.
+    ///
+    /// `ca_profile` narrows the search when the request names one; otherwise the profile's
+    /// default (platform) or the user's most recently used account is chosen.
+    async fn resolve_issuance_account(
+        &self,
+        tenant_id: i64,
+        scope: IssuanceAccountScope,
+        ca_profile: Option<&str>,
+    ) -> DeployServiceResult<AcmeAccountResponse> {
+        let _ = (tenant_id, scope, ca_profile);
+        Err(DeployServiceError::Internal(
+            "issuance account resolution is not implemented by this repository".to_owned(),
         ))
     }
 

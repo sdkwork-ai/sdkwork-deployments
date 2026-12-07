@@ -1837,6 +1837,21 @@ impl DeployAppApi for DeployService {
         request.provider_account_id = self
             .pin_provider_account(context, tenant_id, request.provider_account_id.as_deref())
             .await?;
+        // The CA account is resolved **before** the row is written.
+        //
+        // This reverses an earlier policy that let a certificate exist without one, on the
+        // theory that the account is a separate resource the operator adds later. In a
+        // multi-tenant product that policy is what let a user request a certificate while
+        // owning no CA account at all: the request looked accepted, no order could ever be
+        // prepared, and the failure only surfaced later as an empty challenge list.
+        //
+        // Refusing here makes "register your CA account first" enforceable, and the typed
+        // error is what the console turns into that instruction.
+        let issuance_scope = crate::certificate_issuance_scope::issuance_scope_for_caller(context)?;
+        let issuance_account = self
+            .repository
+            .resolve_issuance_account(tenant_id, issuance_scope, Some(request.ca_profile.as_str()))
+            .await?;
         let certificate = self
             .repository
             .create_certificate(
@@ -1847,6 +1862,33 @@ impl DeployAppApi for DeployService {
                 &request,
             )
             .await?;
+        // Pinned immediately, so the order that follows cannot be attributed to a
+        // different account than the one this caller was authorized with.
+        //
+        // Two refusals are expected here and are not failures:
+        //
+        // * `UNCHANGED` — an idempotent replay of the same creation; the pin is already
+        //   the account this caller resolves to.
+        // * `IN_FLIGHT` — the certificate already carries an order. An order can only
+        //   exist after a pin was written, so replaying the creation always lands here,
+        //   and the pin is already correct.
+        //
+        // Treating either as an error would make `create` non-idempotent, which is exactly
+        // what the idempotency key promises it is not.
+        let certificate = match self
+            .repository
+            .rebind_certificate_account(tenant_id, &certificate.id, &issuance_account.id)
+            .await
+        {
+            Ok(pinned) => pinned,
+            Err(error)
+                if format!("{error}").contains("CERTIFICATE_ACCOUNT_REBIND_UNCHANGED")
+                    || format!("{error}").contains("CERTIFICATE_ACCOUNT_REBIND_IN_FLIGHT") =>
+            {
+                certificate
+            }
+            Err(error) => return Err(error),
+        };
         // Creating a certificate is an accepted intent; this is what turns the intent
         // into work. Without it the row is `PENDING` forever, because no other path
         // advances a certificate that has never been issued.
@@ -2018,8 +2060,65 @@ impl DeployAppApi for DeployService {
         request: &sdkwork_deploy_contract::CreateAcmeAccountRequest,
     ) -> DeployServiceResult<sdkwork_deploy_contract::AcmeAccountResponse> {
         let tenant_id = Self::require_tenant(context)?;
+        let mut request = request.clone();
+        // A self-service registration belongs to the authenticated user, and that id comes
+        // from the verified credential — never from the body.
+        //
+        // Trusting a client-supplied `ownerUserId` would let any user register an account
+        // that another user's issuance then spends: their contact address and their CA
+        // rate-limit budget. The default account is likewise a platform decision, so a
+        // caller without the platform capability cannot create one; it must hold the
+        // capability that already governs administration issuance.
+        let may_issue_as_platform = context
+            .permissions
+            .iter()
+            .any(|permission| permission == crate::ISSUE_AS_PLATFORM_PERMISSION);
+        // Ownership follows the caller's capability when the request does not state it.
+        //
+        // A caller that may issue as the platform registers the deployment's account; every
+        // other caller registers their own. Deciding this on the server is what lets a user
+        // console create an account without knowing the ownership vocabulary — and what
+        // stops it from creating the platform's.
+        if request.owner_kind.is_none() {
+            request.owner_kind = Some(if may_issue_as_platform {
+                "PLATFORM".to_owned()
+            } else {
+                "USER".to_owned()
+            });
+        }
+        if request
+            .owner_kind
+            .as_deref()
+            .map(|kind| kind.trim().eq_ignore_ascii_case("USER"))
+            .unwrap_or(false)
+        {
+            let actor_id = context.actor_id.filter(|id| *id > 0).ok_or_else(|| {
+                sdkwork_deploy_contract::DeployServiceError::validation(
+                    "CERTIFICATE_ACME_OWNER_UNRESOLVED: a USER account needs an authenticated \
+                     user, and this credential names none",
+                )
+            })?;
+            // Ignore any id the body carried: the credential decides.
+            request.owner_user_id = Some(actor_id.to_string());
+        }
+        if may_issue_as_platform
+            && request.owner_kind.as_deref() == Some("PLATFORM")
+            && request.is_default.is_none()
+        {
+            // The first platform account an operator registers is meant to answer for
+            // administration issuance, so it becomes the default unless they say otherwise.
+            request.is_default = Some(true);
+        }
+        if request.is_default.unwrap_or(false)
+            && (!may_issue_as_platform || request.owner_kind.as_deref() != Some("PLATFORM"))
+        {
+            return Err(sdkwork_deploy_contract::DeployServiceError::forbidden(
+                "CERTIFICATE_ACME_DEFAULT_FORBIDDEN: only a caller that may issue as the \
+                 platform can set the default CA account",
+            ));
+        }
         self.repository
-            .create_acme_account(tenant_id, request)
+            .create_acme_account(tenant_id, &request)
             .await
     }
 

@@ -78,7 +78,12 @@ fn console_context() -> DeployAppRequestContext {
         app_id: None,
         credential_kind: DeployCredentialKind::UserSession,
         service_principal: false,
-        permissions: Vec::new(),
+        // The administration console path: the caller holds the capability that lets it
+        // issue under the tenant's default account, which is the account this fixture
+        // seeds.
+        permissions: vec![
+            sdkwork_intelligence_deploy_service::ISSUE_AS_PLATFORM_PERMISSION.to_owned(),
+        ],
         auth_token: None,
         access_token: None,
     }
@@ -377,6 +382,10 @@ async fn seed_acme_account(repository: &DeployRepository) {
                 directory_url: "https://acme-staging-v02.api.letsencrypt.org/directory".to_owned(),
                 contact_email: "ops@manual-dns01-test.example".to_owned(),
                 external_account_digest: None,
+                owner_kind: None,
+                owner_organization_id: None,
+                owner_user_id: None,
+                is_default: None,
             },
         )
         .await
@@ -885,58 +894,40 @@ async fn an_empty_presentation_explains_that_no_account_exists() {
     let inspector = Arc::new(ScriptedInspector::visible());
     let (service, repository, pool) = fresh_service(ca, inspector).await;
 
-    // The tenant has no account yet: the creation is accepted as an intent and
-    // no order is opened, which is exactly what production recorded.
+    // The tenant has no account: creation is refused outright.
+    //
+    // This test used to assert the opposite — that the intent was accepted and the order
+    // skipped, so the console could explain the empty presentation afterwards. That
+    // policy is what let a user request a certificate while owning no CA account at all,
+    // and it is why the empty state had to explain something that should never have been
+    // reachable. The requirement is now that the account exists first.
     sqlx::query("DELETE FROM deploy_acme_account WHERE tenant_id = $1")
         .bind(TENANT_ID)
         .execute(&pool)
         .await
         .expect("remove the tenant's account");
-    let certificate = service
+    let error = service
         .create_certificate(
             &console_context(),
             "no-account-create",
             &single_domain_request(DOMAIN),
         )
         .await
-        .expect("an accepted intent must not fail because an account is missing");
-    let orders: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM deploy_certificate_order o
-           JOIN deploy_certificate c ON c.id = o.certificate_id WHERE c.uuid = $1",
+        .expect_err("a request with no CA account must be refused");
+    assert!(
+        format!("{error}").contains("CERTIFICATE_ACME_DEFAULT_ACCOUNT_REQUIRED"),
+        "the refusal must name the missing account, got: {error}"
+    );
+
+    // And nothing was written, so no unreachable `PENDING` row is left behind.
+    let certificates: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM deploy_certificate WHERE tenant_id = $1 AND deleted_at IS NULL",
     )
-    .bind(&certificate.id)
+    .bind(TENANT_ID)
     .fetch_one(&pool)
     .await
-    .expect("count the certificate's orders");
-    assert_eq!(orders, 0, "no account means no order may be invented");
-
-    let presentation = repository
-        .list_certificate_presentations(TENANT_ID, &certificate.id)
-        .await
-        .expect("the console must be able to read the presentation");
-    assert_eq!(presentation.presentation_mode, "MANUAL");
-    assert!(
-        presentation.items.is_empty(),
-        "with no order there is no record to show"
-    );
-    assert_eq!(
-        presentation.pending_reason.as_deref(),
-        Some("NO_ACME_ACCOUNT"),
-        "an empty list must name the missing account, not read as 'preparing'"
-    );
-
-    // Once the account exists the reason changes to the order that was never
-    // opened, which is what "renew" retries.
-    seed_acme_account(&repository).await;
-    let presentation = repository
-        .list_certificate_presentations(TENANT_ID, &certificate.id)
-        .await
-        .expect("re-read the presentation");
-    assert_eq!(
-        presentation.pending_reason.as_deref(),
-        Some("NO_ORDER"),
-        "with an account the remaining blocker is the missing order"
-    );
+    .expect("count certificates");
+    assert_eq!(certificates, 0, "a refused request must not create a row");
 }
 
 /// The TXT configuration the console shows is computable without the CA.

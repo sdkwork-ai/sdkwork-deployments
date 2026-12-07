@@ -41,6 +41,8 @@ use sdkwork_intelligence_deploy_service::{
 
 mod acme_account_store_db;
 mod certificate_caa;
+mod tenant_scoped_account_store;
+pub use tenant_scoped_account_store::TenantScopedAccountStore;
 mod certificate_issuance;
 mod certificate_presentation;
 mod dns_record_verification;

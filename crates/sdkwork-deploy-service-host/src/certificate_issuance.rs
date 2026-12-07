@@ -19,6 +19,7 @@
 use std::sync::Arc;
 
 use crate::acme_account_store_db::DatabaseAcmeAccountStore;
+use crate::tenant_scoped_account_store::TenantScopedAccountStore;
 use async_trait::async_trait;
 use sdkwork_deploy_contract::{DeployServiceError, DeployServiceResult};
 use sdkwork_intelligence_deploy_service::{
@@ -76,20 +77,40 @@ struct IssuerBuilder {
 }
 
 impl IssuerBuilder {
-    fn build(&self, directory_url: &str) -> Result<CertificateIssuer, String> {
+    fn build(
+        &self,
+        directory_url: &str,
+        contact_email: Option<&str>,
+        tenant_id: i64,
+    ) -> Result<CertificateIssuer, String> {
+        // The address the authority validates comes from the account row when the order
+        // named one; the deployment default is only a fallback for an order that carries
+        // no account at all.
+        let contact_email = contact_email
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .unwrap_or(&self.contact_email)
+            .to_owned();
         let config = AcmeConfig::new(
             directory_url.to_owned(),
-            self.contact_email.clone(),
+            contact_email,
             self.renew_before_days,
             self.webroot.clone(),
             self.use_production,
         )
         .map_err(|error| format!("ACME configuration for {directory_url} failed: {error}"))?;
+        // Scoped per tenant so "each tenant has its own CA account" is true at the
+        // protocol level, not just a row in a table.
+        let account_store: Arc<dyn AcmeAccountStore> = if tenant_id > 0 {
+            TenantScopedAccountStore::new(Arc::clone(&self.account_store), tenant_id)
+        } else {
+            Arc::clone(&self.account_store)
+        };
         CertificateIssuer::new_with_client_factory(
             config,
             self.cert_root.clone(),
             self.operation_timeout_ms,
-            Arc::clone(&self.account_store),
+            account_store,
             Arc::clone(&self.client_factory),
         )
         .map_err(|error| format!("certificate issuer for {directory_url} failed: {error}"))
@@ -154,16 +175,30 @@ impl AcmeCertificateIssuance {
     /// variable deciding for every tenant.
     fn issuer_for(
         &self,
+        tenant_id: i64,
         directory_url: Option<&str>,
+        contact_email: Option<&str>,
     ) -> DeployServiceResult<Arc<CertificateIssuer>> {
         let Some(directory_url) = directory_url
             .map(str::trim)
             .filter(|value| !value.is_empty())
         else {
-            return Ok(Arc::clone(&self.default_issuer));
+            // An order with no account names no authority. Falling back to the deployment's
+            // environment directory is exactly the behaviour this redesign removes: it lets
+            // a certificate be signed by a CA nobody selected for it. Only orders created
+            // before the account pin existed can reach this, and they fail visibly instead of
+            // silently using the wrong CA.
+            return Err(DeployServiceError::conflict(
+                "CERTIFICATE_CA_ACCOUNT_REQUIRED: this order names no CA account, so no \
+                 authority can be attributed to it; re-issue the certificate so it is bound \
+                 to an account",
+            ));
         };
-        let key = normalize_directory(directory_url);
-        if key == normalize_directory(&self.default_directory_url) {
+        let directory = normalize_directory(directory_url);
+        // The account belongs to a tenant, so the cache key must too: two tenants on one
+        // authority have two CA accounts, and sharing an issuer would share the account.
+        let key = format!("{tenant_id}:{directory}");
+        if directory == normalize_directory(&self.default_directory_url) && tenant_id == 0 {
             return Ok(Arc::clone(&self.default_issuer));
         }
         // A poisoned lock means a panic while holding it. The map is a cache, so
@@ -173,12 +208,24 @@ impl AcmeCertificateIssuance {
                 return Ok(Arc::clone(issuer));
             }
         }
-        let built = Arc::new(self.builder.build(&key).map_err(|error| {
-            DeployServiceError::conflict(format!(
-                "CERTIFICATE_CA_UNAVAILABLE: this order's ACME account names {key}, and this \
-                 deployment cannot build an issuer for it: {error}"
+        let built = Arc::new(
+            self.builder
+                .build(&directory, contact_email, tenant_id)
+                .map_err(|error| {
+                    DeployServiceError::conflict(format!(
+                "CERTIFICATE_CA_UNAVAILABLE: this order's ACME account names {directory}, and \
+                 this deployment cannot build an issuer for it: {error}"
             ))
-        })?);
+                })?,
+        );
+        // Which authority this order will actually talk to. Without it a transport failure
+        // is indistinguishable from "the wrong CA was configured", which is exactly the
+        // ambiguity that made a controlled-CA test look like a client bug.
+        tracing::info!(
+            tenant_id,
+            directory = %directory,
+            "resolved certificate issuer for the order's account"
+        );
         let Ok(mut cache) = self.by_directory.write() else {
             return Ok(built);
         };
@@ -199,14 +246,20 @@ impl CertificateIssuancePort for AcmeCertificateIssuance {
 
     async fn revoke_certificate(
         &self,
+        tenant_id: i64,
         ca_directory_url: Option<&str>,
         cert_pem: &str,
         reason: &str,
     ) -> DeployServiceResult<()> {
         let reason = revocation_reason_from_str(reason)?;
-        // The issuing CA, not the deployment default: a certificate requested under a
-        // tenant-chosen account has to be revoked there.
-        self.issuer_for(ca_directory_url)?
+        // The issuing CA **and the issuing tenant's account**: revocation authenticates
+        // with the CA account that owns the certificate, so the scope must match the one
+        // issuance used or the authority is asked to revoke a certificate it did not
+        // issue under that account.
+        //
+        // No contact address is needed here: revocation never registers an account, so
+        // there is nothing for the authority to validate.
+        self.issuer_for(tenant_id, ca_directory_url, None)?
             .revoke_certificate(cert_pem, reason)
             .await
             .map_err(map_acme_error)
@@ -235,16 +288,20 @@ impl CertificateIssuancePort for AcmeCertificateIssuance {
                 presenter: Arc::clone(&context.presenter),
                 zones,
             });
-        self.issuer_for(request.ca_directory_url.as_deref())?
-            .issue_with_challenge(
-                CERT_TYPE_LETS_ENCRYPT,
-                &request.hostnames,
-                &request.cert_name,
-                &request.key_algorithm,
-                dns01,
-            )
-            .await
-            .map_err(map_acme_error)
+        self.issuer_for(
+            request.tenant_id,
+            request.ca_directory_url.as_deref(),
+            request.contact_email.as_deref(),
+        )?
+        .issue_with_challenge(
+            CERT_TYPE_LETS_ENCRYPT,
+            &request.hostnames,
+            &request.cert_name,
+            &request.key_algorithm,
+            dns01,
+        )
+        .await
+        .map_err(map_acme_error)
     }
 
     async fn prepare(
@@ -263,7 +320,11 @@ impl CertificateIssuancePort for AcmeCertificateIssuance {
                 zones,
             });
         let prepared = self
-            .issuer_for(request.ca_directory_url.as_deref())?
+            .issuer_for(
+                request.tenant_id,
+                request.ca_directory_url.as_deref(),
+                request.contact_email.as_deref(),
+            )?
             .prepare_order(&request.hostnames, &request.key_algorithm, dns01)
             .await
             .map_err(map_acme_error)?;
@@ -308,17 +369,21 @@ impl CertificateIssuancePort for AcmeCertificateIssuance {
                 presenter: Arc::clone(&context.presenter),
                 zones,
             });
-        self.issuer_for(request.ca_directory_url.as_deref())?
-            .complete_order(
-                order_url,
-                &request.hostnames,
-                &request.cert_name,
-                &request.key_algorithm,
-                dns01,
-                managed_records,
-            )
-            .await
-            .map_err(map_acme_error)
+        self.issuer_for(
+            request.tenant_id,
+            request.ca_directory_url.as_deref(),
+            request.contact_email.as_deref(),
+        )?
+        .complete_order(
+            order_url,
+            &request.hostnames,
+            &request.cert_name,
+            &request.key_algorithm,
+            dns01,
+            managed_records,
+        )
+        .await
+        .map_err(map_acme_error)
     }
 
     async fn renewal_window(
@@ -389,8 +454,30 @@ pub fn certificate_issuance_from_env(
             "https://acme-staging-v02.api.letsencrypt.org/directory".to_owned()
         }
     });
-    let contact_email = std::env::var("SDKWORK_DEPLOY_ACME_CONTACT_EMAIL")
-        .unwrap_or_else(|_| "admin@localhost".to_owned());
+    // The authority rejects a contact whose domain has no dot, and it rejects it at
+    // account registration — which is *after* an order has been created, so the
+    // operator sees an empty challenge list rather than the real reason. There is no
+    // safe default: `admin@localhost` is exactly the address every CA refuses, so a
+    // production-like deployment must name a real one, and anything else gets a
+    // syntactically valid placeholder that a test authority accepts.
+    let contact_email = match std::env::var("SDKWORK_DEPLOY_ACME_CONTACT_EMAIL") {
+        Ok(value) if !value.trim().is_empty() => value,
+        _ if sdkwork_deploy_core::deploy_is_production_like_environment() => {
+            return Err(
+                "SDKWORK_DEPLOY_ACME_CONTACT_EMAIL is required in a production-like \
+                 environment: the certificate authority rejects a contact whose domain has \
+                 no dot, and the rejection happens after an order is opened"
+                    .to_owned(),
+            );
+        }
+        _ => {
+            tracing::warn!(
+                "SDKWORK_DEPLOY_ACME_CONTACT_EMAIL is not set; using admin@example.com, \
+                 which a test authority accepts and a public one will not contact"
+            );
+            "admin@example.com".to_owned()
+        }
+    };
     let renew_before_days: u32 = parse_env_or("SDKWORK_DEPLOY_CERT_RENEW_BEFORE_DAYS", 30_u32)?;
     // Same variable the Web Server edge reads: an HTTP-01 token written anywhere
     // else is a token no CA will ever fetch.
@@ -450,7 +537,11 @@ pub fn certificate_issuance_from_env(
         Arc::clone(&client_factory),
     )
     .map_err(|error| format!("certificate issuer bootstrap failed: {error}"))?;
-    tracing::info!(use_production, "certificate issuance engine configured");
+    tracing::info!(
+        use_production,
+        directory = %directory_url,
+        "certificate issuance engine configured"
+    );
     Ok(Some(Arc::new(AcmeCertificateIssuance {
         default_issuer: Arc::new(issuer),
         default_directory_url: directory_url.clone(),
@@ -659,84 +750,95 @@ fn every_stored_reason_maps_and_nothing_else_does() {
     assert!(revocation_reason_from_str("because I said so").is_err());
 }
 
-    /// The point of P0-1, exercised rather than read: an order bound to a different CA
-    /// directory gets a different issuer, the deployment default serves everything else,
-    /// and one directory never builds two issuers (which would register two accounts
-    /// with the authority).
-    #[test]
-    fn an_order_selects_the_issuer_for_its_own_directory() {
-        const PRODUCTION: &str = "https://acme-v02.api.letsencrypt.org/directory";
-        const STAGING: &str = "https://acme-staging-v02.api.letsencrypt.org/directory";
+/// The point of P0-1, exercised rather than read: an order bound to a different CA
+/// directory gets a different issuer, the deployment default serves everything else,
+/// and one directory never builds two issuers (which would register two accounts
+/// with the authority).
+#[test]
+fn an_order_selects_the_issuer_for_its_own_directory() {
+    const PRODUCTION: &str = "https://acme-v02.api.letsencrypt.org/directory";
+    const STAGING: &str = "https://acme-staging-v02.api.letsencrypt.org/directory";
 
-        let cert_root = std::env::temp_dir().join("sdkwork-acme-issuer-test");
-        let cert_root = cert_root.to_string_lossy().into_owned();
-        let account_store: Arc<dyn AcmeAccountStore> = Arc::new(MemoryAcmeAccountStore::default());
-        let client_factory: Arc<dyn AcmeHttpClientFactory> =
-            Arc::new(PlatformVerifierClientFactory);
+    let cert_root = std::env::temp_dir().join("sdkwork-acme-issuer-test");
+    let cert_root = cert_root.to_string_lossy().into_owned();
+    let account_store: Arc<dyn AcmeAccountStore> = Arc::new(MemoryAcmeAccountStore::default());
+    let client_factory: Arc<dyn AcmeHttpClientFactory> = Arc::new(PlatformVerifierClientFactory);
 
-        let config = AcmeConfig::new(
-            PRODUCTION.to_owned(),
-            "ops@example.com".to_owned(),
-            30,
-            None,
-            true,
+    let config = AcmeConfig::new(
+        PRODUCTION.to_owned(),
+        "ops@example.com".to_owned(),
+        30,
+        None,
+        true,
+    )
+    .expect("valid production config");
+    let default_issuer = Arc::new(
+        CertificateIssuer::new_with_client_factory(
+            config,
+            cert_root.clone(),
+            30_000,
+            Arc::clone(&account_store),
+            Arc::clone(&client_factory),
         )
-        .expect("valid production config");
-        let default_issuer = Arc::new(
-            CertificateIssuer::new_with_client_factory(
-                config,
-                cert_root.clone(),
-                30_000,
-                Arc::clone(&account_store),
-                Arc::clone(&client_factory),
-            )
-            .expect("build the default issuer"),
-        );
+        .expect("build the default issuer"),
+    );
 
-        let issuance = AcmeCertificateIssuance {
-            default_issuer: Arc::clone(&default_issuer),
-            default_directory_url: PRODUCTION.to_owned(),
-            builder: IssuerBuilder {
-                cert_root,
-                operation_timeout_ms: 30_000,
-                account_store,
-                client_factory,
-                contact_email: "ops@example.com".to_owned(),
-                renew_before_days: 30,
-                webroot: None,
-                use_production: true,
-            },
-            by_directory: std::sync::RwLock::new(std::collections::HashMap::new()),
-            credentials_persisted: true,
-        };
+    let issuance = AcmeCertificateIssuance {
+        default_issuer: Arc::clone(&default_issuer),
+        default_directory_url: PRODUCTION.to_owned(),
+        builder: IssuerBuilder {
+            cert_root,
+            operation_timeout_ms: 30_000,
+            account_store,
+            client_factory,
+            contact_email: "ops@example.com".to_owned(),
+            renew_before_days: 30,
+            webroot: None,
+            use_production: true,
+        },
+        by_directory: std::sync::RwLock::new(std::collections::HashMap::new()),
+        credentials_persisted: true,
+    };
 
-        // No account named, or the default named: the boot issuer serves it.
-        assert!(Arc::ptr_eq(&issuance.issuer_for(None).expect("default"), &default_issuer));
-        assert!(Arc::ptr_eq(
-            &issuance.issuer_for(Some(PRODUCTION)).expect("default by name"),
-            &default_issuer
-        ));
-        // A cosmetic difference is still the default, so it must not build a second one.
-        assert!(Arc::ptr_eq(
-            &issuance
-                .issuer_for(Some(&format!("{}/", PRODUCTION.to_ascii_uppercase())))
-                .expect("default by normalized name"),
-            &default_issuer
-        ));
+    // No account named at all is refused: an order that names no authority must not borrow
+    // the deployment's, which is the behaviour the account pin exists to end.
+    let refusal = match issuance.issuer_for(0, None, None) {
+        Ok(_) => panic!("an order with no CA account must be refused"),
+        Err(error) => error,
+    };
+    assert!(
+        format!("{refusal}").contains("CERTIFICATE_CA_ACCOUNT_REQUIRED"),
+        "got: {refusal}"
+    );
 
-        // A different authority gets its own issuer...
-        let staging_first = issuance.issuer_for(Some(STAGING)).expect("staging issuer");
-        assert!(
-            !Arc::ptr_eq(&staging_first, &default_issuer),
-            "a tenant-chosen CA must not share the deployment default's issuer"
-        );
-        // ...and keeps it: a second resolution returns the same instance rather than
-        // registering a second account with that authority.
-        let staging_second = issuance.issuer_for(Some(STAGING)).expect("staging issuer again");
-        assert!(Arc::ptr_eq(&staging_first, &staging_second));
-        assert_eq!(
-            issuance.by_directory.read().expect("cache").len(),
-            1,
-            "one directory, one cached issuer"
-        );
-    }
+    // A tenant-chosen authority gets its own issuer, and its own account: the key is
+    // the tenant plus the directory, because two tenants on one authority must not
+    // share a CA account.
+    let staging_first = issuance
+        .issuer_for(100001, Some(STAGING), Some("tenant@example.com"))
+        .expect("staging issuer");
+    assert!(
+        !Arc::ptr_eq(&staging_first, &default_issuer),
+        "a tenant-chosen CA must not share the deployment default's issuer"
+    );
+    // ...and keeps it: a second resolution returns the same instance rather than
+    // registering a second account with that authority.
+    let staging_second = issuance
+        .issuer_for(100001, Some(STAGING), Some("tenant@example.com"))
+        .expect("staging issuer again");
+    assert!(Arc::ptr_eq(&staging_first, &staging_second));
+    // A different tenant on the same authority is a different account, so it must not
+    // reuse this issuer even though the directory matches.
+    let other_tenant = issuance
+        .issuer_for(100002, Some(STAGING), Some("other@example.com"))
+        .expect("second tenant's issuer");
+    assert!(
+        !Arc::ptr_eq(&other_tenant, &staging_first),
+        "two tenants on one authority must not share a CA account"
+    );
+    assert_eq!(
+        issuance.by_directory.read().expect("cache").len(),
+        2,
+        "one issuer per tenant per authority"
+    );
+}

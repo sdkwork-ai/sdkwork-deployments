@@ -4505,6 +4505,7 @@ dependencies = [
  "aws-smithy-xml 0.62.1",
  "aws-types",
  "futures-util",
+ "md-5",
  "sdkwork-drive-storage-contract",
  "tokio",
 ]

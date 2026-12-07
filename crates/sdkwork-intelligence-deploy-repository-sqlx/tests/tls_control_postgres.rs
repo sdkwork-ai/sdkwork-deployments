@@ -138,6 +138,10 @@ async fn tls_order_state_machine_completes_end_to_end() {
                 directory_url: "https://acme-staging-v02.api.letsencrypt.org/directory".to_owned(),
                 contact_email: "ops@sdkwork.dev".to_owned(),
                 external_account_digest: None,
+                owner_kind: None,
+                owner_organization_id: None,
+                owner_user_id: None,
+                is_default: None,
             },
         )
         .await
@@ -337,6 +341,10 @@ async fn tls_orders_fail_closed_on_invalid_transitions_and_tenants() {
                 directory_url: "https://acme-staging-v02.api.letsencrypt.org/directory".to_owned(),
                 contact_email: "ops@sdkwork.dev".to_owned(),
                 external_account_digest: None,
+                owner_kind: None,
+                owner_organization_id: None,
+                owner_user_id: None,
+                is_default: None,
             },
         )
         .await
@@ -445,6 +453,10 @@ async fn caa_preflight_subject_and_decision_recording() {
                 directory_url: "https://acme-v02.api.letsencrypt.org/directory".to_owned(),
                 contact_email: "ops@sdkwork.dev".to_owned(),
                 external_account_digest: None,
+                owner_kind: None,
+                owner_organization_id: None,
+                owner_user_id: None,
+                is_default: None,
             },
         )
         .await
@@ -552,6 +564,10 @@ async fn certificate_material_round_trips_through_storage() {
                 directory_url: "https://acme-staging-v02.api.letsencrypt.org/directory".to_owned(),
                 contact_email: "ops@sdkwork.dev".to_owned(),
                 external_account_digest: None,
+                owner_kind: None,
+                owner_organization_id: None,
+                owner_user_id: None,
+                is_default: None,
             },
         )
         .await

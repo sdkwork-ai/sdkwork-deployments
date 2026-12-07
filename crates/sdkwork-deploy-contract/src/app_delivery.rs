@@ -2513,6 +2513,27 @@ pub struct CreateAcmeAccountRequest {
         skip_serializing_if = "Option::is_none"
     )]
     pub external_account_digest: Option<String>,
+    /// Who owns this account: `PLATFORM`, `ORGANIZATION`, or `USER`.
+    ///
+    /// Defaults to `PLATFORM` so an administrator registering the deployment's account
+    /// says nothing extra, while a customer-facing registration must state it.
+    #[serde(rename = "ownerKind", skip_serializing_if = "Option::is_none")]
+    pub owner_kind: Option<String>,
+    /// The owning organization, required when `ownerKind` is `ORGANIZATION`.
+    #[serde(
+        rename = "ownerOrganizationId",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub owner_organization_id: Option<String>,
+    /// The owning user, required when `ownerKind` is `USER`.
+    #[serde(rename = "ownerUserId", skip_serializing_if = "Option::is_none")]
+    pub owner_user_id: Option<String>,
+    /// Whether this becomes the profile's default account.
+    ///
+    /// Only a `PLATFORM` account may be the default: making a customer's account the
+    /// default would let administration issuance depend on that customer's data.
+    #[serde(rename = "isDefault", skip_serializing_if = "Option::is_none")]
+    pub is_default: Option<bool>,
 }
 
 /// Revokes a certificate at its authority and retires it here.
@@ -2607,6 +2628,22 @@ pub struct AcmeAccountResponse {
     )]
     pub external_account_digest: Option<String>,
     pub status: String,
+    /// Who owns this account, and whether it is the profile's default.
+    ///
+    /// Reported so the console can group accounts by owner and mark the one
+    /// administration issuance actually uses — without it, two rows look identical
+    /// while only one of them answers for every certificate the platform issues.
+    #[serde(rename = "ownerKind")]
+    pub owner_kind: String,
+    #[serde(
+        rename = "ownerOrganizationId",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub owner_organization_id: Option<String>,
+    #[serde(rename = "ownerUserId", skip_serializing_if = "Option::is_none")]
+    pub owner_user_id: Option<String>,
+    #[serde(rename = "isDefault")]
+    pub is_default: bool,
     #[serde(rename = "createdAt")]
     pub created_at: String,
     #[serde(rename = "updatedAt")]

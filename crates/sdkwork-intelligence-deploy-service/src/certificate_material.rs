@@ -266,7 +266,11 @@ impl DeployService {
                  issuance, so it cannot revoke at the authority",
             )
         })?;
-        issuer.revoke_certificate(None, &cert_pem, reason).await?;
+        // The tenant, so the revocation authenticates with that tenant's CA account
+        // rather than whichever account happens to be registered first.
+        issuer
+            .revoke_certificate(tenant_id, None, &cert_pem, reason)
+            .await?;
         self.repository
             .revoke_certificate(tenant_id, certificate_id, reason)
             .await

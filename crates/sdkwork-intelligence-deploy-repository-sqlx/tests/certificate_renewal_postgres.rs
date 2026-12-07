@@ -148,7 +148,13 @@ fn app_context() -> DeployAppRequestContext {
         service_principal: false,
         auth_token: None,
         access_token: None,
-        permissions: Vec::new(),
+        // These tests drive the administration path: the caller holds the capability
+        // that lets it issue under the tenant's default account. Without it the request
+        // is refused, because the caller has an organization context and the tenant has
+        // no organization-owned account.
+        permissions: vec![
+            sdkwork_intelligence_deploy_service::ISSUE_AS_PLATFORM_PERMISSION.to_owned(),
+        ],
     }
 }
 
@@ -300,6 +306,10 @@ async fn seed_acme_account(repository: &DeployRepository) {
                 directory_url: "https://acme-staging-v02.api.letsencrypt.org/directory".to_owned(),
                 contact_email: "ops@sdkwork.dev".to_owned(),
                 external_account_digest: None,
+                owner_kind: None,
+                owner_organization_id: None,
+                owner_user_id: None,
+                is_default: None,
             },
         )
         .await
@@ -835,75 +845,45 @@ async fn replaying_creation_does_not_open_a_second_order() {
     );
 }
 
-/// A missing ACME account must not fail the creation.
+/// A request with no CA account is refused, not accepted and deferred.
 ///
-/// `PENDING` is an accepted intent: the console accepts the request and the account is
-/// a separate resource the operator can add later. Failing the whole request would make
-/// certificate creation depend on an unrelated setup step, so the order is skipped and
-/// the row stays `PENDING` — visibly not issued, rather than silently pretending to be.
-/// Adding the account and asking again then has to work, which is why `renew` accepts a
-/// certificate that has never been issued.
+/// This reverses an earlier policy that created the certificate and skipped the order,
+/// on the theory that the account is a separate resource added later. In a multi-tenant
+/// product that policy is what let a user request a certificate while owning no account:
+/// the request looked accepted, no order could ever be prepared, and the failure surfaced
+/// only later as an empty challenge list. The typed refusal is what lets the console say
+/// "register your CA account first".
 #[tokio::test]
 #[ignore = "requires SDKWORK_DATABASE_TEST_POSTGRES_URL"]
-async fn a_missing_acme_account_defers_issuance_without_losing_the_intent() {
+async fn a_request_without_a_ca_account_is_refused() {
     let (repository, pool) = migrated_repository().await;
     let repository = Arc::new(repository);
     let service = app_service(repository.clone());
 
-    let certificate_id = service
+    let error = service
         .create_certificate(
             &app_context(),
-            "console-deferred",
+            "console-no-account",
             &console_create_request(),
         )
         .await
-        .expect("an accepted intent must not fail because an account is missing")
-        .id;
+        .expect_err("a request with no usable CA account must be refused");
+    assert!(
+        format!("{error}").contains("CERTIFICATE_ACME_DEFAULT_ACCOUNT_REQUIRED"),
+        "the refusal must name the missing account, got: {error}"
+    );
 
-    let orders_before: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM deploy_certificate_order o
-           JOIN deploy_certificate c ON c.id = o.certificate_id WHERE c.uuid = $1",
+    // Nothing was written: a refused intent must not leave a `PENDING` row that no
+    // worker can ever advance.
+    let certificates: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM deploy_certificate WHERE tenant_id = $1 AND deleted_at IS NULL",
     )
-    .bind(&certificate_id)
+    .bind(TENANT_ID)
     .fetch_one(&pool)
     .await
-    .expect("count orders before the account exists");
-    let status_before: String =
-        sqlx::query_scalar("SELECT status FROM deploy_certificate WHERE uuid = $1")
-            .bind(&certificate_id)
-            .fetch_one(&pool)
-            .await
-            .expect("status before the account exists");
-    assert_eq!(
-        orders_before, 0,
-        "an order cannot exist without an account; none may be invented"
-    );
-    assert_eq!(status_before, "PENDING");
-
-    // Now the operator adds the account and asks again.
-    seed_acme_account(&repository).await;
-    service
-        .renew_certificate(&app_context(), &certificate_id)
-        .await
-        .expect("a certificate that was never issued can be asked for again");
-
-    let orders_after: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM deploy_certificate_order o
-           JOIN deploy_certificate c ON c.id = o.certificate_id WHERE c.uuid = $1",
-    )
-    .bind(&certificate_id)
-    .fetch_one(&pool)
-    .await
-    .expect("count orders after the account exists");
-    assert_eq!(
-        orders_after, 1,
-        "the deferred intent must become issuable once the account exists"
-    );
+    .expect("count certificates");
+    assert_eq!(certificates, 0, "a refused request must not create a row");
 }
-
-// ---------------------------------------------------------------------------
-// Issuance mirrors the window and closes the ledger
-// ---------------------------------------------------------------------------
 
 #[tokio::test]
 #[ignore = "requires SDKWORK_DATABASE_TEST_POSTGRES_URL"]

@@ -75,6 +75,12 @@ pub struct CertificateIssuanceRequest {
     /// `None` means the order carries no account (a legacy order or one whose
     /// account was deleted) and the engine default applies unchecked.
     pub ca_directory_url: Option<String>,
+    /// The tenant the order belongs to, so the engine can keep that tenant's CA account
+    /// separate from every other tenant's.
+    pub tenant_id: i64,
+    /// The contact address recorded on the account, which the engine submits when it
+    /// registers or reuses that account with the authority.
+    pub contact_email: Option<String>,
 }
 
 /// What an issuance engine is configured to do.
@@ -141,6 +147,7 @@ pub trait CertificateIssuancePort: Send + Sync {
     /// because it stops anyone from retrying.
     async fn revoke_certificate(
         &self,
+        _tenant_id: i64,
         ca_directory_url: Option<&str>,
         _cert_pem: &str,
         _reason: &str,
@@ -337,6 +344,8 @@ const MANUAL_PRESENTATION_TTL_HOURS: i64 = 24;
 fn manual_issuance_request(
     certificate: &sdkwork_deploy_contract::CertificateResponse,
     ca_directory_url: Option<String>,
+    tenant_id: i64,
+    contact_email: Option<String>,
 ) -> DeployServiceResult<CertificateIssuanceRequest> {
     let zone_apex = certificate
         .identifiers
@@ -360,6 +369,8 @@ fn manual_issuance_request(
         // names the CA, and a deployment configured for another one must not
         // quietly sign with it.
         ca_directory_url,
+        tenant_id,
+        contact_email,
     })
 }
 
@@ -583,7 +594,12 @@ impl DeployService {
         if !held {
             return Ok(OrderFulfilment::Abandoned);
         }
-        let request = manual_issuance_request(certificate, claim.account_directory_url.clone())?;
+        let request = manual_issuance_request(
+            certificate,
+            claim.account_directory_url.clone(),
+            claim.tenant_id,
+            claim.account_contact_email.clone(),
+        )?;
         let prepared = issuer.prepare(request).await?;
         self.repository
             .record_certificate_order_external_url(
@@ -720,8 +736,12 @@ impl DeployService {
                     "manual certificate order has no external order url to resume",
                 )
             })?;
-            let request =
-                manual_issuance_request(&certificate, claim.account_directory_url.clone())?;
+            let request = manual_issuance_request(
+                &certificate,
+                claim.account_directory_url.clone(),
+                claim.tenant_id,
+                claim.account_contact_email.clone(),
+            )?;
             let issued = issuer.complete(order_url, request, &[]).await?;
             self.repository
                 .record_challenge_result(claim.tenant_id, &claim.order_uuid, None, true, None)
@@ -895,6 +915,8 @@ impl DeployService {
             key_algorithm: certificate.preferred_key_algorithm.clone(),
             dns01,
             ca_directory_url: claim.account_directory_url.clone(),
+            tenant_id: claim.tenant_id,
+            contact_email: claim.account_contact_email.clone(),
         })
     }
 
