@@ -54,6 +54,10 @@ fn serializing_emits_the_camel_case_names_and_never_the_rust_identifiers() {
         directory_url: "https://acme-staging-v02.api.letsencrypt.org/directory".to_owned(),
         contact_email: "ops@example.com".to_owned(),
         external_account_digest: Some("eab-digest".to_owned()),
+        owner_kind: None,
+        owner_organization_id: None,
+        owner_user_id: None,
+        is_default: None,
     };
     let json = serde_json::to_value(&request).expect("the create request serializes");
 
@@ -102,8 +106,16 @@ fn every_openapi_property_round_trips_and_the_required_set_is_covered() {
     // the client-visible half of the bug: presence of the declared names is not
     // enough if serde looks them up under another spelling.
     let mut payload = serde_json::Map::new();
-    for property in properties.keys() {
-        payload.insert(property.clone(), serde_json::json!("value"));
+    for (property, spec) in properties.iter() {
+        // A boolean property (`isDefault`) rejects a string, and the point of this
+        // half of the test is that the declared names deserialize — not that every
+        // property happens to share one type.
+        let value = if spec["type"].as_str() == Some("boolean") {
+            serde_json::json!(true)
+        } else {
+            serde_json::json!("value")
+        };
+        payload.insert(property.clone(), value);
     }
     payload.insert(
         "caProfile".to_owned(),
@@ -120,6 +132,10 @@ fn every_openapi_property_round_trips_and_the_required_set_is_covered() {
         directory_url: "https://acme-v02.api.letsencrypt.org/directory".to_owned(),
         contact_email: "ops@example.com".to_owned(),
         external_account_digest: None,
+        owner_kind: None,
+        owner_organization_id: None,
+        owner_user_id: None,
+        is_default: None,
     };
     let emitted = serde_json::to_value(&request).expect("the create request serializes");
     let emitted_names: Vec<String> = emitted
@@ -135,6 +151,14 @@ fn every_openapi_property_round_trips_and_the_required_set_is_covered() {
     assert_eq!(sorted(required.clone()), sorted(emitted_names));
 
     let mut expected_properties = required;
-    expected_properties.push("externalAccountDigest".to_owned());
+    for optional in [
+        "externalAccountDigest",
+        "ownerKind",
+        "ownerOrganizationId",
+        "ownerUserId",
+        "isDefault",
+    ] {
+        expected_properties.push(optional.to_owned());
+    }
     assert_eq!(sorted(declared_names), sorted(expected_properties));
 }
