@@ -1685,6 +1685,63 @@ impl DeployRepository {
         Ok(result.rows_affected() > 0)
     }
 
+    /// Drops the claim lease of one parked order, fenced on its holder.
+    ///
+    /// A manual order that is waiting on an operator has no CA call in flight, so
+    /// holding the preparation pass's lease until it expires would delay the
+    /// completion pass by up to the whole lease window (15 minutes by default)
+    /// after the operator finally releases the record.
+    pub(super) async fn release_certificate_order_lease_repo(
+        &self,
+        tenant_id: i64,
+        order_id: &str,
+        lease_owner: &str,
+    ) -> DeployServiceResult<bool> {
+        let result = sqlx::query(
+            "UPDATE deploy_certificate_order
+                SET lease_owner = NULL, lease_expires_at = NULL,
+                    updated_at = NOW(), version = version + 1
+              WHERE tenant_id = $1 AND uuid = $2 AND lease_owner = $3",
+        )
+        .bind(tenant_id)
+        .bind(order_id)
+        .bind(lease_owner)
+        .execute(&self.pool)
+        .await
+        .map_err(|error| store_error("release deploy_certificate_order lease", error))?;
+        Ok(result.rows_affected() > 0)
+    }
+
+    /// Drops a lease still standing on a manual order the operator just released.
+    ///
+    /// Only the parked state is touched: once a worker has moved the order to
+    /// validation it holds a fresh lease and is doing real CA work.
+    pub(super) async fn clear_released_manual_order_lease_repo(
+        &self,
+        tenant_id: i64,
+        certificate_id: &str,
+    ) -> DeployServiceResult<bool> {
+        let result = sqlx::query(
+            "UPDATE deploy_certificate_order o
+                SET lease_owner = NULL, lease_expires_at = NULL,
+                    updated_at = NOW(), version = o.version + 1
+               FROM deploy_certificate c
+              WHERE c.id = o.certificate_id
+                AND c.uuid = $2
+                AND o.tenant_id = $1
+                AND o.presentation_mode = 'MANUAL'
+                AND o.status = 'CHALLENGE_PRESENTING'
+                AND o.presentation_ready_at IS NOT NULL
+                AND o.lease_owner IS NOT NULL",
+        )
+        .bind(tenant_id)
+        .bind(certificate_id)
+        .execute(&self.pool)
+        .await
+        .map_err(|error| store_error("clear released manual order lease", error))?;
+        Ok(result.rows_affected() > 0)
+    }
+
     /// Stores the issued certificate version (CANDIDATE), activates it, writes
     /// the sealed material files, and advances the order to VERSION_STORED in one
     /// transaction.

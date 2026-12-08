@@ -1110,6 +1110,40 @@ pub trait DeployRepositoryPort:
         Ok(false)
     }
 
+    /// Drops the lease a preparation pass took, once the order is parked.
+    ///
+    /// A parked manual order has no CA conversation in flight: it waits for a
+    /// human to publish a TXT record. Keeping the 15-minute claim lease on it
+    /// would make the completion pass wait for the lease to lapse after the
+    /// operator releases the record — the release command records the intent but
+    /// the claim predicate still sees a live lease. Fenced on `lease_owner` so a
+    /// pass can only drop its own claim.
+    async fn release_certificate_order_lease(
+        &self,
+        tenant_id: i64,
+        order_id: &str,
+        lease_owner: &str,
+    ) -> DeployServiceResult<bool> {
+        let _ = (tenant_id, order_id, lease_owner);
+        Ok(false)
+    }
+
+    /// Drops any lease still held by a released manual order.
+    ///
+    /// Covers the crash window where a preparation pass recorded the challenge
+    /// records and the CA order but died before dropping its own lease: the
+    /// operator's release is the point at which that order must become claimable.
+    /// Restricted to `CHALLENGE_PRESENTING` + `presentation_ready_at` so a worker
+    /// already advancing the order is never disturbed.
+    async fn clear_released_manual_order_lease(
+        &self,
+        tenant_id: i64,
+        certificate_id: &str,
+    ) -> DeployServiceResult<bool> {
+        let _ = (tenant_id, certificate_id);
+        Ok(false)
+    }
+
     /// Reads the manual presentation instructions of a certificate's latest
     /// manual order.
     async fn list_certificate_presentations(

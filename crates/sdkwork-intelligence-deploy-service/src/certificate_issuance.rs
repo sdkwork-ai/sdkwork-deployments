@@ -439,9 +439,19 @@ impl DeployService {
             }
         }
         let ready_at = Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true);
-        self.repository
+        let released = self
+            .repository
             .release_manual_order_for_certificate(tenant_id, certificate_id, &ready_at)
-            .await
+            .await?;
+        // A parked order has no CA conversation in flight, so nothing keeps the
+        // preparation pass's lease. Leaving it would hide the released order from
+        // the claim predicate until the lease lapsed — the operator would see
+        // "validation released" while the worker could not touch the order for up
+        // to the full lease window.
+        self.repository
+            .clear_released_manual_order_lease(tenant_id, certificate_id)
+            .await?;
+        Ok(released)
     }
 
     /// Claims due orders and drives each to a stored version.
@@ -641,6 +651,13 @@ impl DeployService {
             already_valid = prepared.already_valid.len(),
             "manual certificate order prepared; awaiting operator presentation"
         );
+        // The order is parked on a human now, not on a CA call. Keeping the claim
+        // lease would make the later release wait for it to lapse before the
+        // completion pass could claim the order; dropping it here (fenced on this
+        // worker) is what lets the release take effect on the next poll.
+        self.repository
+            .release_certificate_order_lease(claim.tenant_id, &claim.order_uuid, worker_id)
+            .await?;
         Ok(OrderFulfilment::Abandoned)
     }
 

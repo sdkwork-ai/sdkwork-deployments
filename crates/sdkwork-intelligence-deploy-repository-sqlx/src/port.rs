@@ -718,6 +718,25 @@ impl DeployRepositoryPort for DeployRepository {
             .await
     }
 
+    async fn release_certificate_order_lease(
+        &self,
+        tenant_id: i64,
+        order_id: &str,
+        lease_owner: &str,
+    ) -> DeployServiceResult<bool> {
+        self.release_certificate_order_lease_repo(tenant_id, order_id, lease_owner)
+            .await
+    }
+
+    async fn clear_released_manual_order_lease(
+        &self,
+        tenant_id: i64,
+        certificate_id: &str,
+    ) -> DeployServiceResult<bool> {
+        self.clear_released_manual_order_lease_repo(tenant_id, certificate_id)
+            .await
+    }
+
     async fn list_certificate_presentations(
         &self,
         tenant_id: i64,

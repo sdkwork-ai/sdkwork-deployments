@@ -427,23 +427,18 @@ async fn seed_verified_claim(pool: &PgPool, uuid: &str, id: i64, hostname: &str)
     .expect("seed verified claim");
 }
 
-/// Ends the preparation pass's lease on a certificate's order.
-///
-/// `claim_certificate_orders` deliberately refuses an order whose lease is still
-/// live, so the second pass can only start after the lease lapsed. The suite
-/// writes that lapse instead of sleeping through it.
-async fn expire_order_lease(pool: &PgPool, certificate_id: &str) {
-    sqlx::query(
-        "UPDATE deploy_certificate_order o
-            SET lease_expires_at = NOW() - INTERVAL '1 second',
-                updated_at = NOW()
-           FROM deploy_certificate c
-          WHERE c.id = o.certificate_id AND c.uuid = $1",
+/// The lease holder and expiry of a certificate's manual order.
+async fn order_lease(pool: &PgPool, certificate_id: &str) -> (Option<String>, Option<String>) {
+    sqlx::query_as(
+        "SELECT o.lease_owner, o.lease_expires_at::text
+           FROM deploy_certificate_order o
+           JOIN deploy_certificate c ON c.id = o.certificate_id
+          WHERE c.uuid = $1",
     )
     .bind(certificate_id)
-    .execute(pool)
+    .fetch_one(pool)
     .await
-    .expect("expire the order lease");
+    .expect("read the order lease")
 }
 
 // ---------------------------------------------------------------------------
@@ -571,6 +566,14 @@ async fn one_domain_waits_for_its_txt_record_and_issues_after_release() {
         ca.completed_orders().is_empty(),
         "the order must be parked before validation"
     );
+    // Parked means "waiting on a human", not "a worker still owns it": keeping the
+    // preparation lease would make the later release wait for it to lapse.
+    let parked_lease = order_lease(&pool, &certificate.id).await;
+    assert!(
+        parked_lease.0.is_none() && parked_lease.1.is_none(),
+        "the preparation pass must drop its lease when it parks the order, found {:?}",
+        parked_lease
+    );
 
     let presentation = service
         .list_certificate_challenges(&context, &certificate.id)
@@ -642,11 +645,16 @@ async fn one_domain_waits_for_its_txt_record_and_issues_after_release() {
         "a repeated release reports nothing left to do"
     );
 
-    // The preparation pass left a lease on the order, and the claim excludes a
-    // live lease so two workers never issue one intent twice. In production the
-    // lapse between publishing a record and the next worker tick is far longer
-    // than one lease; here it is written instead of slept through.
-    expire_order_lease(&pool, &certificate.id).await;
+    // The release must make the order claimable immediately. A parked manual order
+    // has no CA call in flight, so neither the preparation pass nor the release may
+    // leave a live lease behind: the claim predicate skips a leased order, which
+    // used to delay completion by up to the whole 15-minute lease window after the
+    // operator pressed "issue".
+    let (lease_owner, lease_expires_at) = order_lease(&pool, &certificate.id).await;
+    assert!(
+        lease_owner.is_none() && lease_expires_at.is_none(),
+        "the release must clear the order lease, found owner={lease_owner:?} expires={lease_expires_at:?}"
+    );
 
     // 4. The resume pass completes the prepared order.
     let second = service
