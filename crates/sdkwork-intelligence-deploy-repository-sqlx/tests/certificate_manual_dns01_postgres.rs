@@ -351,6 +351,7 @@ fn single_domain_request(domain: &str) -> CreateCertificateRequest {
         auto_renew: true,
         renew_before_days: 30,
         provider_account_id: None,
+        acme_account_id: None,
         challenge_presentation: sdkwork_deploy_contract::ChallengePresentation::Manual,
     }
 }

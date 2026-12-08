@@ -1553,6 +1553,17 @@ pub struct CreateCertificateRequest {
     /// required for an HTTP-01 certificate, which never presents a DNS record.
     #[serde(rename = "providerAccountId", default)]
     pub provider_account_id: Option<String>,
+    /// The CA account the certificate is issued under, chosen by the operator.
+    ///
+    /// Omitting it keeps the caller-scope rule: a caller that may issue as the
+    /// platform gets the tenant's default account, an organization caller gets the
+    /// organization's, and a user gets their own. Naming an id is how the console
+    /// lets an operator pick among the accounts the tenant already registered —
+    /// several staging/production accounts, or a shared one plus their own — and it
+    /// is verified before the certificate row is written: the account must be this
+    /// tenant's, `ACTIVE`, and owned by an owner kind this caller may spend.
+    #[serde(rename = "acmeAccountId", default)]
+    pub acme_account_id: Option<String>,
 }
 
 fn default_certificate_ca_profile() -> String {

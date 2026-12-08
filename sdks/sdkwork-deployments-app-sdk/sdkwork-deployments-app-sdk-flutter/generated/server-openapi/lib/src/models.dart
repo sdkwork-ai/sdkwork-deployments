@@ -6086,6 +6086,7 @@ class CreateCertificateRequest {
   final bool? autoRenew;
   final int? renewBeforeDays;
   final String? providerAccountId;
+  final String? acmeAccountId;
 
   CreateCertificateRequest({
     required this.certName,
@@ -6098,7 +6099,8 @@ class CreateCertificateRequest {
     this.preferredKeyAlgorithm,
     this.autoRenew,
     this.renewBeforeDays,
-    this.providerAccountId
+    this.providerAccountId,
+    this.acmeAccountId
   });
 
   factory CreateCertificateRequest.fromJson(Map<String, dynamic> json) {
@@ -6137,7 +6139,8 @@ class CreateCertificateRequest {
       preferredKeyAlgorithm: json['preferredKeyAlgorithm']?.toString(),
       autoRenew: json['autoRenew'] is bool ? json['autoRenew'] : null,
       renewBeforeDays: json['renewBeforeDays'] is int ? json['renewBeforeDays'] : null,
-      providerAccountId: json['providerAccountId']?.toString()
+      providerAccountId: json['providerAccountId']?.toString(),
+      acmeAccountId: json['acmeAccountId']?.toString()
     );
   }
 
@@ -6154,6 +6157,7 @@ class CreateCertificateRequest {
       'autoRenew': autoRenew,
       'renewBeforeDays': renewBeforeDays,
       'providerAccountId': providerAccountId,
+      'acmeAccountId': acmeAccountId,
     };
   }
 }

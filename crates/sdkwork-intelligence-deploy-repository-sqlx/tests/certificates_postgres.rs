@@ -146,6 +146,7 @@ fn scoped_request(
         // Left unset: resolution then walks past the pin to the zone and the
         // deployment-level configuration, which is the path these tests exercise.
         provider_account_id: None,
+        acme_account_id: None,
         challenge_presentation: Default::default(),
     }
 }
@@ -170,6 +171,7 @@ fn requested_request(
         auto_renew: true,
         renew_before_days: sdkwork_deploy_core::CERTIFICATE_DEFAULT_RENEW_BEFORE_DAYS,
         provider_account_id: None,
+        acme_account_id: None,
         challenge_presentation,
     }
 }

@@ -1881,6 +1881,23 @@ pub trait DeployRepositoryPort:
         ))
     }
 
+    /// One CA account of the tenant, by uuid.
+    ///
+    /// Needed when a request names the account it wants to issue under: the account
+    /// has to be read before the certificate row exists so an unknown, retired, or
+    /// foreign account fails the request instead of being pinned onto a row that no
+    /// order can ever use.
+    async fn retrieve_acme_account(
+        &self,
+        tenant_id: i64,
+        account_id: &str,
+    ) -> DeployServiceResult<AcmeAccountResponse> {
+        let _ = (tenant_id, account_id);
+        Err(DeployServiceError::Internal(
+            "CA account reads are not implemented by this repository".to_owned(),
+        ))
+    }
+
     /// The CA account a certificate request must use, chosen by who is asking.
     ///
     /// Refusing here rather than falling back is the whole point: a user with no account

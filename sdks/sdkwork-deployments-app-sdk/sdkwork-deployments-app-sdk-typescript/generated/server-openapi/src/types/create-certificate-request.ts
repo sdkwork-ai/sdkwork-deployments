@@ -20,4 +20,6 @@ export interface CreateCertificateRequest {
   renewBeforeDays?: number;
   /** Cloud account that presents this certificate's DNS-01 challenges, overriding the zone's pin so one zone can issue through several vendor accounts. Optional: omitting it leaves the certificate deferring to its zone, then to the account center, then to the deployment-level provider configuration, decided when an order runs. */
   providerAccountId?: string;
+  /** 指定签发本证书的 CA 账号（`deploy_acme_account` 的 uuid），即控制台在签发弹窗中选中的账户。 省略时沿用调用者范围规则：持有平台签发能力的调用者使用本租户的默认平台账号， 组织调用者使用该组织的账号，其余调用者使用自己的账号。 指定时必须属于本租户、状态为 `ACTIVE`，且其归属类型（`PLATFORM`/`ORGANIZATION`/`USER`） 对当前调用者可用；否则在写入证书行之前即被拒绝 （`CERTIFICATE_ACME_ACCOUNT_INACTIVE`/`CERTIFICATE_ACME_ACCOUNT_FORBIDDEN`）。 */
+  acmeAccountId?: string;
 }

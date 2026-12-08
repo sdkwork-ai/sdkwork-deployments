@@ -1848,10 +1848,50 @@ impl DeployAppApi for DeployService {
         // Refusing here makes "register your CA account first" enforceable, and the typed
         // error is what the console turns into that instruction.
         let issuance_scope = crate::certificate_issuance_scope::issuance_scope_for_caller(context)?;
-        let issuance_account = self
-            .repository
-            .resolve_issuance_account(tenant_id, issuance_scope, Some(request.ca_profile.as_str()))
-            .await?;
+        // An account the operator picked wins over the scope default, but only after
+        // the ownership check: the console lists every account of the tenant, and
+        // selecting one must not let a caller spend an account it does not own.
+        let issuance_account = match request
+            .acme_account_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+        {
+            Some(account_id) => {
+                let account = self
+                    .repository
+                    .retrieve_acme_account(tenant_id, account_id)
+                    .await?;
+                // The certificate row records `ca_profile`, and the order is sent to
+                // the account's directory. Letting the two disagree would describe a
+                // certificate as staging-signed while the CA that signed it is the
+                // production one, so the pin must belong to the requested authority.
+                if !account
+                    .ca_profile
+                    .trim()
+                    .eq_ignore_ascii_case(request.ca_profile.trim())
+                {
+                    return Err(sdkwork_deploy_contract::DeployServiceError::validation(
+                        format!(
+                            "CERTIFICATE_ACME_ACCOUNT_PROFILE_MISMATCH: CA account {} is \
+                             {}, but the request asks for {}",
+                            account.id, account.ca_profile, request.ca_profile
+                        ),
+                    ));
+                }
+                crate::certificate_issuance_scope::authorize_selected_account(context, &account)?;
+                account
+            }
+            None => {
+                self.repository
+                    .resolve_issuance_account(
+                        tenant_id,
+                        issuance_scope,
+                        Some(request.ca_profile.as_str()),
+                    )
+                    .await?
+            }
+        };
         let certificate = self
             .repository
             .create_certificate(
@@ -2069,10 +2109,7 @@ impl DeployAppApi for DeployService {
         // rate-limit budget. The default account is likewise a platform decision, so a
         // caller without the platform capability cannot create one; it must hold the
         // capability that already governs administration issuance.
-        let may_issue_as_platform = context
-            .permissions
-            .iter()
-            .any(|permission| permission == crate::ISSUE_AS_PLATFORM_PERMISSION);
+        let may_issue_as_platform = context.has_permission(crate::ISSUE_AS_PLATFORM_PERMISSION);
         // Ownership follows the caller's capability when the request does not state it.
         //
         // A caller that may issue as the platform registers the deployment's account; every

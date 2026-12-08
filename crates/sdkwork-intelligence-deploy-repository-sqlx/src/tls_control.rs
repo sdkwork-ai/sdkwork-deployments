@@ -606,7 +606,7 @@ impl DeployRepository {
         })
     }
 
-    async fn retrieve_acme_account_internal_repo(
+    pub(crate) async fn retrieve_acme_account_internal_repo(
         &self,
         tenant_id: i64,
         account_id: &str,
@@ -2892,16 +2892,12 @@ fn parse_optional_id(value: Option<&str>) -> DeployServiceResult<Option<i64>> {
 /// authorities this platform talks to; adding a third is a code change, not data.
 ///
 /// Returns the expected directory, or an error naming the unsupported profile.
-fn expected_directory_for_profile(
-    profile: &str,
-) -> DeployServiceResult<Option<&'static str>> {
+fn expected_directory_for_profile(profile: &str) -> DeployServiceResult<Option<&'static str>> {
     match profile {
-        "LETS_ENCRYPT_PRODUCTION" => {
-            Ok(Some("https://acme-v02.api.letsencrypt.org/directory"))
-        }
-        "LETS_ENCRYPT_STAGING" => {
-            Ok(Some("https://acme-staging-v02.api.letsencrypt.org/directory"))
-        }
+        "LETS_ENCRYPT_PRODUCTION" => Ok(Some("https://acme-v02.api.letsencrypt.org/directory")),
+        "LETS_ENCRYPT_STAGING" => Ok(Some(
+            "https://acme-staging-v02.api.letsencrypt.org/directory",
+        )),
         // Any other profile names a custom authority: an internal PKI, an enterprise CA, a
         // controlled test CA. Its directory is whatever the operator registered, so there
         // is no canonical value to compare against.
@@ -2967,7 +2963,10 @@ mod profile_directory_tests {
     /// an internal PKI or a controlled test CA.
     #[test]
     fn a_custom_profile_has_no_canonical_directory() {
-        assert_eq!(expected_directory_for_profile("SOME_OTHER_CA").unwrap(), None);
+        assert_eq!(
+            expected_directory_for_profile("SOME_OTHER_CA").unwrap(),
+            None
+        );
     }
 
     /// Comparison ignores a trailing slash and letter case, so a correct directory

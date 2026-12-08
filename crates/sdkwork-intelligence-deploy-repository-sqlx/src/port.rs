@@ -1757,6 +1757,15 @@ impl DeployRepositoryPort for DeployRepository {
         self.create_acme_account_repo(tenant_id, request).await
     }
 
+    async fn retrieve_acme_account(
+        &self,
+        tenant_id: i64,
+        account_id: &str,
+    ) -> DeployServiceResult<AcmeAccountResponse> {
+        self.retrieve_acme_account_internal_repo(tenant_id, account_id)
+            .await
+    }
+
     async fn resolve_issuance_account(
         &self,
         tenant_id: i64,
