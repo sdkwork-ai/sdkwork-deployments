@@ -786,6 +786,87 @@ impl DeployRepository {
             .begin()
             .await
             .map_err(|error| store_error("begin certificate order", error))?;
+
+        // One live order per identifier set and CA account.
+        //
+        // ACME reuses a pending order for the same account and identifier set: a
+        // second local order then points at the *first* order's URL, and the two
+        // race to finalize it — one succeeds and the other times out. That is not
+        // a CA quirk to absorb; it means the control plane opened an order it
+        // cannot complete. The advisory lock serializes concurrent opens for the
+        // same set, and the query below refuses the duplicate before the CA is
+        // ever called.
+        let identifier_hostnames: Vec<String> = sqlx::query_scalar(
+            "SELECT hostname_ascii
+               FROM deploy_certificate_identifier
+              WHERE certificate_id = $1
+              ORDER BY hostname_ascii",
+        )
+        .bind(certificate_internal_id)
+        .fetch_all(&mut *transaction)
+        .await
+        .map_err(|error| store_error("read certificate identifiers for order guard", error))?;
+        let identifier_digest = sha256_hex(&identifier_hostnames.join("\n"));
+        sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
+            .bind(format!(
+                "{tenant_id}:{account_internal_id}:{identifier_digest}"
+            ))
+            .execute(&mut *transaction)
+            .await
+            .map_err(|error| store_error("lock certificate order identifier set", error))?;
+        let conflicting_order: Option<(String, String)> = sqlx::query(
+            "SELECT o.uuid, c.uuid AS certificate_uuid
+               FROM deploy_certificate_order o
+               JOIN deploy_certificate c ON c.id = o.certificate_id
+              WHERE o.tenant_id = $1
+                AND o.acme_account_id = $2
+                AND o.status NOT IN ('VERSION_STORED', 'FAILED', 'CANCELLED')
+                AND (
+                     o.certificate_id = $3
+                     OR (
+                          (SELECT COUNT(*) FROM deploy_certificate_identifier i
+                            WHERE i.certificate_id = c.id)
+                          =
+                          (SELECT COUNT(*) FROM deploy_certificate_identifier i
+                            WHERE i.certificate_id = $3)
+                          AND NOT EXISTS (
+                               SELECT 1
+                                 FROM deploy_certificate_identifier mine
+                                WHERE mine.certificate_id = $3
+                                  AND NOT EXISTS (
+                                       SELECT 1
+                                         FROM deploy_certificate_identifier theirs
+                                        WHERE theirs.certificate_id = c.id
+                                          AND theirs.hostname_ascii = mine.hostname_ascii
+                                  )
+                          )
+                     )
+                )
+              ORDER BY o.created_at DESC
+              LIMIT 1",
+        )
+        .bind(tenant_id)
+        .bind(account_internal_id)
+        .bind(certificate_internal_id)
+        .fetch_optional(&mut *transaction)
+        .await
+        .map_err(|error| store_error("check for a live certificate order", error))?
+        .map(|row| {
+            Ok::<_, sqlx::Error>((
+                row.try_get::<String, _>("uuid")?,
+                row.try_get::<String, _>("certificate_uuid")?,
+            ))
+        })
+        .transpose()
+        .map_err(|error| store_error("read live certificate order", error))?;
+        if let Some((conflicting_order_uuid, conflicting_certificate_uuid)) = conflicting_order {
+            return Err(DeployServiceError::conflict(format!(
+                "CERTIFICATE_ORDER_IN_PROGRESS: order {conflicting_order_uuid} for certificate \
+                 {conflicting_certificate_uuid} already covers these names on this account; finish \
+                 or cancel it before opening another"
+            )));
+        }
+
         let order_id = next_id(self.id_generator())?;
         let order_uuid = new_uuid();
         let now = now_rfc3339();

@@ -37,7 +37,7 @@ use sdkwork_deploy_certificate_material::{FileKeyProvider, MaterialKind};
 use sdkwork_deploy_contract::{
     CertificateChallengePresentationList, CertificateScope, CreateCertificateRequest, DeployAppApi,
     DeployAppRequestContext, DeployCredentialKind, DeployServiceError, DeployServiceResult,
-    ValidationMethod,
+    RequestCertificateOrderRequest, ValidationMethod,
 };
 use sdkwork_deploy_drive_port::MemoryDeployDrivePort;
 use sdkwork_intelligence_deploy_repository_sqlx::DeployRepository;
@@ -791,6 +791,82 @@ async fn one_domain_waits_for_its_txt_record_and_issues_after_release() {
         "the sealed material set must be complete, found {}",
         settled[0].2
     );
+}
+
+/// Two certificates for the same names must not open two live orders.
+///
+/// ACME reuses a pending order for the same account and identifier set, so both
+/// local orders would point at one CA order and only one of them could finalize
+/// it — the observed shape of "timed out waiting for an order update".
+#[tokio::test]
+#[ignore = "requires SDKWORK_DATABASE_TEST_POSTGRES_URL"]
+async fn a_second_live_order_for_the_same_names_is_refused() {
+    let ca = Arc::new(ScriptedCa::new(vec![DOMAIN.to_owned()]));
+    let inspector = Arc::new(ScriptedInspector::hidden());
+    let (service, repository, _pool) = fresh_service(ca, inspector).await;
+    let context = console_context();
+
+    let first = service
+        .create_certificate(&context, "order-guard-first", &single_domain_request(DOMAIN))
+        .await
+        .expect("first certificate");
+    let second = service
+        .create_certificate(&context, "order-guard-second", &single_domain_request(DOMAIN))
+        .await
+        .expect("second certificate");
+
+    repository
+        .request_certificate_order(
+            TENANT_ID,
+            &RequestCertificateOrderRequest {
+                certificate_id: first.id.clone(),
+                idempotency_key: "order-guard-first".to_owned(),
+                challenge_type: None,
+            },
+        )
+        .await
+        .expect("first order");
+
+    let refused = repository
+        .request_certificate_order(
+            TENANT_ID,
+            &RequestCertificateOrderRequest {
+                certificate_id: second.id.clone(),
+                idempotency_key: "order-guard-second".to_owned(),
+                challenge_type: None,
+            },
+        )
+        .await;
+    match refused {
+        Err(DeployServiceError::Conflict(detail)) => {
+            assert!(
+                detail.contains("CERTIFICATE_ORDER_IN_PROGRESS"),
+                "the refusal must name the live order: {detail}"
+            );
+        }
+        other => panic!("a duplicate identifier set must be refused, got {other:?}"),
+    }
+
+    // A different set of names is not blocked by the guard.
+    let other = service
+        .create_certificate(
+            &context,
+            "order-guard-other",
+            &single_domain_request("other.example"),
+        )
+        .await
+        .expect("other certificate");
+    repository
+        .request_certificate_order(
+            TENANT_ID,
+            &RequestCertificateOrderRequest {
+                certificate_id: other.id.clone(),
+                idempotency_key: "order-guard-other".to_owned(),
+                challenge_type: None,
+            },
+        )
+        .await
+        .expect("a different identifier set still opens");
 }
 
 /// A cached CA authorization needs no TXT: the order must not park on one.
