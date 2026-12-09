@@ -33,7 +33,9 @@
 use async_trait::async_trait;
 use sdkwork_deploy_contract::{DeployServiceError, DeployServiceResult};
 use sdkwork_drive_object_runtime::{DriveObjectStoreRuntime, ProviderAccessIntent};
-use sdkwork_drive_storage_contract::{DriveObjectLocator, PutObjectRequest};
+use sdkwork_drive_storage_contract::{
+    DriveObjectLocator, PutObjectFromPathRequest, PutObjectRequest,
+};
 use sdkwork_drive_workspace_service::application::node_service::{
     CreateNodeCommand, DriveNodeService,
 };
@@ -61,6 +63,7 @@ use crate::{
     ArchivedCertificateState, ArchivedCertificateVersion, CertificateArchiveScope,
     CertificateArchiveStore, StoreCertificateState, StoreCertificateVersionArchive,
 };
+use crate::staging::{ArchiveStaging, DEFAULT_STALE_AFTER};
 
 /// The Drive space type a tenant's certificate library uses.
 const CERTIFICATE_SPACE_TYPE: &str = "certificate";
@@ -308,6 +311,21 @@ impl InProcessCertificateArchiveStore {
         folder_node_id: &str,
         file: &crate::bundle_policy::ArchiveFileContent,
     ) -> DeployServiceResult<String> {
+        // Spool the file first: the object store then reads it from disk, the
+        // worker keeps no second copy while the write is in flight, and a crash
+        // leaves an auditable file the sweeper removes. Dropping the guard after
+        // the write deletes it on every path, including errors.
+        let staging = ArchiveStaging::from_env().map_err(|error| {
+            DeployServiceError::Internal(format!(
+                "certificate archive staging directory is unavailable: {error}"
+            ))
+        })?;
+        let staged = staging.stage(&file.file_name, &file.content).map_err(|error| {
+            DeployServiceError::Internal(format!(
+                "spool certificate archive file {} failed: {error}",
+                file.file_name
+            ))
+        })?;
         let checksum = sha256_hex(&file.content);
         let content_length = i64::try_from(file.content.len()).map_err(|_| {
             DeployServiceError::validation("certificate file is too large to archive")
@@ -383,11 +401,11 @@ impl InProcessCertificateArchiveStore {
                 ))
             })?;
         store
-            .put_object(PutObjectRequest {
+            .put_object_from_path(PutObjectFromPathRequest {
                 locator: DriveObjectLocator { bucket, object_key },
                 content_type: Some(file.media_type.clone()),
                 metadata: Default::default(),
-                body: file.content.clone(),
+                source_path: staged.path().to_path_buf(),
                 checksum_sha256_hex: Some(checksum.clone()),
             })
             .await
@@ -396,6 +414,7 @@ impl InProcessCertificateArchiveStore {
                     "write certificate archive object failed: {error}"
                 ))
             })?;
+        drop(staged);
         service
             .mark_part_uploaded(MarkUploaderPartUploadedCommand {
                 id: format!("part-{}-1", prepared.id),
@@ -442,6 +461,12 @@ impl CertificateArchiveStore for InProcessCertificateArchiveStore {
             return Err(DeployServiceError::validation(
                 crate::bundle_policy::private_key_refusal_detail(),
             ));
+        }
+        // Crash recovery: a process that died mid-upload left a staged file its
+        // Drop could not run for. Clearing aged leftovers here keeps the staging
+        // directory bounded without a separate maintenance job.
+        if let Ok(staging) = ArchiveStaging::from_env() {
+            let _ = staging.sweep_stale(DEFAULT_STALE_AFTER);
         }
         let CertificateArchiveScope { tenant_id } = request.scope;
         let tenant = tenant_id.to_string();

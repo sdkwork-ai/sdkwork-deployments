@@ -34,6 +34,7 @@ pub mod layout;
 pub mod memory;
 pub mod retry;
 pub mod selection;
+pub mod staging;
 
 use async_trait::async_trait;
 use sdkwork_deploy_certificate_material::CertificateFacts;
@@ -49,6 +50,7 @@ pub use retry::{
     ArchiveRetryDecision, ArchiveRetryPolicy, RetryPolicyError, DEFAULT_MAX_ATTEMPTS,
     RETRY_BACKOFF_SECONDS,
 };
+pub use staging::{ArchiveStaging, StagedArchiveFile, DEFAULT_STALE_AFTER, STAGING_DIR_ENV};
 pub use selection::{
     certificate_archive_config_from_env, certificate_archive_store_from_env,
     certificate_archive_store_from_selection, select_certificate_archive, CertificateArchiveConfig,
