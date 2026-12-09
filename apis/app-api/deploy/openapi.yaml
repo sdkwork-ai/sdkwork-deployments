@@ -12610,6 +12610,13 @@ components:
             help. `NO_ACME_ACCOUNT` means the tenant has no active CA account, so no
             order can be opened; `NO_ORDER` means the certificate carries no order at
             all. Absent means the order simply has not been prepared yet.
+        error:
+          type: string
+          description: >-
+            The last failure code recorded on the order (or its challenge), when
+            there is one. It lets the console tell "preparing" apart from "the CA
+            or the control plane rejected this order" instead of showing an empty
+            panel.
         items:
           type: array
           items:

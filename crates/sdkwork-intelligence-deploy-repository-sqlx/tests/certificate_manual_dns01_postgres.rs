@@ -117,6 +117,9 @@ struct ScriptedCa {
     /// Hostnames the completion reports as issued; set by the test so a mismatch
     /// between the plan and the issued names is what earlier tests prove.
     issued_hostnames: Vec<String>,
+    /// When set, every authorization is already valid at the CA (cached), so the
+    /// prepare pass returns no challenge to present.
+    all_already_valid: bool,
 }
 
 impl ScriptedCa {
@@ -125,6 +128,14 @@ impl ScriptedCa {
             prepared: Mutex::new(Vec::new()),
             completed: Mutex::new(Vec::new()),
             issued_hostnames,
+            all_already_valid: false,
+        }
+    }
+
+    fn already_valid(issued_hostnames: Vec<String>) -> Self {
+        Self {
+            all_already_valid: true,
+            ..Self::new(issued_hostnames)
         }
     }
 
@@ -163,6 +174,15 @@ impl CertificateIssuancePort for ScriptedCa {
             .lock()
             .expect("prepared lock")
             .push(request.hostnames.clone());
+        if self.all_already_valid {
+            // Lets Encrypt caches a completed authorization for up to 30 days: a
+            // second order for the same name returns no challenge at all.
+            return Ok(PreparedCertificateOrder {
+                order_url: "https://ca.invalid/acme/order/scripted-cached".to_owned(),
+                challenges: Vec::new(),
+                already_valid: request.hostnames.clone(),
+            });
+        }
         let mut challenges = Vec::with_capacity(request.hostnames.len());
         for identifier in &request.hostnames {
             let digest = key_authorization_digest(&format!(
@@ -773,6 +793,63 @@ async fn one_domain_waits_for_its_txt_record_and_issues_after_release() {
     );
 }
 
+/// A cached CA authorization needs no TXT: the order must not park on one.
+#[tokio::test]
+#[ignore = "requires SDKWORK_DATABASE_TEST_POSTGRES_URL"]
+async fn a_cached_authorization_completes_without_a_txt_presentation() {
+    let ca = Arc::new(ScriptedCa::already_valid(vec![DOMAIN.to_owned()]));
+    let inspector = Arc::new(ScriptedInspector::hidden());
+    let (service, _repository, pool) = fresh_service(ca.clone(), inspector).await;
+    let context = console_context();
+    let certificate = service
+        .create_certificate(
+            &context,
+            "cached-authorization",
+            &single_domain_request(DOMAIN),
+        )
+        .await
+        .expect("create");
+
+    let first = service
+        .process_due_certificate_orders(WORKER_ID, 5, 900)
+        .await
+        .expect("prepare");
+    assert_eq!(first.claimed, 1);
+
+    // The prepare pass released the order itself: there is nothing for the
+    // operator to publish, so parking it would wait forever.
+    let ready_at: Option<String> = sqlx::query_scalar(
+        "SELECT o.presentation_ready_at::text
+           FROM deploy_certificate_order o
+           JOIN deploy_certificate c ON c.id = o.certificate_id
+          WHERE c.uuid = $1",
+    )
+    .bind(&certificate.id)
+    .fetch_one(&pool)
+    .await
+    .expect("read the order");
+    assert!(
+        ready_at.is_some(),
+        "a cached authorization must release the order, not park it"
+    );
+    let presentation = service
+        .list_certificate_challenges(&context, &certificate.id)
+        .await
+        .expect("presentation");
+    assert!(presentation.presentation_released);
+    assert!(
+        presentation.items.iter().all(|item| item.record_name.is_none()),
+        "no TXT value exists for an already-valid authorization"
+    );
+
+    let second = service
+        .process_due_certificate_orders(WORKER_ID, 5, 900)
+        .await
+        .expect("complete");
+    assert_eq!(second.stored, 1);
+    assert_eq!(ca.completed_orders().len(), 1);
+}
+
 /// A wildcard request publishes one TXT value: the apex is a separate name.
 #[tokio::test]
 #[ignore = "requires SDKWORK_DATABASE_TEST_POSTGRES_URL"]
@@ -1134,6 +1211,7 @@ fn dns_configuration_is_derivable_without_a_ca() {
         presentation_mode: "MANUAL".to_owned(),
         presentation_released: false,
         pending_reason: None,
+        error: None,
         items: vec![
             sdkwork_deploy_contract::CertificateChallengePresentationResponse {
                 identifier: DOMAIN.to_owned(),

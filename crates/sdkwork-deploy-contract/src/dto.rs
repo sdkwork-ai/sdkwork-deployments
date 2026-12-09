@@ -1008,6 +1008,13 @@ pub struct CertificateChallengePresentationList {
     /// what made a missing CA account look like a slow worker.
     #[serde(rename = "pendingReason", skip_serializing_if = "Option::is_none")]
     pub pending_reason: Option<String>,
+    /// The last failure recorded for the order or challenge, when there is one.
+    ///
+    /// A parked order whose preparation failed used to look identical to one that
+    /// is merely slow: both returned identifiers with no record. Echoing the
+    /// code lets the console say what happened instead of showing an empty panel.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
     pub items: Vec<CertificateChallengePresentationResponse>,
 }
 

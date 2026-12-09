@@ -716,11 +716,25 @@ impl DeployService {
                 )
                 .await?;
         }
+        // A cached authorization is the one case with nothing to present: the CA
+        // already considers every identifier valid, so no TXT record exists and no
+        // operator action can produce one. Parking the order in
+        // `CHALLENGE_PRESENTING` left the console waiting on an empty panel
+        // forever; releasing it here lets the completion pass finalize on its next
+        // claim.
+        let auto_released = prepared.challenges.is_empty();
+        if auto_released {
+            let ready_at = Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true);
+            self.repository
+                .mark_order_presentation_ready(claim.tenant_id, &claim.order_uuid, &ready_at)
+                .await?;
+        }
         tracing::info!(
             certificate = %claim.certificate_uuid,
             order = %claim.order_uuid,
             records = prepared.challenges.len(),
             already_valid = prepared.already_valid.len(),
+            auto_released,
             "manual certificate order prepared; awaiting operator presentation"
         );
         // The order is parked on a human now, not on a CA call. Keeping the claim

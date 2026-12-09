@@ -6340,12 +6340,14 @@ class CertificateChallengePresentationList {
   final String presentationMode;
   final bool presentationReleased;
   final String? pendingReason;
+  final String? error;
   final List<CertificateChallengePresentationResponse> items;
 
   CertificateChallengePresentationList({
     required this.presentationMode,
     required this.presentationReleased,
     this.pendingReason,
+    this.error,
     required this.items
   });
 
@@ -6366,6 +6368,7 @@ class CertificateChallengePresentationList {
         return value;
       })(),
       pendingReason: json['pendingReason']?.toString(),
+      error: json['error']?.toString(),
       items: (() {
         final list = _sdkworkAsList(json['items']);
         if (list == null) {
@@ -6387,6 +6390,7 @@ class CertificateChallengePresentationList {
       'presentationMode': presentationMode,
       'presentationReleased': presentationReleased,
       'pendingReason': pendingReason,
+      'error': error,
       'items': items.map((item) => item.toJson()).toList(),
     };
   }

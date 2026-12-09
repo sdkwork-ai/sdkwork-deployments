@@ -1488,6 +1488,8 @@ impl DeployRepository {
                     ch.presentation_record_value,
                     ch.presentation_expires_at,
                     ch.status,
+                    o.last_error_code AS order_error,
+                    ch.last_error_code AS challenge_error,
                     c.presentation_mode AS certificate_presentation_mode
                FROM deploy_certificate_order o
                JOIN deploy_certificate c ON c.id = o.certificate_id
@@ -1544,6 +1546,14 @@ impl DeployRepository {
                 .try_get("presentation_mode")
                 .unwrap_or_else(|_| "MANAGED".to_owned());
             list.presentation_released = row.try_get("released").unwrap_or(false);
+            // The order's failure is the authoritative one; a challenge failure is
+            // the detail when the order itself has not failed yet.
+            if list.error.is_none() {
+                let order_error: Option<String> = row.try_get("order_error").unwrap_or(None);
+                let challenge_error: Option<String> =
+                    row.try_get("challenge_error").unwrap_or(None);
+                list.error = order_error.or(challenge_error);
+            }
             let identifier: Option<String> = row.try_get("identifier").ok();
             let Some(identifier) = identifier else {
                 // A challenge row without its identifier cannot be presented; the
