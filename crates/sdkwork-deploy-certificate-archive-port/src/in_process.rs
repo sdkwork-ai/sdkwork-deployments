@@ -33,9 +33,7 @@
 use async_trait::async_trait;
 use sdkwork_deploy_contract::{DeployServiceError, DeployServiceResult};
 use sdkwork_drive_object_runtime::{DriveObjectStoreRuntime, ProviderAccessIntent};
-use sdkwork_drive_storage_contract::{
-    DriveObjectLocator, PutObjectFromPathRequest, PutObjectRequest,
-};
+use sdkwork_drive_storage_contract::{DriveObjectLocator, PutObjectFromPathRequest};
 use sdkwork_drive_workspace_service::application::node_service::{
     CreateNodeCommand, DriveNodeService,
 };
