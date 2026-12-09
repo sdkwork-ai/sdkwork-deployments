@@ -261,22 +261,28 @@ fn scripted_material(hostnames: &[String]) -> IssuedCertificateMaterial {
 #[derive(Default)]
 struct ScriptedInspector {
     asked: Mutex<Vec<(String, Vec<String>)>>,
-    visible: bool,
+    visible: Mutex<bool>,
 }
 
 impl ScriptedInspector {
     fn visible() -> Self {
         Self {
             asked: Mutex::new(Vec::new()),
-            visible: true,
+            visible: Mutex::new(true),
         }
     }
 
     fn hidden() -> Self {
         Self {
             asked: Mutex::new(Vec::new()),
-            visible: false,
+            visible: Mutex::new(false),
         }
+    }
+
+    /// Publishes or withdraws the record while the service keeps running, which
+    /// is what an operator's DNS propagation looks like to the control plane.
+    fn set_visible(&self, visible: bool) {
+        *self.visible.lock().expect("inspector lock") = visible;
     }
 
     fn questions(&self) -> Vec<(String, Vec<String>)> {
@@ -295,11 +301,12 @@ impl CertificatePresentationInspectorPort for ScriptedInspector {
             .lock()
             .expect("inspector lock")
             .push((record_name.to_owned(), expected.to_vec()));
+        let visible = *self.visible.lock().expect("inspector lock");
         Ok(PresentationReport {
-            visible: self.visible,
+            visible,
             reports: vec![PresentationResolverReport {
                 resolver: "scripted-resolver".to_owned(),
-                observed: if self.visible {
+                observed: if visible {
                     expected.to_vec()
                 } else {
                     Vec::new()
@@ -763,6 +770,106 @@ async fn one_domain_waits_for_its_txt_record_and_issues_after_release() {
         settled[0].2 >= MaterialKind::ALL.len() as i64,
         "the sealed material set must be complete, found {}",
         settled[0].2
+    );
+}
+
+/// The operator's "check DNS" command reports visibility and releases nothing.
+#[tokio::test]
+#[ignore = "requires SDKWORK_DATABASE_TEST_POSTGRES_URL"]
+async fn checking_dns_reports_visibility_without_releasing_the_order() {
+    let ca = Arc::new(ScriptedCa::new(vec![DOMAIN.to_owned()]));
+    let inspector = Arc::new(ScriptedInspector::hidden());
+    let (service, _repository, pool) = fresh_service(ca.clone(), inspector.clone()).await;
+    let context = console_context();
+
+    let certificate = service
+        .create_certificate(
+            &context,
+            "manual-dns01-check",
+            &single_domain_request(DOMAIN),
+        )
+        .await
+        .expect("create");
+    let first = service
+        .process_due_certificate_orders(WORKER_ID, 5, 900)
+        .await
+        .expect("prepare");
+    assert_eq!(first.claimed, 1);
+
+    // Not published yet: the check says so and the order stays parked.
+    let hidden = service
+        .check_certificate_challenge(&context, &certificate.id)
+        .await
+        .expect("check a hidden record");
+    assert!(!hidden.all_visible);
+    assert_eq!(hidden.items.len(), 1);
+    assert_eq!(
+        hidden.items[0].record_name,
+        format!("_acme-challenge.{DOMAIN}")
+    );
+    assert_eq!(hidden.items[0].record_type, "TXT");
+    assert!(!hidden.items[0].visible);
+    assert!(hidden.items[0].resolvers.len() == 1);
+    assert_eq!(hidden.items[0].resolvers[0].resolver, "scripted-resolver");
+    assert!(hidden.items[0].resolvers[0].observed.is_empty());
+    let ready_at: Option<String> = sqlx::query_scalar(
+        "SELECT o.presentation_ready_at::text
+           FROM deploy_certificate_order o
+           JOIN deploy_certificate c ON c.id = o.certificate_id
+          WHERE c.uuid = $1",
+    )
+    .bind(&certificate.id)
+    .fetch_one(&pool)
+    .await
+    .expect("read the order");
+    assert!(
+        ready_at.is_none(),
+        "a read-only check must never release the order"
+    );
+    assert_eq!(ca.prepared_count(), 1);
+
+    // Published: the same command now sees the exact value, still without releasing.
+    inspector.set_visible(true);
+    let visible = service
+        .check_certificate_challenge(&context, &certificate.id)
+        .await
+        .expect("check a published record");
+    assert!(visible.all_visible);
+    assert!(visible.items[0].visible);
+    assert_eq!(
+        visible.items[0].resolvers[0].observed,
+        vec![visible.items[0].record_value.clone()]
+    );
+    let ready_at: Option<String> = sqlx::query_scalar(
+        "SELECT o.presentation_ready_at::text
+           FROM deploy_certificate_order o
+           JOIN deploy_certificate c ON c.id = o.certificate_id
+          WHERE c.uuid = $1",
+    )
+    .bind(&certificate.id)
+    .fetch_one(&pool)
+    .await
+    .expect("read the order");
+    assert!(
+        ready_at.is_none(),
+        "checking a visible record still does not release it"
+    );
+
+    // Only the release command starts validation; completion follows as before.
+    let released = service
+        .verify_certificate_challenge(&context, &certificate.id)
+        .await
+        .expect("release");
+    assert!(released.accepted);
+    let second = service
+        .process_due_certificate_orders(WORKER_ID, 5, 900)
+        .await
+        .expect("complete");
+    assert_eq!(second.stored, 1);
+    assert_eq!(
+        inspector.questions().len(),
+        3,
+        "two checks and one release each ask DNS exactly once"
     );
 }
 

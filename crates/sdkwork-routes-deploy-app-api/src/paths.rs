@@ -109,6 +109,9 @@ pub const CERTIFICATE_CHALLENGES: &str = "/app/v3/api/certificates/{certificateI
 /// Releases a parked manual presentation so the worker validates it.
 pub const CERTIFICATE_CHALLENGE_VERIFY: &str =
     "/app/v3/api/certificates/{certificateId}/challenge/verify";
+/// Reports whether the manual TXT values are visible, without releasing them.
+pub const CERTIFICATE_CHALLENGE_CHECK: &str =
+    "/app/v3/api/certificates/{certificateId}/challenge/check";
 pub const CERTIFICATE_RENEWALS: &str = "/app/v3/api/certificates/{certificateId}/renewals";
 pub const CERTIFICATE_ARCHIVE_RETRY: &str =
     "/app/v3/api/certificates/{certificateId}/archive/retry";

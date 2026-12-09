@@ -171,6 +171,10 @@ pub fn build_certificate_management_router() -> Router<AppState> {
             paths::CERTIFICATE_CHALLENGE_VERIFY,
             post(verify_certificate_challenge),
         )
+        .route(
+            paths::CERTIFICATE_CHALLENGE_CHECK,
+            post(check_certificate_challenge),
+        )
         .route(paths::CERTIFICATE_RENEWALS, get(list_certificate_renewals))
         .route(
             paths::CERTIFICATE_ARCHIVE_RETRY,
@@ -1439,6 +1443,30 @@ async fn verify_certificate_challenge(
             let item = state
                 .api
                 .verify_certificate_challenge(&context, &certificate_id)
+                .await?;
+            ok_json(envelope::resource(item))
+        }
+        .await,
+    )
+}
+
+/// Reports whether the operator's TXT values are visible, without releasing.
+///
+/// Read-only: it records nothing and never asks the CA to validate, so the
+/// console can offer a "check DNS" action that costs no validation allowance.
+async fn check_certificate_challenge(
+    ctx: WebRequestContext,
+    State(state): State<AppState>,
+    context: Option<Extension<DeployAppRequestContext>>,
+    Path(certificate_id): Path<String>,
+) -> Response {
+    finish_api_json(
+        &ctx,
+        async {
+            let context = require_app_context(context)?;
+            let item = state
+                .api
+                .check_certificate_challenge(&context, &certificate_id)
                 .await?;
             ok_json(envelope::resource(item))
         }

@@ -269,6 +269,12 @@ const HTTP_ROUTES: &[HttpRoute] = &[
     ).with_required_permission("deploy.certificates.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Post,
+        "/app/v3/api/certificates/{certificateId}/challenge/check",
+        "certificate",
+        "certificates.challenge.check",
+    ).with_required_permission("deploy.certificates.read"),
+    HttpRoute::dual_token(
+        HttpMethod::Post,
         "/app/v3/api/certificates/{certificateId}/archive/retry",
         "certificate",
         "certificates.archive.retry",

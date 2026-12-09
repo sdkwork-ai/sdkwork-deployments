@@ -1,7 +1,7 @@
 import { appApiPath } from './paths';
 import type { ApiRequestOptions, HttpClient } from '../http/client';
 
-import type { AcmeAccountEnvironment, AcmeAccountResponse, CertificateActivationResponse, CertificateArchiveRetryResult, CertificateArtifactResponse, CertificateChallengePresentationList, CertificateChallengeReleaseResult, CertificateRenewalResponse, CertificateResponse, CreateAcmeAccountRequest, CreateCertificateRequest, PageInfo, RebindCertificateAccountRequest, RevokeCertificateRequest, UpdateAcmeAccountRequest, UpdateCertificateActivationRequest, UpdateCertificateRequest } from '../types';
+import type { AcmeAccountEnvironment, AcmeAccountResponse, CertificateActivationResponse, CertificateArchiveRetryResult, CertificateArtifactResponse, CertificateChallengeCheckResponse, CertificateChallengePresentationList, CertificateChallengeReleaseResult, CertificateRenewalResponse, CertificateResponse, CreateAcmeAccountRequest, CreateCertificateRequest, PageInfo, RebindCertificateAccountRequest, RevokeCertificateRequest, UpdateAcmeAccountRequest, UpdateCertificateActivationRequest, UpdateCertificateRequest } from '../types';
 
 
 export interface CertificateArchiveRetryParams {
@@ -54,6 +54,11 @@ export class CertificateChallengesApi {
       {}
     );
     return this.client.request<CertificateChallengeReleaseResult>(appApiPath(`/certificates/${serializePathParameter(certificateId, { name: 'certificateId', style: 'simple', explode: false })}/challenge/verify`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'POST' as any, ...(requestHeaders !== undefined ? { headers: requestHeaders } : {}), sdkworkUnwrapKind: 'item' });
+  }
+
+/** 校验人工 DNS-01 记录是否生效（只读） */
+  async check(certificateId: string, requestOptions?: ApiRequestOptions): Promise<CertificateChallengeCheckResponse> {
+    return this.client.request<CertificateChallengeCheckResponse>(appApiPath(`/certificates/${serializePathParameter(certificateId, { name: 'certificateId', style: 'simple', explode: false })}/challenge/check`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'POST' as any, sdkworkUnwrapKind: 'item' });
   }
 }
 

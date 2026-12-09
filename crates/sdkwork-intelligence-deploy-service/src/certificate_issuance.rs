@@ -28,11 +28,12 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use chrono::{SecondsFormat, Utc};
 use sdkwork_deploy_contract::{
-    CertificateMaterialPayload, CertificateScope, DeployServiceError, DeployServiceResult,
-    ValidationMethod, CHALLENGE_TYPE_DNS_01, CHALLENGE_TYPE_HTTP_01, ORDER_ERROR_CONFLICT,
-    ORDER_ERROR_DATABASE_UNAVAILABLE, ORDER_ERROR_FORBIDDEN, ORDER_ERROR_INTERNAL,
-    ORDER_ERROR_NOT_FOUND, ORDER_ERROR_QUOTA_EXCEEDED, ORDER_ERROR_VALIDATION_FAILED,
-    ORDER_STATUS_ACCOUNT_READY, ORDER_STATUS_CHALLENGE_PRESENTING,
+    CertificateChallengeCheckItem, CertificateChallengeCheckResolver,
+    CertificateChallengeCheckResponse, CertificateMaterialPayload, CertificateScope,
+    DeployServiceError, DeployServiceResult, ValidationMethod, CHALLENGE_TYPE_DNS_01,
+    CHALLENGE_TYPE_HTTP_01, ORDER_ERROR_CONFLICT, ORDER_ERROR_DATABASE_UNAVAILABLE,
+    ORDER_ERROR_FORBIDDEN, ORDER_ERROR_INTERNAL, ORDER_ERROR_NOT_FOUND, ORDER_ERROR_QUOTA_EXCEEDED,
+    ORDER_ERROR_VALIDATION_FAILED, ORDER_STATUS_ACCOUNT_READY, ORDER_STATUS_CHALLENGE_PRESENTING,
     ORDER_STATUS_CHALLENGE_VALIDATING, ORDER_STATUS_ORDER_PENDING, ORDER_STATUS_REQUESTED,
 };
 use sdkwork_webserver_acme_service::{Dns01Presenter, IssuedCertificateMaterial};
@@ -452,6 +453,77 @@ impl DeployService {
             .clear_released_manual_order_lease(tenant_id, certificate_id)
             .await?;
         Ok(released)
+    }
+
+    /// Reports what the platform's DNS self-check currently sees, without
+    /// releasing the order.
+    ///
+    /// Releasing is the act that asks the CA to validate, and a failed validation
+    /// spends one of its allowances. Giving the operator a read-only check means
+    /// they can press it as often as DNS needs, and the release command still runs
+    /// the same check itself before it records anything.
+    pub async fn check_manual_presentation(
+        &self,
+        tenant_id: i64,
+        certificate_id: &str,
+    ) -> DeployServiceResult<CertificateChallengeCheckResponse> {
+        let inspector = self
+            .certificate_presentation_inspector
+            .as_ref()
+            .ok_or_else(|| {
+                DeployServiceError::Internal(
+                    "manual certificate verification requires a DNS presentation inspector"
+                        .to_owned(),
+                )
+            })?;
+        let presentations = self
+            .repository
+            .list_certificate_presentations(tenant_id, certificate_id)
+            .await?;
+        if presentations.items.is_empty() {
+            return Err(DeployServiceError::conflict(
+                "CERTIFICATE_DNS_CHALLENGE_NOT_READY: no TXT records have been prepared".to_owned(),
+            ));
+        }
+        let mut items = Vec::with_capacity(presentations.items.len());
+        let mut all_visible = true;
+        for item in &presentations.items {
+            let (Some(record_name), Some(record_value)) =
+                (item.record_name.as_deref(), item.record_value.as_deref())
+            else {
+                return Err(DeployServiceError::conflict(
+                    "CERTIFICATE_DNS_CHALLENGE_NOT_READY: a TXT presentation is incomplete"
+                        .to_owned(),
+                ));
+            };
+            let report = inspector
+                .inspect_dns_txt(record_name, &[record_value.to_owned()])
+                .await?;
+            if !report.visible {
+                all_visible = false;
+            }
+            items.push(CertificateChallengeCheckItem {
+                identifier: item.identifier.clone(),
+                record_name: record_name.to_owned(),
+                record_type: sdkwork_deploy_contract::DNS01_RECORD_TYPE.to_owned(),
+                record_value: record_value.to_owned(),
+                visible: report.visible,
+                resolvers: report
+                    .reports
+                    .into_iter()
+                    .map(|report| CertificateChallengeCheckResolver {
+                        resolver: report.resolver,
+                        observed: report.observed,
+                        error: report.error,
+                    })
+                    .collect(),
+            });
+        }
+        Ok(CertificateChallengeCheckResponse {
+            checked_at: Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true),
+            all_visible,
+            items,
+        })
     }
 
     /// Claims due orders and drives each to a stored version.

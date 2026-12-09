@@ -2266,6 +2266,16 @@ impl DeployAppApi for DeployService {
         Ok(sdkwork_deploy_contract::CertificateChallengeReleaseResult { accepted })
     }
 
+    async fn check_certificate_challenge(
+        &self,
+        context: &DeployAppRequestContext,
+        certificate_id: &str,
+    ) -> DeployServiceResult<sdkwork_deploy_contract::CertificateChallengeCheckResponse> {
+        let tenant_id = Self::require_tenant(context)?;
+        self.check_manual_presentation(tenant_id, certificate_id)
+            .await
+    }
+
     async fn retry_certificate_archive(
         &self,
         context: &DeployAppRequestContext,

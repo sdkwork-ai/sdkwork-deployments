@@ -1047,6 +1047,56 @@ pub struct CertificateChallengeReleaseResult {
     pub accepted: bool,
 }
 
+/// One resolver's answer to a manual presentation check.
+///
+/// Echoed to the console so "not visible" can name who looked and what they saw.
+/// Without it an operator with a correctly published record has no way to tell a
+/// propagation delay from a resolver the control plane cannot reach.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct CertificateChallengeCheckResolver {
+    pub resolver: String,
+    pub observed: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
+/// One TXT value of a manual order and whether the platform can currently see it.
+///
+/// A wildcard certificate covers the wildcard **and** its apex, and the CA opens a
+/// separate authorization for each; both are published at the same
+/// `_acme-challenge.<apex>` owner with different values, so a check is per value
+/// even when two items share one record name.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct CertificateChallengeCheckItem {
+    /// The certificate identifier this value proves (`*.example.com`, `example.com`).
+    pub identifier: String,
+    #[serde(rename = "recordName")]
+    pub record_name: String,
+    #[serde(rename = "recordType")]
+    pub record_type: String,
+    #[serde(rename = "recordValue")]
+    pub record_value: String,
+    /// Whether this exact value was observed by at least one resolver.
+    pub visible: bool,
+    pub resolvers: Vec<CertificateChallengeCheckResolver>,
+}
+
+/// What the platform's own DNS self-check currently sees for a manual order.
+///
+/// A read-only answer: unlike the release command it records nothing and never
+/// asks the CA to validate, so an operator can check as often as they like while
+/// DNS propagates.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct CertificateChallengeCheckResponse {
+    #[serde(rename = "checkedAt")]
+    pub checked_at: String,
+    /// `true` only when **every** value is visible; the release command needs all
+    /// of them before it will hand the order to the CA.
+    #[serde(rename = "allVisible")]
+    pub all_visible: bool,
+    pub items: Vec<CertificateChallengeCheckItem>,
+}
+
 /// One archive row a worker has claimed and may now upload.
 ///
 /// The repository returns this rather than the caller re-reading its own row: the

@@ -231,6 +231,15 @@ class CertificateApi {
     })();
   }
 
+  /// 校验人工 DNS-01 记录是否生效（只读）
+  Future<CertificatesChallengeCheckResponse?> certificatesChallengeCheck(String certificateId) async {
+    final response = await _client.post(ApiPaths.appPath('/certificates/${serializePathParameter(certificateId, const PathParameterSpec('certificateId', 'simple', false))}/challenge/check'));
+    return (() {
+      final map = sdkworkResponseAsMap(response);
+      return map == null ? null : CertificatesChallengeCheckResponse.fromJson(map);
+    })();
+  }
+
   /// 重试将证书档案归档到 Drive
   Future<CertificatesArchiveRetryResponse?> certificatesArchiveRetry(String certificateId, String idempotencyKey) async {
     final requestHeaders = buildRequestHeaders(

@@ -1397,6 +1397,21 @@ pub trait DeployAppApi: Send + Sync {
         ))
     }
 
+    /// Reports whether the operator's TXT values are visible, without releasing.
+    ///
+    /// Read-only: it records nothing and never asks the CA to validate, so the
+    /// console can offer a "check DNS" button that costs no CA validation
+    /// allowance.
+    async fn check_certificate_challenge(
+        &self,
+        _context: &DeployAppRequestContext,
+        _certificate_id: &str,
+    ) -> DeployServiceResult<CertificateChallengeCheckResponse> {
+        Err(crate::DeployServiceError::Internal(
+            "certificate challenge check API is not implemented".to_owned(),
+        ))
+    }
+
     async fn list_certificate_renewals(
         &self,
         _context: &DeployAppRequestContext,

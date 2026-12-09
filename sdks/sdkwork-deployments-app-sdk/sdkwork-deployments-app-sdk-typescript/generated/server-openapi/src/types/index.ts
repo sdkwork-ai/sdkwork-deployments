@@ -103,6 +103,9 @@ export type { CertificateRenewalResponse } from './certificate-renewal-response'
 export type { CertificateChallengePresentationResponse } from './certificate-challenge-presentation-response';
 export type { CertificateChallengePresentationList } from './certificate-challenge-presentation-list';
 export type { CertificateChallengeReleaseResult } from './certificate-challenge-release-result';
+export type { CertificateChallengeCheckResolver } from './certificate-challenge-check-resolver';
+export type { CertificateChallengeCheckItem } from './certificate-challenge-check-item';
+export type { CertificateChallengeCheckResponse } from './certificate-challenge-check-response';
 export type { CertificateArchiveRetryResult } from './certificate-archive-retry-result';
 export type { CertificateArtifactResponse } from './certificate-artifact-response';
 export type { CertificateResponse } from './certificate-response';
@@ -267,6 +270,7 @@ export type { AcmeAccountsUpdateResponse } from './acme-accounts-update-response
 export type { CertificatesActivationUpdateResponse } from './certificates-activation-update-response';
 export type { CertificatesChallengesListResponse } from './certificates-challenges-list-response';
 export type { CertificatesChallengeVerifyResponse } from './certificates-challenge-verify-response';
+export type { CertificatesChallengeCheckResponse } from './certificates-challenge-check-response';
 export type { CertificatesArchiveRetryResponse } from './certificates-archive-retry-response';
 export type { UploadSessionsCreateResponse201 } from './upload-sessions-create-response201';
 export type { UploadSessionsRetrieveResponse } from './upload-sessions-retrieve-response';

@@ -6418,6 +6418,183 @@ class CertificateChallengeReleaseResult {
   }
 }
 
+class CertificateChallengeCheckResolver {
+  final String resolver;
+  final List<String> observed;
+  final String? error;
+
+  CertificateChallengeCheckResolver({
+    required this.resolver,
+    required this.observed,
+    this.error
+  });
+
+  factory CertificateChallengeCheckResolver.fromJson(Map<String, dynamic> json) {
+    return CertificateChallengeCheckResolver(
+      resolver: (() {
+        final value = json['resolver']?.toString();
+        if (value == null) {
+          throw FormatException('CertificateChallengeCheckResolver.resolver is required');
+        }
+        return value;
+      })(),
+      observed: (() {
+        final list = _sdkworkAsList(json['observed']);
+        if (list == null) {
+          throw FormatException('CertificateChallengeCheckResolver.observed is required');
+        }
+        return list
+            .map((item) => item?.toString())
+            .whereType<String>()
+            .toList();
+      })(),
+      error: json['error']?.toString()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'resolver': resolver,
+      'observed': observed.map((item) => item).toList(),
+      'error': error,
+    };
+  }
+}
+
+class CertificateChallengeCheckItem {
+  final String identifier;
+  final String recordName;
+  final String recordType;
+  final String recordValue;
+  final bool visible;
+  final List<CertificateChallengeCheckResolver> resolvers;
+
+  CertificateChallengeCheckItem({
+    required this.identifier,
+    required this.recordName,
+    required this.recordType,
+    required this.recordValue,
+    required this.visible,
+    required this.resolvers
+  });
+
+  factory CertificateChallengeCheckItem.fromJson(Map<String, dynamic> json) {
+    return CertificateChallengeCheckItem(
+      identifier: (() {
+        final value = json['identifier']?.toString();
+        if (value == null) {
+          throw FormatException('CertificateChallengeCheckItem.identifier is required');
+        }
+        return value;
+      })(),
+      recordName: (() {
+        final value = json['recordName']?.toString();
+        if (value == null) {
+          throw FormatException('CertificateChallengeCheckItem.recordName is required');
+        }
+        return value;
+      })(),
+      recordType: (() {
+        final value = json['recordType']?.toString();
+        if (value == null) {
+          throw FormatException('CertificateChallengeCheckItem.recordType is required');
+        }
+        return value;
+      })(),
+      recordValue: (() {
+        final value = json['recordValue']?.toString();
+        if (value == null) {
+          throw FormatException('CertificateChallengeCheckItem.recordValue is required');
+        }
+        return value;
+      })(),
+      visible: (() {
+        final value = json['visible'];
+        if (value is! bool) {
+          throw FormatException('CertificateChallengeCheckItem.visible is required');
+        }
+        return value;
+      })(),
+      resolvers: (() {
+        final list = _sdkworkAsList(json['resolvers']);
+        if (list == null) {
+          throw FormatException('CertificateChallengeCheckItem.resolvers is required');
+        }
+        return list
+            .map((item) => (() {
+        final map = _sdkworkAsMap(item);
+        return map == null ? null : CertificateChallengeCheckResolver.fromJson(map);
+      })())
+            .whereType<CertificateChallengeCheckResolver>()
+            .toList();
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'identifier': identifier,
+      'recordName': recordName,
+      'recordType': recordType,
+      'recordValue': recordValue,
+      'visible': visible,
+      'resolvers': resolvers.map((item) => item.toJson()).toList(),
+    };
+  }
+}
+
+class CertificateChallengeCheckResponse {
+  final String checkedAt;
+  final bool allVisible;
+  final List<CertificateChallengeCheckItem> items;
+
+  CertificateChallengeCheckResponse({
+    required this.checkedAt,
+    required this.allVisible,
+    required this.items
+  });
+
+  factory CertificateChallengeCheckResponse.fromJson(Map<String, dynamic> json) {
+    return CertificateChallengeCheckResponse(
+      checkedAt: (() {
+        final value = json['checkedAt']?.toString();
+        if (value == null) {
+          throw FormatException('CertificateChallengeCheckResponse.checkedAt is required');
+        }
+        return value;
+      })(),
+      allVisible: (() {
+        final value = json['allVisible'];
+        if (value is! bool) {
+          throw FormatException('CertificateChallengeCheckResponse.allVisible is required');
+        }
+        return value;
+      })(),
+      items: (() {
+        final list = _sdkworkAsList(json['items']);
+        if (list == null) {
+          throw FormatException('CertificateChallengeCheckResponse.items is required');
+        }
+        return list
+            .map((item) => (() {
+        final map = _sdkworkAsMap(item);
+        return map == null ? null : CertificateChallengeCheckItem.fromJson(map);
+      })())
+            .whereType<CertificateChallengeCheckItem>()
+            .toList();
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'checkedAt': checkedAt,
+      'allVisible': allVisible,
+      'items': items.map((item) => item.toJson()).toList(),
+    };
+  }
+}
+
 class CertificateArchiveRetryResult {
   final bool accepted;
   final String archiveStatus;
@@ -16154,6 +16331,52 @@ class CertificatesChallengeVerifyResponse {
         final value = json['traceId']?.toString();
         if (value == null) {
           throw FormatException('CertificatesChallengeVerifyResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class CertificatesChallengeCheckResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  CertificatesChallengeCheckResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory CertificatesChallengeCheckResponse.fromJson(Map<String, dynamic> json) {
+    return CertificatesChallengeCheckResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('CertificatesChallengeCheckResponse.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('CertificatesChallengeCheckResponse.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('CertificatesChallengeCheckResponse.traceId is required');
         }
         return value;
       })()
