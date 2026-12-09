@@ -824,6 +824,9 @@ async fn a_wildcard_order_covers_only_the_wildcard_by_default() {
         presentation.items[0].record_name.as_deref(),
         Some("_acme-challenge.wild.example")
     );
+    // The console decides whether the issue button is available from this
+    // status: a parked manual order is PRESENTING, not "already validated".
+    assert_eq!(presentation.items[0].status, "PRESENTING");
 }
 
 /// The operator's "check DNS" command reports visibility and releases nothing.
