@@ -7,7 +7,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::dto::{wildcard_apex, CertificateScope, ChallengePresentation, ValidationMethod};
+use crate::dto::{CertificateScope, ChallengePresentation, ValidationMethod};
 
 /// Upper bound on identifiers per certificate.
 ///
@@ -306,11 +306,13 @@ pub fn resolve_validation_method(
 
 /// Builds the canonical identifier plan for a certificate request.
 ///
-/// For a wildcard scope every wildcard identifier's apex is added as a second
-/// exact identifier when it is not already present, because a wildcard SAN does
-/// not cover the bare domain. The caller is responsible for confirming that the
-/// added apex is an active verified claim of the same tenant; when it is not,
-/// the caller returns [`CertificatePlanError::WildcardApexMissing`].
+/// The plan is exactly the identifiers the caller asked for: a wildcard is not a
+/// licence to add its apex. `*.example.com` covers subdomains only, so a caller
+/// that also needs `example.com` must name it (it then needs a claim of its own,
+/// reported as [`CertificatePlanError::WildcardApexMissing`] when absent). Silent
+/// completion would turn one requested name into a second SAN, a second
+/// authorization, and—for manual DNS-01—a second TXT value the operator never
+/// asked for.
 pub fn plan_certificate_identifiers(
     scope: CertificateScope,
     requested_hostnames: &[String],
@@ -353,21 +355,6 @@ pub fn plan_certificate_identifiers(
         CertificateScope::Wildcard => {
             if wildcard_count == 0 {
                 return Err(CertificatePlanError::WildcardScopeRequiresWildcardIdentifier);
-            }
-            let apexes = planned
-                .iter()
-                .filter(|identifier| {
-                    identifier.identifier_type == CertificateIdentifierType::Wildcard
-                })
-                .filter_map(|identifier| wildcard_apex(&identifier.hostname).map(str::to_owned))
-                .collect::<Vec<_>>();
-            for apex in apexes {
-                if seen.insert(apex.clone()) {
-                    planned.push(PlannedCertificateIdentifier {
-                        hostname: apex,
-                        identifier_type: CertificateIdentifierType::Exact,
-                    });
-                }
             }
         }
     }
@@ -557,15 +544,17 @@ mod tests {
         assert_eq!(planned[0].identifier_type, CertificateIdentifierType::Exact);
     }
 
+    /// A wildcard request covers subdomains only unless the caller asks for the
+    /// apex: the bare domain is a different name and, with a manual DNS-01 order,
+    /// a second TXT value. It must not appear because of a wildcard.
     #[test]
-    fn wildcard_scope_always_adds_the_apex() {
+    fn wildcard_scope_covers_only_the_wildcard_by_default() {
         let planned = plan(CertificateScope::Wildcard, &["*.example.com"]).expect("plan");
-        assert_eq!(hostnames(&planned), ["*.example.com", "example.com"]);
+        assert_eq!(hostnames(&planned), ["*.example.com"]);
         assert_eq!(
             planned[0].identifier_type,
             CertificateIdentifierType::Wildcard
         );
-        assert_eq!(planned[1].identifier_type, CertificateIdentifierType::Exact);
     }
 
     #[test]
@@ -581,7 +570,7 @@ mod tests {
     #[test]
     fn wildcard_scope_handles_a_deep_wildcard_claim() {
         let planned = plan(CertificateScope::Wildcard, &["*.a.example.com"]).expect("plan");
-        assert_eq!(hostnames(&planned), ["*.a.example.com", "a.example.com"]);
+        assert_eq!(hostnames(&planned), ["*.a.example.com"]);
     }
 
     #[test]
@@ -793,22 +782,43 @@ mod tests {
             "*.c.example.com",
             "*.d.example.com",
         ];
-        // Each wildcard plans its apex too, so four wildcards fill the cap exactly.
+        // A wildcard is one identifier; its apex is not added silently.
         assert_eq!(
             plan(CertificateScope::Wildcard, &four_wildcards)
                 .unwrap()
                 .len(),
-            8
+            4
         );
-        let five_wildcards = [
+        // Eight names fill the cap exactly; a ninth is refused before issuance.
+        let eight_names = [
             "*.a.example.com",
-            "*.b.example.com",
-            "*.c.example.com",
-            "*.d.example.com",
-            "*.e.example.com",
+            "b.example.com",
+            "c.example.com",
+            "d.example.com",
+            "e.example.com",
+            "f.example.com",
+            "g.example.com",
+            "h.example.com",
         ];
         assert_eq!(
-            plan(CertificateScope::Wildcard, &five_wildcards),
+            plan(CertificateScope::Wildcard, &eight_names)
+                .unwrap()
+                .len(),
+            8
+        );
+        let nine_names = [
+            "*.a.example.com",
+            "b.example.com",
+            "c.example.com",
+            "d.example.com",
+            "e.example.com",
+            "f.example.com",
+            "g.example.com",
+            "h.example.com",
+            "i.example.com",
+        ];
+        assert_eq!(
+            plan(CertificateScope::Wildcard, &nine_names),
             Err(CertificatePlanError::TooManyIdentifiers)
         );
     }

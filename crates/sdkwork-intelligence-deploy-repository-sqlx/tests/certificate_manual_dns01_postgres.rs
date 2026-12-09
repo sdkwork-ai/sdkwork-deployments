@@ -35,7 +35,7 @@ use async_trait::async_trait;
 use base64::Engine as _;
 use sdkwork_deploy_certificate_material::{FileKeyProvider, MaterialKind};
 use sdkwork_deploy_contract::{
-    CertificateChallengePresentationList, CreateCertificateRequest, DeployAppApi,
+    CertificateChallengePresentationList, CertificateScope, CreateCertificateRequest, DeployAppApi,
     DeployAppRequestContext, DeployCredentialKind, DeployServiceError, DeployServiceResult,
     ValidationMethod,
 };
@@ -770,6 +770,59 @@ async fn one_domain_waits_for_its_txt_record_and_issues_after_release() {
         settled[0].2 >= MaterialKind::ALL.len() as i64,
         "the sealed material set must be complete, found {}",
         settled[0].2
+    );
+}
+
+/// A wildcard request publishes one TXT value: the apex is a separate name.
+#[tokio::test]
+#[ignore = "requires SDKWORK_DATABASE_TEST_POSTGRES_URL"]
+async fn a_wildcard_order_covers_only_the_wildcard_by_default() {
+    let ca = Arc::new(ScriptedCa::new(vec!["*.wild.example".to_owned()]));
+    let inspector = Arc::new(ScriptedInspector::hidden());
+    let (service, _repository, _pool) = fresh_service(ca.clone(), inspector).await;
+    let context = console_context();
+    let request = CreateCertificateRequest {
+        cert_name: "wild-only".to_owned(),
+        domain_ids: Vec::new(),
+        requested_identifiers: vec!["*.wild.example".to_owned()],
+        ca_profile: "LETS_ENCRYPT_STAGING".to_owned(),
+        certificate_scope: CertificateScope::Wildcard,
+        validation_method: ValidationMethod::Dns01,
+        preferred_key_algorithm: "ECDSA".to_owned(),
+        auto_renew: true,
+        renew_before_days: 30,
+        provider_account_id: None,
+        acme_account_id: None,
+        challenge_presentation: sdkwork_deploy_contract::ChallengePresentation::Manual,
+    };
+    let certificate = service
+        .create_certificate(&context, "wild-only", &request)
+        .await
+        .expect("create");
+    assert_eq!(
+        certificate.identifiers,
+        vec!["*.wild.example".to_owned()],
+        "a wildcard certificate does not silently include its apex"
+    );
+
+    let first = service
+        .process_due_certificate_orders(WORKER_ID, 5, 900)
+        .await
+        .expect("prepare");
+    assert_eq!(first.claimed, 1);
+    let presentation = service
+        .list_certificate_challenges(&context, &certificate.id)
+        .await
+        .expect("presentation");
+    assert_eq!(
+        presentation.items.len(),
+        1,
+        "one identifier publishes one TXT value, not two"
+    );
+    assert_eq!(presentation.items[0].identifier, "*.wild.example");
+    assert_eq!(
+        presentation.items[0].record_name.as_deref(),
+        Some("_acme-challenge.wild.example")
     );
 }
 
