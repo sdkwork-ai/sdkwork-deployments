@@ -57,9 +57,12 @@ fn deploy_app_context_from_web_request(
     let principal = context.principal.as_ref()?;
     let tenant_id = principal.tenant_id().parse().ok()?;
     let actor_id = principal.user_id().parse().ok();
-    let organization_id = principal
-        .organization_id()
-        .and_then(|value| value.parse().ok());
+    // Canonical numeric organization scope: IAM string-plane ids
+    // (`iamorg-<uuid>`) project deterministically instead of collapsing
+    // enterprise sessions to the tenant sentinel (which also mis-scoped
+    // certificate issuance to the user lane).
+    let organization_id = sdkwork_utils_rust::organization_scope_id(principal.organization_id())
+        .and_then(|value| i64::try_from(value).ok());
     let session_id = principal.session_id().map(str::to_owned);
     // The deploy application identity the token was issued for
     // (`APPLICATION_IDENTITY_SPEC.md` §4). Carried on the domain context so the
