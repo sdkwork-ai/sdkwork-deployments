@@ -807,11 +807,19 @@ async fn a_second_live_order_for_the_same_names_is_refused() {
     let context = console_context();
 
     let first = service
-        .create_certificate(&context, "order-guard-first", &single_domain_request(DOMAIN))
+        .create_certificate(
+            &context,
+            "order-guard-first",
+            &single_domain_request(DOMAIN),
+        )
         .await
         .expect("first certificate");
     let second = service
-        .create_certificate(&context, "order-guard-second", &single_domain_request(DOMAIN))
+        .create_certificate(
+            &context,
+            "order-guard-second",
+            &single_domain_request(DOMAIN),
+        )
         .await
         .expect("second certificate");
 
@@ -914,7 +922,10 @@ async fn a_cached_authorization_completes_without_a_txt_presentation() {
         .expect("presentation");
     assert!(presentation.presentation_released);
     assert!(
-        presentation.items.iter().all(|item| item.record_name.is_none()),
+        presentation
+            .items
+            .iter()
+            .all(|item| item.record_name.is_none()),
         "no TXT value exists for an already-valid authorization"
     );
 

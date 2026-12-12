@@ -71,11 +71,13 @@ export {
   USAGE_PLANES,
 } from "./types/application-usage";
 export type {
+  ApplicationCdnUsage,
   ApplicationPackageFootprint,
   ApplicationServiceSnapshot,
   ApplicationServiceUsage,
   ApplicationStorageQuota,
   ApplicationStorageSnapshot,
+  ApplicationStorageSnapshotItem,
   ApplicationStorageUsage,
   ApplicationTrafficByHostname,
   ApplicationTrafficSnapshot,

@@ -1,4 +1,4 @@
-﻿//! Retention enforcement, usage daily reconciliation, and signing identity
+//! Retention enforcement, usage daily reconciliation, and signing identity
 //! health (PRD §5.8, TECH §8): bounded housekeeping over packages, releases,
 //! and build logs, the rebuildable daily usage aggregate, and the signing
 //! expiry management surface.
@@ -24,6 +24,11 @@ enum UsageDailyScope {
     /// attributes (recorded against tenant 0, which is how the producers tag
     /// it).
     Tenant,
+    /// Per-organization rollup in `deploy_organization_usage_daily` (SaaS
+    /// independent billing): one row per (tenant, organization, date,
+    /// dimension, unit). Organization 0 is the tenant-owned bucket; the
+    /// tenant rollup equals the sum over organizations.
+    Organization,
 }
 
 /// One reduced daily aggregate row, already summed so it can be written back
@@ -212,8 +217,13 @@ impl DeployRepository {
         let tenant_rows = self
             .rebuild_usage_daily_scope(&window_start, &window_end, UsageDailyScope::Tenant)
             .await?;
+        // Organization-level daily rollup: the per-organization billing grain.
+        // Tenant-owned apps land in the organization_id = 0 bucket.
+        let organization_rows = self
+            .rebuild_usage_daily_scope(&window_start, &window_end, UsageDailyScope::Organization)
+            .await?;
         Ok(UsageReconciliationResponse {
-            rebuilt_rows: site_rows + tenant_rows,
+            rebuilt_rows: site_rows + tenant_rows + organization_rows,
             window_start,
             window_end,
         })
@@ -349,6 +359,48 @@ impl DeployRepository {
                                END,
                                updated_at = NOW()",
             ),
+            UsageDailyScope::Organization => (
+                "SELECT u.tenant_id,
+                        u.organization_id,
+                        (u.period_start AT TIME ZONE 'UTC')::date AS usage_date,
+                        u.dimension,
+                        SUM(u.quantity)::bigint AS quantity,
+                        u.unit,
+                        'rebuild:' || to_char(MAX(u.ingested_at), 'YYYYMMDDHH24MISS') AS source_revision
+                 FROM deploy_usage_event u
+                 WHERE u.period_start >= CAST($1 AS TIMESTAMPTZ)
+                   AND u.period_start < CAST($2 AS TIMESTAMPTZ)
+                 GROUP BY u.tenant_id, u.organization_id,
+                          (u.period_start AT TIME ZONE 'UTC')::date, u.dimension, u.unit
+                 ORDER BY u.tenant_id, u.organization_id, usage_date, u.dimension, u.unit",
+                "INSERT INTO deploy_organization_usage_daily
+                    (id, uuid, tenant_id, organization_id, usage_date, dimension,
+                     quantity, unit, source_revision, finalization_status, created_at, updated_at)
+                 SELECT batch.id, gen_random_uuid(), batch.tenant_id, batch.organization_id,
+                        batch.usage_date, batch.dimension, batch.quantity, batch.unit,
+                        batch.source_revision, 'PENDING', NOW(), NOW()
+                 FROM UNNEST(
+                         $1::bigint[], $2::bigint[], $3::bigint[], $4::date[], $5::text[],
+                         $6::bigint[], $7::text[], $8::text[]
+                      ) AS batch(id, tenant_id, organization_id, usage_date, dimension,
+                                 quantity, unit, source_revision)
+                 ON CONFLICT (tenant_id, organization_id, dimension, usage_date, unit)
+                 DO UPDATE SET quantity = EXCLUDED.quantity,
+                               source_revision = EXCLUDED.source_revision,
+                               -- Same re-open rule as the tenant rollup: back to
+                               -- PENDING only when the reduced quantity moved.
+                               finalization_status = CASE
+                                   WHEN deploy_organization_usage_daily.quantity IS DISTINCT FROM EXCLUDED.quantity
+                                   THEN 'PENDING'
+                                   ELSE deploy_organization_usage_daily.finalization_status
+                               END,
+                               finalized_at = CASE
+                                   WHEN deploy_organization_usage_daily.quantity IS DISTINCT FROM EXCLUDED.quantity
+                                   THEN NULL
+                                   ELSE deploy_organization_usage_daily.finalized_at
+                               END,
+                               updated_at = NOW()",
+            ),
         };
 
         let rows = sqlx::query(select_sql)
@@ -464,6 +516,18 @@ impl DeployRepository {
                 .execute(&self.pool)
                 .await
                 .map_err(|error| store_error("upsert deploy_tenant_usage_daily", error))?,
+            UsageDailyScope::Organization => sqlx::query(insert_sql)
+                .bind(&ids)
+                .bind(&tenant_ids)
+                .bind(&organization_ids)
+                .bind(&usage_dates)
+                .bind(&dimensions)
+                .bind(&quantities)
+                .bind(&units)
+                .bind(&source_revisions)
+                .execute(&self.pool)
+                .await
+                .map_err(|error| store_error("upsert deploy_organization_usage_daily", error))?,
         };
         Ok(result.rows_affected() as i64)
     }

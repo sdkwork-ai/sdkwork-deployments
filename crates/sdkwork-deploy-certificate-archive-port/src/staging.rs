@@ -189,7 +189,9 @@ mod tests {
     fn a_staged_file_is_owner_only_and_removed_on_drop() {
         let staging = ArchiveStaging::at(temp_root("drop")).expect("staging");
         let path = {
-            let staged = staging.stage("cert.pem", b"public certificate").expect("stage");
+            let staged = staging
+                .stage("cert.pem", b"public certificate")
+                .expect("stage");
             let path = staged.path().to_path_buf();
             assert!(path.exists());
             #[cfg(unix)]
@@ -226,7 +228,10 @@ mod tests {
             .expect("sweep");
         assert_eq!(removed, 1);
         assert!(!stale_path.exists(), "an aged leftover is removed");
-        assert!(fresh.path().exists(), "a file just staged is not a leftover");
+        assert!(
+            fresh.path().exists(),
+            "a file just staged is not a leftover"
+        );
         drop(fresh);
         let _ = fs::remove_dir_all(staging.root());
     }

@@ -13,11 +13,11 @@ use async_trait::async_trait;
 use sdkwork_deploy_contract::{DeployServiceError, DeployServiceResult};
 
 use crate::{
-    assert_bindable, dns_provider, resolve_dns_family, select_by_precedence, CloudAccount,
-    CloudAccountPage, CloudAccountRegistration, DeployCloudAccountPort, DnsAccountCredential,
-    ListCloudAccountsCommand, RegisterCloudAccountCommand, ACCOUNT_SCOPE_ORGANIZATION,
-    ACCOUNT_SCOPE_PLATFORM, ACCOUNT_SCOPE_TENANT, ACCOUNT_SCOPE_USER, ACCOUNT_STATUS_ACTIVE,
-    CAPABILITY_DNS, CLOUD_ACCOUNT_SCOPES,
+    assert_bindable, dns_provider, resolve_cdn_family, resolve_dns_family, select_by_precedence,
+    CloudAccount, CloudAccountPage, CloudAccountRegistration, DeployCloudAccountPort,
+    DnsAccountCredential, ListCloudAccountsCommand, RegisterCloudAccountCommand,
+    ACCOUNT_SCOPE_ORGANIZATION, ACCOUNT_SCOPE_PLATFORM, ACCOUNT_SCOPE_TENANT, ACCOUNT_SCOPE_USER,
+    ACCOUNT_STATUS_ACTIVE, CAPABILITY_CDN, CAPABILITY_DNS, CLOUD_ACCOUNT_SCOPES,
 };
 
 /// One seeded account plus what the projection deliberately does not carry.
@@ -540,6 +540,47 @@ impl DeployCloudAccountPort for MemoryCloudAccountPort {
         Ok(DnsAccountCredential {
             account_id: account.projection.id,
             dns_provider: family.to_owned(),
+            access_key_id: account.access_key_id.unwrap_or_default(),
+            secret_access_key: secret,
+        })
+    }
+
+    async fn resolve_cdn_credential(
+        &self,
+        tenant_id: i64,
+        account_id: &str,
+        cdn_provider: Option<&str>,
+    ) -> DeployServiceResult<crate::CdnAccountCredential> {
+        let account = self
+            .find(account_id.trim())
+            .filter(|account| {
+                account.projection.scope_type == ACCOUNT_SCOPE_PLATFORM
+                    || account.tenant_id == tenant_id
+            })
+            .ok_or_else(|| DeployServiceError::not_found("cloud account not found"))?;
+        if account.projection.status != ACCOUNT_STATUS_ACTIVE {
+            return Err(DeployServiceError::validation(format!(
+                "cloud account `{account_id}` is {}; an active account is required to resolve a credential",
+                account.projection.status
+            )));
+        }
+        let family = resolve_cdn_family(&account.projection, cdn_provider)?;
+        if account.projection.cdn_provider() != Some(family)
+            || !account.projection.serves_capability(CAPABILITY_CDN)
+        {
+            return Err(DeployServiceError::conflict(format!(
+                "cloud account `{account_id}` cannot measure {family} CDN usage: it must resolve \
+                 to the {family} vendor family and advertise the `cdn` capability"
+            )));
+        }
+        let secret = account.secret_access_key.clone().ok_or_else(|| {
+            DeployServiceError::not_found(
+                "no active credential is configured for this cloud account",
+            )
+        })?;
+        Ok(crate::CdnAccountCredential {
+            account_id: account.projection.id,
+            cdn_provider: family.to_owned(),
             access_key_id: account.access_key_id.unwrap_or_default(),
             secret_access_key: secret,
         })

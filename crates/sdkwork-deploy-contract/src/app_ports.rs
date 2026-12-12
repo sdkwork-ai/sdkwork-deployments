@@ -9,7 +9,10 @@ use crate::app_source::*;
 use crate::app_source_spec::*;
 use crate::dto::*;
 use crate::problem::{DeployServiceError, DeployServiceResult};
-use crate::usage::{IngestUsageEventsRequest, UsageIngestResult};
+use crate::usage::{
+    AppStorageSnapshotPage, AppStorageSnapshotResponse, CdnDomainPage, CdnDomainResponse,
+    CreateCdnDomainRequest, IngestUsageEventsRequest, UpdateCdnDomainRequest, UsageIngestResult,
+};
 
 /// The credential family a [`DeployAppRequestContext`] was built from.
 ///
@@ -2058,6 +2061,63 @@ pub trait DeployAppApi: Send + Sync {
     ) -> DeployServiceResult<UsageEventPage> {
         Err(crate::DeployServiceError::Internal(
             "list_usage_events API is not implemented".to_owned(),
+        ))
+    }
+
+    async fn create_cdn_domain(
+        &self,
+        _context: &DeployAppRequestContext,
+        _app_id: &str,
+        _request: &CreateCdnDomainRequest,
+    ) -> DeployServiceResult<CdnDomainResponse> {
+        Err(crate::DeployServiceError::Internal(
+            "create_cdn_domain API is not implemented".to_owned(),
+        ))
+    }
+
+    async fn list_cdn_domains(
+        &self,
+        _context: &DeployAppRequestContext,
+        _app_id: &str,
+        _page: i32,
+        _page_size: i32,
+    ) -> DeployServiceResult<CdnDomainPage> {
+        Err(crate::DeployServiceError::Internal(
+            "list_cdn_domains API is not implemented".to_owned(),
+        ))
+    }
+
+    async fn update_cdn_domain(
+        &self,
+        _context: &DeployAppRequestContext,
+        _app_id: &str,
+        _cdn_domain_id: &str,
+        _request: &UpdateCdnDomainRequest,
+    ) -> DeployServiceResult<CdnDomainResponse> {
+        Err(crate::DeployServiceError::Internal(
+            "update_cdn_domain API is not implemented".to_owned(),
+        ))
+    }
+
+    async fn list_app_storage_snapshots(
+        &self,
+        _context: &DeployAppRequestContext,
+        _app_id: &str,
+        _page: i32,
+        _page_size: i32,
+    ) -> DeployServiceResult<AppStorageSnapshotPage> {
+        Err(crate::DeployServiceError::Internal(
+            "list_app_storage_snapshots API is not implemented".to_owned(),
+        ))
+    }
+
+    async fn latest_app_storage_snapshots(
+        &self,
+        _context: &DeployAppRequestContext,
+        _app_id: &str,
+    ) -> DeployServiceResult<Vec<AppStorageSnapshotResponse>> {
+        Err(crate::DeployServiceError::Internal(
+            "latest_app_storage_snapshots API is not implemented".to_owned(),
         ))
     }
 

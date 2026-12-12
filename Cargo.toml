@@ -32,6 +32,8 @@ members = [
   "crates/sdkwork-deploy-certificate-archive-port",
   "crates/sdkwork-deploy-certificate-renewal-worker",
   "crates/sdkwork-deploy-certificate-worker",
+  "crates/sdkwork-deploy-cdn-port",
+  "crates/sdkwork-deploy-cdn-usage-worker",
 ]
 
 [workspace.package]
@@ -106,6 +108,8 @@ sdkwork-deploy-runtime-compiler = { path = "crates/sdkwork-deploy-runtime-compil
 sdkwork-deploy-service-host = { path = "crates/sdkwork-deploy-service-host" }
 # The issuance loop an all-in-one host embeds instead of running the worker binary.
 sdkwork-deploy-certificate-worker = { path = "crates/sdkwork-deploy-certificate-worker" }
+sdkwork-deploy-cdn-port = { path = "crates/sdkwork-deploy-cdn-port" }
+sdkwork-deploy-cdn-usage-worker = { path = "crates/sdkwork-deploy-cdn-usage-worker" }
 sdkwork-deploy-web-port = { path = "crates/sdkwork-deploy-web-port" }
 sdkwork-deploy-database-host = { path = "crates/sdkwork-deploy-database-host" }
 sdkwork-intelligence-deploy-service = { path = "crates/sdkwork-intelligence-deploy-service" }

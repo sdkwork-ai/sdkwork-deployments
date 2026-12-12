@@ -40,10 +40,11 @@ impl DeployRepository {
             "INSERT INTO deploy_usage_event
                 (id, uuid, tenant_id, organization_id, app_id, binding_id, period_start,
                  dimension, quantity, unit, source_target_uuid, source_window_id,
-                 deduplication_key, attribution_json, observed_at, ingested_at, created_at)
+                 deduplication_key, attribution_json, hostname_ascii, cdn_domain_id,
+                 cdn_provider, provider_account_id, observed_at, ingested_at, created_at)
              VALUES ($1, $2, $3, $4, $5, $6, CAST($7 AS TIMESTAMPTZ), $8, $9, $10, $11, $12,
-                     $13, $14, CAST($15 AS TIMESTAMPTZ), CAST($15 AS TIMESTAMPTZ),
-                     CAST($15 AS TIMESTAMPTZ))
+                     $13, $14, $15, $16, $17, $18, CAST($19 AS TIMESTAMPTZ), CAST($19 AS TIMESTAMPTZ),
+                     CAST($19 AS TIMESTAMPTZ))
              ON CONFLICT (tenant_id, deduplication_key) DO NOTHING
              RETURNING uuid",
         )
@@ -61,6 +62,10 @@ impl DeployRepository {
         .bind(command.source_window_id.as_deref())
         .bind(&command.deduplication_key)
         .bind(&attribution)
+        .bind(command.hostname_ascii.as_deref())
+        .bind(command.cdn_domain_id)
+        .bind(command.cdn_provider.as_deref())
+        .bind(command.provider_account_id.as_deref())
         .bind(&now)
         .fetch_optional(&self.pool)
         .await
@@ -108,22 +113,39 @@ impl DeployRepository {
                 result.rejected += 1;
                 continue;
             }
-            let (tenant_id, app_id, binding_id, app_uuid) =
-                self.resolve_usage_attribution(event).await?;
-            // Enrich the app attribution when the node could not attribute
-            // it (website-runtime-served traffic): the site's owning app is
-            // known to the control plane.
+            let resolved = self.resolve_usage_attribution(event).await?;
+            let tenant_id = resolved.tenant_id;
+            // Enrich the app attribution when the producer could not attribute
+            // it (website-runtime-served traffic, CDN pulls): the owning app
+            // is known to the control plane.
             let mut attribution = event.attribution.clone();
             if attribution.app_id.is_none() {
-                if let Some(app_uuid) = app_uuid {
-                    attribution.app_id = Some(app_uuid);
+                if let Some(app_uuid) = &resolved.app_uuid {
+                    attribution.app_id = Some(app_uuid.clone());
                 }
             }
+            // CDN mapping resolution is authoritative for provider/account;
+            // fall back to what the pull submitted.
+            if attribution.cdn_provider.is_none() {
+                attribution.cdn_provider = resolved.cdn_provider.clone();
+            }
+            if attribution.provider_account_id.is_none() {
+                attribution.provider_account_id = resolved.provider_account_id.clone();
+            }
+            let hostname_ascii = resolved.hostname_ascii.clone().or_else(|| {
+                attribution
+                    .hostname
+                    .as_deref()
+                    .map(normalize_ingest_hostname)
+            });
             let command = InsertUsageEventCommand {
                 tenant_id,
-                organization_id: event.organization_id,
-                app_id,
-                binding_id,
+                // Server-resolved organization wins whenever attribution found
+                // an owning app/binding/mapping; only the unmanaged fallback
+                // keeps the submitted value.
+                organization_id: resolved.organization_id.unwrap_or(event.organization_id),
+                app_id: resolved.app_id,
+                binding_id: resolved.binding_id,
                 period_start: event.period_start.clone(),
                 dimension: event.dimension.clone(),
                 quantity: event.quantity,
@@ -135,6 +157,10 @@ impl DeployRepository {
                     serde_json::to_value(&attribution)
                         .unwrap_or_else(|_| serde_json::Value::Object(Default::default())),
                 ),
+                hostname_ascii,
+                cdn_domain_id: resolved.cdn_domain_id,
+                cdn_provider: resolved.cdn_provider,
+                provider_account_id: resolved.provider_account_id,
             };
             // Pre-check the dedup key so replayed batches are reported as
             // duplicates instead of ingested (the insert itself is still
@@ -155,16 +181,21 @@ impl DeployRepository {
         Ok(result)
     }
 
-    /// Resolve a submitted event's tenant/app/binding internal ids and the
-    /// owning app uuid. The binding uuid is authoritative (it carries the
-    /// owning app and tenant); app uuid is a secondary resolver.
+    /// Resolve a submitted event's tenant/app/binding attribution.
+    ///
+    /// Order (TECH-app-resource-usage-metering §4): explicit binding uuid →
+    /// CDN mapping by serving hostname → origin binding by hostname → app
+    /// uuid → submitted tenant. The mapping row, when present, is
+    /// authoritative: a pull worker cannot attribute one tenant's CDN
+    /// subdomain to another tenant's application.
     async fn resolve_usage_attribution(
         &self,
         event: &UsageEventIngestItem,
-    ) -> DeployServiceResult<(i64, Option<i64>, Option<i64>, Option<String>)> {
+    ) -> DeployServiceResult<crate::cdn_storage::ResolvedUsageAttribution> {
+        use crate::cdn_storage::ResolvedUsageAttribution;
         if let Some(binding_uuid) = event.binding_uuid.as_deref() {
             let row = sqlx::query(
-                "SELECT b.tenant_id, b.app_id, b.id AS binding_id,
+                "SELECT b.tenant_id, b.organization_id, b.app_id, b.id AS binding_id,
                         (SELECT app.uuid FROM deploy_app app
                          WHERE app.id = b.app_id AND app.deleted_at IS NULL
                          LIMIT 1) AS app_uuid
@@ -180,15 +211,40 @@ impl DeployRepository {
                 let tenant_id: i64 = row.try_get("tenant_id").map_err(|error| {
                     DeployServiceError::Internal(format!("read usage binding tenant: {error}"))
                 })?;
-                let app_id: Option<i64> = row.try_get("app_id").ok();
-                let binding_id: Option<i64> = row.try_get("binding_id").ok();
-                let app_uuid: Option<String> = row.try_get("app_uuid").ok();
-                return Ok((tenant_id, app_id, binding_id, app_uuid));
+                return Ok(ResolvedUsageAttribution {
+                    tenant_id,
+                    organization_id: row.try_get("organization_id").ok(),
+                    app_id: row.try_get("app_id").ok(),
+                    app_uuid: row.try_get("app_uuid").ok(),
+                    binding_id: row.try_get("binding_id").ok(),
+                    hostname_ascii: event
+                        .attribution
+                        .hostname
+                        .as_deref()
+                        .map(normalize_ingest_hostname),
+                    cdn_domain_id: None,
+                    cdn_provider: event.attribution.cdn_provider.clone(),
+                    provider_account_id: event.attribution.provider_account_id.clone(),
+                });
+            }
+        }
+        let submitted_hostname = event
+            .attribution
+            .hostname
+            .as_deref()
+            .map(normalize_ingest_hostname)
+            .filter(|hostname| !hostname.is_empty());
+        if let Some(hostname_ascii) = submitted_hostname.as_deref() {
+            if let Some(resolved) = self
+                .resolve_hostname_attribution_repo(hostname_ascii)
+                .await?
+            {
+                return Ok(resolved);
             }
         }
         if let Some(app_uuid) = event.app_uuid.as_deref() {
             let row = sqlx::query(
-                "SELECT tenant_id, id,
+                "SELECT tenant_id, organization_id, id,
                         (SELECT app.uuid FROM deploy_app app
                          WHERE app.id = deploy_app.id AND app.deleted_at IS NULL
                          LIMIT 1) AS app_uuid
@@ -203,12 +259,26 @@ impl DeployRepository {
                 let tenant_id: i64 = row.try_get("tenant_id").map_err(|error| {
                     DeployServiceError::Internal(format!("read usage site tenant: {error}"))
                 })?;
-                let app_id: Option<i64> = row.try_get("id").ok();
-                let app_uuid: Option<String> = row.try_get("app_uuid").ok();
-                return Ok((tenant_id, app_id, None, app_uuid));
+                return Ok(ResolvedUsageAttribution {
+                    tenant_id,
+                    organization_id: row.try_get("organization_id").ok(),
+                    app_id: row.try_get("id").ok(),
+                    app_uuid: row.try_get("app_uuid").ok(),
+                    binding_id: None,
+                    hostname_ascii: submitted_hostname,
+                    cdn_domain_id: None,
+                    cdn_provider: event.attribution.cdn_provider.clone(),
+                    provider_account_id: event.attribution.provider_account_id.clone(),
+                });
             }
         }
-        Ok((event.tenant_id, None, None, None))
+        Ok(ResolvedUsageAttribution {
+            tenant_id: event.tenant_id,
+            hostname_ascii: submitted_hostname,
+            cdn_provider: event.attribution.cdn_provider.clone(),
+            provider_account_id: event.attribution.provider_account_id.clone(),
+            ..ResolvedUsageAttribution::default()
+        })
     }
 
     pub(super) async fn find_usage_event_by_dedup_key_repo(
@@ -282,7 +352,7 @@ impl DeployRepository {
         let predicate = "u.tenant_id = $1
             AND ($2 = '' OR b.uuid = $2)
             AND ($3 = '' OR u.dimension = $3)
-            AND ($4 = '' OR u.attribution_json->>'hostname' = $4)
+            AND ($4 = '' OR COALESCE(u.hostname_ascii, u.attribution_json->>'hostname') = $4)
             AND ($5 = '' OR u.attribution_json->>'serverIp' = $5)
             AND ($6 = '' OR u.attribution_json->>'appId' = $6)
             AND ($7 = '' OR u.period_start >= CAST($7 AS TIMESTAMPTZ))
@@ -615,6 +685,13 @@ pub const MAX_TRAFFIC_STATISTICS_APPS: i64 = 200;
 /// connection back to the pool the control plane shares, instead of holding it
 /// while the installation grows.
 pub const TRAFFIC_STATISTICS_STATEMENT_TIMEOUT_MS: u64 = 5_000;
+
+/// Ingest-side hostname normalization matching `deploy_domain.hostname_ascii`:
+/// trim, drop one trailing dot, lowercase. Full IDNA validation happens at
+/// binding/mapping write time; ingest only needs a stable comparison key.
+fn normalize_ingest_hostname(value: &str) -> String {
+    value.trim().trim_end_matches('.').to_ascii_lowercase()
+}
 
 fn read_error(column: &str, error: sqlx::Error) -> DeployServiceError {
     DeployServiceError::Internal(format!("read usage aggregate {column}: {error}"))

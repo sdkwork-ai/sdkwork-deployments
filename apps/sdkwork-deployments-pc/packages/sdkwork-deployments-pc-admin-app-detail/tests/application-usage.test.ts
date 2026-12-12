@@ -154,6 +154,57 @@ describe("loadApplicationUsage", () => {
     expect(snapshot.windowEnd).toBe("2026-11-28");
   });
 
+  it("sums CDN facts per accelerated subdomain without merging origin egress", async () => {
+    const cdnKey = (dimension: string) =>
+      `cdn:ALIYUN_CDN:20261126T0000Z:cdn.skyline.example.com:${dimension}`;
+    const { snapshot } = await loadApplicationUsage({
+      appId: APP_UUID,
+      now: NOW,
+      transport: createTransport({
+        listDomains: async () => ({ items: [{ hostname: "cdn.skyline.example.com" }] }),
+        listUsageEvents: async () => ({
+          items: [
+            ledgerEvent({
+              deduplicationKey: cdnKey("cdn.egress_bytes"),
+              dimension: "cdn.egress_bytes",
+              id: "cdn-1",
+              periodStart: "2026-11-26T00:00:00Z",
+              quantity: "5242880",
+              unit: "BYTE",
+            }),
+            ledgerEvent({
+              deduplicationKey: cdnKey("cdn.requests"),
+              dimension: "cdn.requests",
+              id: "cdn-2",
+              periodStart: "2026-11-26T00:00:00Z",
+              quantity: "900",
+              unit: "REQUEST",
+            }),
+            ledgerEvent({
+              deduplicationKey: cdnKey("cdn.cache_hit_bytes"),
+              dimension: "cdn.cache_hit_bytes",
+              id: "cdn-3",
+              periodStart: "2026-11-26T00:00:00Z",
+              quantity: "4194304",
+              unit: "BYTE",
+            }),
+          ],
+        }),
+      }),
+      window: "7d",
+    });
+
+    expect(snapshot.traffic.cdn?.egressBytes?.quantity).toBe("5242880");
+    expect(snapshot.traffic.cdn?.requests?.quantity).toBe("900");
+    expect(snapshot.traffic.cdn?.cacheHitBytes?.quantity).toBe("4194304");
+    // No origin fact was measured: the origin totals stay absent, not zero.
+    expect(snapshot.traffic.totals.egressBytes).toBeUndefined();
+    expect(snapshot.traffic.cdnByHostname).toEqual([
+      { egressBytes: "5242880", hostname: "cdn.skyline.example.com", requests: "900" },
+    ]);
+    expect(snapshot.traffic.dimensions).toContain("cdn.egress_bytes");
+  });
+
   it("records control-plane and gateway usage on the service plane", async () => {
     const { snapshot } = await loadApplicationUsage({
       appId: APP_UUID,

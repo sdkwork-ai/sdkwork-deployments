@@ -14,6 +14,64 @@ pub const USAGE_DIMENSION_TRAFFIC_REQUESTS: &str = "traffic.requests";
 pub const USAGE_DIMENSION_TRAFFIC_INGRESS_BYTES: &str = "traffic.ingress_bytes";
 pub const USAGE_DIMENSION_TRAFFIC_EGRESS_BYTES: &str = "traffic.egress_bytes";
 
+/// CDN usage dimensions pulled from CDN providers per accelerated subdomain
+/// (REQ-2026-0003, TECH-app-resource-usage-metering §2). A dimension a
+/// provider/plan cannot report produces **no fact** — absence is coverage
+/// information, never a zero row.
+pub const USAGE_DIMENSION_CDN_REQUESTS: &str = "cdn.requests";
+pub const USAGE_DIMENSION_CDN_EGRESS_BYTES: &str = "cdn.egress_bytes";
+pub const USAGE_DIMENSION_CDN_INGRESS_BYTES: &str = "cdn.ingress_bytes";
+pub const USAGE_DIMENSION_CDN_ORIGIN_BYTES: &str = "cdn.origin_bytes";
+pub const USAGE_DIMENSION_CDN_CACHE_HIT_BYTES: &str = "cdn.cache_hit_bytes";
+
+/// Every CDN dimension, in report order.
+pub const CDN_USAGE_DIMENSIONS: [&str; 5] = [
+    USAGE_DIMENSION_CDN_REQUESTS,
+    USAGE_DIMENSION_CDN_EGRESS_BYTES,
+    USAGE_DIMENSION_CDN_INGRESS_BYTES,
+    USAGE_DIMENSION_CDN_ORIGIN_BYTES,
+    USAGE_DIMENSION_CDN_CACHE_HIT_BYTES,
+];
+
+/// CDN provider families (`deploy_cdn_domain.cdn_provider`,
+/// `deploy_usage_event.cdn_provider`). Closed set mirroring the cloud-account
+/// port's `cdn_provider` vocabulary and the DDL check constraints; the port
+/// remains the authority for vendor-code spellings.
+pub mod cdn_provider {
+    pub const ALIYUN_CDN: &str = "ALIYUN_CDN";
+    pub const TENCENT_CDN: &str = "TENCENT_CDN";
+    pub const CLOUDFLARE: &str = "CLOUDFLARE";
+
+    pub const ALL: [&str; 3] = [ALIYUN_CDN, TENCENT_CDN, CLOUDFLARE];
+
+    pub fn is_supported(value: &str) -> bool {
+        ALL.iter().any(|provider| *provider == value.trim())
+    }
+}
+
+/// Resident-storage snapshot scopes (`deploy_app_storage_snapshot.storage_scope`).
+/// A snapshot is a **gauge**: trend reads take the day's value and never sum
+/// across days, unlike the flow facts above.
+pub mod storage_scope {
+    pub const DEPLOYMENT_SPACE: &str = "DEPLOYMENT_SPACE";
+    pub const WEBSITE_SPACE: &str = "WEBSITE_SPACE";
+    pub const APP_UPLOAD: &str = "APP_UPLOAD";
+    pub const PACKAGE_REGISTRY: &str = "PACKAGE_REGISTRY";
+    pub const TOTAL: &str = "TOTAL";
+
+    pub const ALL: [&str; 5] = [
+        DEPLOYMENT_SPACE,
+        WEBSITE_SPACE,
+        APP_UPLOAD,
+        PACKAGE_REGISTRY,
+        TOTAL,
+    ];
+
+    pub fn is_supported(value: &str) -> bool {
+        ALL.iter().any(|scope| *scope == value.trim())
+    }
+}
+
 /// Traffic attribution recorded with every usage event: the serving domain,
 /// the server's local IP/port, and — when the request was served through the
 /// Deploy control plane — the app identity and app/binding references.
@@ -45,6 +103,22 @@ pub struct UsageEventAttribution {
     /// Response status class (`2xx`, `3xx`, `4xx`, `5xx`) when known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub status_class: Option<String>,
+    /// CDN provider family (`ALIYUN_CDN`, `TENCENT_CDN`, `CLOUDFLARE`) when the
+    /// fact was pulled from a CDN provider; absent for origin facts.
+    #[serde(
+        rename = "cdnProvider",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub cdn_provider: Option<String>,
+    /// IAM provider-account reference the pull ran under (audit only; never
+    /// credential material).
+    #[serde(
+        rename = "providerAccountId",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub provider_account_id: Option<String>,
 }
 
 /// One traffic usage event submitted by a Web Server node.
@@ -235,4 +309,124 @@ pub struct TrafficUsageStatisticsQuery {
     /// silently disagree with the totals.
     #[serde(rename = "topApps")]
     pub top_apps: i64,
+}
+
+// ---------------------------------------------------------------------------
+// CDN subdomain mappings (`deploy_cdn_domain`)
+// ---------------------------------------------------------------------------
+
+/// One application CDN subdomain mapping, as the console renders it. The
+/// `providerAccountId` is an IAM account-center reference; no credential
+/// material ever travels in this shape.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CdnDomainResponse {
+    pub id: String,
+    /// Owning tenant (server-resolved; the pull worker is tenant-less).
+    #[serde(rename = "tenantId", with = "sdkwork_utils_rust::serde_int64")]
+    pub tenant_id: i64,
+    pub app_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub binding_id: Option<String>,
+    pub hostname: String,
+    pub cdn_provider: String,
+    pub provider_account_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider_domain_ref: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cname_target: Option<String>,
+    pub environment: String,
+    pub status: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verified_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_sync_at: Option<String>,
+    pub created_at: String,
+    pub updated_at: String,
+    pub version: String,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct CdnDomainPage {
+    pub items: Vec<CdnDomainResponse>,
+    #[serde(with = "sdkwork_utils_rust::serde_int64")]
+    pub total: i64,
+    pub page: i32,
+    pub page_size: i32,
+}
+
+/// Binds one CDN subdomain to an application. `hostname` is normalized
+/// (IDNA/lowercase) server-side; `cdnProvider` must be one of the port's
+/// families and `providerAccountId` must name an account advertising the
+/// `cdn` capability in the caller's scope.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateCdnDomainRequest {
+    pub hostname: String,
+    pub cdn_provider: String,
+    pub provider_account_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub binding_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider_domain_ref: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cname_target: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub environment: Option<String>,
+}
+
+/// Lifecycle/provider-ref patch for a CDN domain. Absent members are
+/// unchanged; `status` drives the mapping lifecycle.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateCdnDomainRequest {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider_domain_ref: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cname_target: Option<String>,
+}
+
+// ---------------------------------------------------------------------------
+// Resident storage snapshots (`deploy_app_storage_snapshot`)
+// ---------------------------------------------------------------------------
+
+/// One daily resident-storage gauge for an application scope. Quantities are
+/// decimal strings on the wire (`API_SPEC` §13.6); the value is a level at
+/// `snapshotDate`, never a summable flow.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppStorageSnapshotResponse {
+    pub id: String,
+    pub app_id: String,
+    pub environment: String,
+    pub snapshot_date: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub drive_space_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider_resource_uuid: Option<String>,
+    pub storage_scope: String,
+    #[serde(with = "sdkwork_utils_rust::serde_int64")]
+    pub used_bytes: i64,
+    #[serde(with = "sdkwork_utils_rust::serde_int64")]
+    pub object_count: i64,
+    #[serde(with = "sdkwork_utils_rust::serde_int64")]
+    pub file_count: i64,
+    pub source: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_revision: Option<String>,
+    pub captured_at: String,
+    pub created_at: String,
+    pub updated_at: String,
+    pub version: String,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct AppStorageSnapshotPage {
+    pub items: Vec<AppStorageSnapshotResponse>,
+    #[serde(with = "sdkwork_utils_rust::serde_int64")]
+    pub total: i64,
+    pub page: i32,
+    pub page_size: i32,
 }

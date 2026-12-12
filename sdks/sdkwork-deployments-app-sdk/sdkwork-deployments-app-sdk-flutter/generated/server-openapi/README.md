@@ -60,6 +60,8 @@ client.setHeader('X-Custom-Header', 'value');
 - `client.deployment` - deployment API
 - `client.signing` - signing API
 - `client.usage` - usage API
+- `client.cdnDomain` - cdn_domain API
+- `client.storageSnapshot` - storage_snapshot API
 - `client.appDatabase` - app_database API
 - `client.appEnvironment` - app_environment API
 - `client.downloads` - downloads API
@@ -200,6 +202,31 @@ final params = <String, dynamic>{
   'page_size': 2,
 };
 final result = await client.usage.eventsList(params);
+print(result);
+```
+
+### cdn_domain
+```dart
+// List the CDN subdomain mappings of an app
+final appId = '1';
+final params = <String, dynamic>{
+  'page': 1,
+  'page_size': 2,
+};
+final result = await client.cdnDomain.cdnDomainsList(appId, params);
+print(result);
+```
+
+### storage_snapshot
+```dart
+// List daily resident-storage snapshots of an app
+final appId = '1';
+final params = <String, dynamic>{
+  'page': 1,
+  'page_size': 2,
+  'latest': true,
+};
+final result = await client.storageSnapshot.storageSnapshotsList(appId, params);
 print(result);
 ```
 

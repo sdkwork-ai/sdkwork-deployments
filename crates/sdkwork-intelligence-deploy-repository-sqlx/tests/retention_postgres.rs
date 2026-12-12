@@ -245,8 +245,9 @@ async fn usage_daily_rebuild_is_idempotent_and_reconcilable() {
         .rebuild_usage_daily(Some(window_start), Some(window_end))
         .await
         .expect("rebuild daily");
-    // One row per rollup: the app-attributed day and the tenant-wide day.
-    assert_eq!(first.rebuilt_rows, 2);
+    // One row per rollup scope: app-attributed, tenant-wide, and the
+    // per-organization billing grain (all facts here share one organization).
+    assert_eq!(first.rebuilt_rows, 3);
 
     // The app rollup summed the two app-attributed facts — and only those.
     let app_quantity: i64 = sqlx::query_scalar(
@@ -277,7 +278,7 @@ async fn usage_daily_rebuild_is_idempotent_and_reconcilable() {
         .rebuild_usage_daily(Some(window_start), Some(window_end))
         .await
         .expect("rebuild daily again");
-    assert_eq!(second.rebuilt_rows, 2);
+    assert_eq!(second.rebuilt_rows, 3);
     let app_count: i64 =
         sqlx::query_scalar("SELECT COUNT(*) FROM deploy_app_usage_daily WHERE tenant_id = 7")
             .fetch_one(repository.pool())

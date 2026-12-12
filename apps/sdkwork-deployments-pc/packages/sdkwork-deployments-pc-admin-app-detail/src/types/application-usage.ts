@@ -35,6 +35,11 @@ export const APPLICATION_USAGE_DIMENSIONS = [
   "traffic.requests",
   "traffic.ingress_bytes",
   "traffic.egress_bytes",
+  "cdn.requests",
+  "cdn.egress_bytes",
+  "cdn.ingress_bytes",
+  "cdn.origin_bytes",
+  "cdn.cache_hit_bytes",
   "api.requests",
   "build_minutes",
   "package_storage_bytes",
@@ -75,6 +80,19 @@ export interface ApplicationTrafficUsage {
   requests?: ApplicationUsageMeasure | undefined;
   ingressBytes?: ApplicationUsageMeasure | undefined;
   egressBytes?: ApplicationUsageMeasure | undefined;
+}
+
+/**
+ * CDN totals for the selected window, summed over the application's CDN
+ * subdomains (all providers). A measure is absent when no provider reported
+ * that dimension — absence is coverage information, never a zero.
+ */
+export interface ApplicationCdnUsage {
+  requests?: ApplicationUsageMeasure | undefined;
+  egressBytes?: ApplicationUsageMeasure | undefined;
+  ingressBytes?: ApplicationUsageMeasure | undefined;
+  originBytes?: ApplicationUsageMeasure | undefined;
+  cacheHitBytes?: ApplicationUsageMeasure | undefined;
 }
 
 /** Control-plane and gateway service usage for the selected window. */
@@ -152,8 +170,21 @@ export interface ApplicationUsageLedgerEntry {
    * which is how this read model recovers the serving hostname.
    */
   deduplicationKey?: string | undefined;
+  /** Serving hostname carried by the fact's attribution, when present. */
+  hostname?: string | undefined;
   observedAt?: string | undefined;
   createdAt?: string | undefined;
+}
+
+/** One latest resident-storage gauge (per scope) from `storageSnapshots.latest`. */
+export interface ApplicationStorageSnapshotItem {
+  scope: string;
+  driveSpaceId?: string | undefined;
+  usedBytes: string;
+  objectCount: string;
+  fileCount: string;
+  snapshotDate: string;
+  source: string;
 }
 
 /** Traffic plane of the usage snapshot. */
@@ -170,6 +201,10 @@ export interface ApplicationTrafficSnapshot {
   totals: ApplicationTrafficUsage;
   trend: readonly ApplicationTrafficTrendPoint[];
   byHostname: readonly ApplicationTrafficByHostname[];
+  /** CDN totals over the window; absent when no CDN fact was measured. */
+  cdn?: ApplicationCdnUsage | undefined;
+  /** CDN requests/egress broken down by accelerated subdomain. */
+  cdnByHostname?: readonly ApplicationTrafficByHostname[] | undefined;
   /** Traffic dimensions the ledger returned, for the ledger table's facets. */
   dimensions: readonly string[];
   completeness: ApplicationUsageCompleteness;
@@ -182,6 +217,11 @@ export interface ApplicationStorageSnapshot {
   items: readonly ApplicationStorageUsage[];
   quotas: readonly ApplicationStorageQuota[];
   packages: readonly ApplicationPackageFootprint[];
+  /**
+   * Latest resident-byte gauges per scope (Drive-backed snapshots). Gauges
+   * are levels, never summed with the flow-shaped `items` above.
+   */
+  snapshots?: readonly ApplicationStorageSnapshotItem[] | undefined;
   completeness: ApplicationUsageCompleteness;
 }
 

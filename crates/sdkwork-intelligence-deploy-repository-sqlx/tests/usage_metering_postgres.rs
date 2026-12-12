@@ -82,6 +82,10 @@ fn usage_command(tenant_id: i64, deduplication_key: &str) -> InsertUsageEventCom
         source_target_uuid: Some("target-uuid-1".to_owned()),
         source_window_id: Some(format!("build:{deduplication_key}")),
         deduplication_key: deduplication_key.to_owned(),
+        hostname_ascii: None,
+        cdn_domain_id: None,
+        cdn_provider: None,
+        provider_account_id: None,
     }
 }
 

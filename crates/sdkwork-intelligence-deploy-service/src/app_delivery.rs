@@ -6,11 +6,12 @@ use async_trait::async_trait;
 use sdkwork_deploy_contract::{
     AppDatabaseMigrationPage, AppDatabaseMigrationResponse, AppDatabaseProfilePage,
     AppDatabaseProfileResponse, AppDomainPage, AppEnvironmentPage, AppEnvironmentResponse, AppKind,
-    AppOwnerType, AppPage, AppReleasePage, AppReleaseResponse, AppResponse, BuildPage,
-    BuildResponse, BuildTemplatePage, BuildTemplateResponse, ChannelKey, ChannelPage,
-    ChannelResponse, ChannelRolloutPage, ChannelRolloutResponse, CreateAppDatabaseMigrationRequest,
-    CreateAppDatabaseProfileRequest, CreateAppDeploymentRequest, CreateAppEnvironmentRequest,
-    CreateAppReleaseRequest, CreateAppRequest, CreateBuildRequest, CreateBuildTemplateRequest,
+    AppOwnerType, AppPage, AppReleasePage, AppReleaseResponse, AppResponse, AppStorageSnapshotPage,
+    AppStorageSnapshotResponse, BuildPage, BuildResponse, BuildTemplatePage, BuildTemplateResponse,
+    CdnDomainPage, CdnDomainResponse, ChannelKey, ChannelPage, ChannelResponse, ChannelRolloutPage,
+    ChannelRolloutResponse, CreateAppDatabaseMigrationRequest, CreateAppDatabaseProfileRequest,
+    CreateAppDeploymentRequest, CreateAppEnvironmentRequest, CreateAppReleaseRequest,
+    CreateAppRequest, CreateBuildRequest, CreateBuildTemplateRequest, CreateCdnDomainRequest,
     CreatePlatformTargetRequest, CreateSigningIdentityRequest, CreateSourceRepositoryRequest,
     DeployAppRequestContext, DeployServiceError, DeployServiceResult, DeploymentStatus,
     EnvironmentPromotionPage, EnvironmentPromotionResponse, ListAppsQuery, PackagePage,
@@ -18,14 +19,14 @@ use sdkwork_deploy_contract::{
     PromoteEnvironmentRequest, RegisterPackageRequest, ReleaseStatus, SigningIdentityPage,
     SigningIdentityResponse, SourceRepositoryPage, SourceRepositoryResponse,
     UpdateAppDatabaseProfileRequest, UpdateAppEnvironmentRequest, UpdateAppRequest,
-    UpdateBuildStateRequest, UsageEventPage, UsageEventQuery, VmArtifactReadDelegation,
-    VmArtifactReadDelegationClaims, VmDeploymentArtifactTarget, VmDeploymentDispatchRequest,
-    VmDeploymentDispatchResponse, VmDeploymentObservationRequest, VmDeploymentObservationResponse,
-    VmRuntimeProfile, ENTITLEMENT_DIMENSION_ACTIVE_APPS, ENTITLEMENT_DIMENSION_BUILD_CONCURRENCY,
-    ENTITLEMENT_DIMENSION_DEPLOYMENT_COUNT, ENTITLEMENT_DIMENSION_PACKAGE_STORAGE_BYTES,
-    ENTITLEMENT_DIMENSION_PLATFORM_TARGETS, ENTITLEMENT_DIMENSION_RELEASE_COUNT,
-    USAGE_DIMENSION_BUILD_MINUTES, USAGE_DIMENSION_DEPLOYMENT_COUNT,
-    USAGE_DIMENSION_PACKAGE_STORAGE_BYTES,
+    UpdateBuildStateRequest, UpdateCdnDomainRequest, UsageEventPage, UsageEventQuery,
+    VmArtifactReadDelegation, VmArtifactReadDelegationClaims, VmDeploymentArtifactTarget,
+    VmDeploymentDispatchRequest, VmDeploymentDispatchResponse, VmDeploymentObservationRequest,
+    VmDeploymentObservationResponse, VmRuntimeProfile, ENTITLEMENT_DIMENSION_ACTIVE_APPS,
+    ENTITLEMENT_DIMENSION_BUILD_CONCURRENCY, ENTITLEMENT_DIMENSION_DEPLOYMENT_COUNT,
+    ENTITLEMENT_DIMENSION_PACKAGE_STORAGE_BYTES, ENTITLEMENT_DIMENSION_PLATFORM_TARGETS,
+    ENTITLEMENT_DIMENSION_RELEASE_COUNT, USAGE_DIMENSION_BUILD_MINUTES,
+    USAGE_DIMENSION_DEPLOYMENT_COUNT, USAGE_DIMENSION_PACKAGE_STORAGE_BYTES,
 };
 use sdkwork_deploy_core::{
     required_identity_field, validate_app_kind_platform, validate_catalog_name,
@@ -38,7 +39,10 @@ use sdkwork_deploy_identity_provisioning_port::{
     DeployApplicationProvisioningCommand, ProvisioningOutcome,
 };
 
-use crate::repository::{InsertAuditLogCommand, InsertUsageEventCommand};
+use crate::repository::{
+    CdnUsagePullRunRecord, InsertAuditLogCommand, InsertUsageEventCommand,
+    RecordCdnUsagePullRunCommand, UpsertAppStorageSnapshotCommand,
+};
 use crate::DeployService;
 
 const CHANNEL_KEYS: &[&str] = &["stable", "beta", "alpha", "qa"];
@@ -1073,6 +1077,10 @@ impl DeployService {
                 source_target_uuid: Some(build.platform_target_id.clone()),
                 source_window_id: Some(format!("build:{}", build.id)),
                 deduplication_key: format!("build:{}", build.id),
+                hostname_ascii: None,
+                cdn_domain_id: None,
+                cdn_provider: None,
+                provider_account_id: None,
             })
             .await;
         }
@@ -1144,6 +1152,10 @@ impl DeployService {
             source_target_uuid: Some(app_uuid),
             source_window_id: Some(format!("package:{}", package.id)),
             deduplication_key: format!("package:{}", package.id),
+            hostname_ascii: None,
+            cdn_domain_id: None,
+            cdn_provider: None,
+            provider_account_id: None,
         })
         .await;
         Ok(package)
@@ -1338,6 +1350,10 @@ impl DeployService {
             source_target_uuid: Some(deployment.app_id.clone()),
             source_window_id: Some(format!("deployment:{}", deployment.id)),
             deduplication_key: format!("deployment:{}", deployment.id),
+            hostname_ascii: None,
+            cdn_domain_id: None,
+            cdn_provider: None,
+            provider_account_id: None,
         })
         .await;
         Ok(deployment)
@@ -1449,6 +1465,207 @@ impl DeployService {
     ) -> DeployServiceResult<UsageEventPage> {
         let tenant_id = Self::tenant_id(context)?;
         self.repository.list_usage_events(tenant_id, query).await
+    }
+
+    // -- CDN subdomain mappings & storage snapshots (REQ-2026-0003) ------------
+
+    /// Binds a CDN subdomain to the application. Validates the provider family
+    /// and that the pinned IAM account can actually measure that family
+    /// (`cdn` capability + matching vendor family — a DNSPod token pins for
+    /// DNS but must never pin for Tencent CDN). The account-center check runs
+    /// before any write, so an unusable pin fails this request, not the first
+    /// pull.
+    pub async fn create_cdn_domain(
+        &self,
+        context: &DeployAppRequestContext,
+        app_id: &str,
+        request: &CreateCdnDomainRequest,
+    ) -> DeployServiceResult<CdnDomainResponse> {
+        let tenant_id = Self::tenant_id(context)?;
+        self.assert_app_access(context, tenant_id, app_id).await?;
+        let family = sdkwork_deploy_contract::cdn_provider::ALL
+            .iter()
+            .copied()
+            .find(|provider| provider.eq_ignore_ascii_case(request.cdn_provider.trim()))
+            .ok_or_else(|| {
+                DeployServiceError::validation(format!(
+                    "cdnProvider `{}` is not one of {}",
+                    request.cdn_provider,
+                    sdkwork_deploy_contract::cdn_provider::ALL.join(", ")
+                ))
+            })?;
+        let hostname = crate::domain_verification::normalize_domain_hostname(&request.hostname)?;
+        if hostname.starts_with("*.") {
+            return Err(DeployServiceError::validation(
+                "cdn domain hostname must be an exact accelerated domain, not a wildcard",
+            ));
+        }
+        let account = self
+            .cloud_accounts
+            .ensure_bindable(
+                tenant_id,
+                context.actor_id,
+                request.provider_account_id.trim(),
+            )
+            .await?;
+        if account.cdn_provider() != Some(family)
+            || !account.serves_capability(sdkwork_deploy_cloud_account_port::CAPABILITY_CDN)
+        {
+            return Err(DeployServiceError::conflict(format!(
+                "cloud account `{}` cannot measure {family} CDN usage: it must resolve to the \
+                 {family} vendor family and advertise the `cdn` capability",
+                account.id
+            )));
+        }
+        let mut normalized = request.clone();
+        normalized.hostname = hostname;
+        normalized.cdn_provider = family.to_owned();
+        normalized.provider_account_id = request.provider_account_id.trim().to_owned();
+        let domain = self
+            .repository
+            .create_cdn_domain(tenant_id, context.actor_id, app_id, &normalized)
+            .await?;
+        self.audit_app_action(context, "cdnDomain.create", &domain.id)
+            .await?;
+        Ok(domain)
+    }
+
+    pub async fn list_cdn_domains(
+        &self,
+        context: &DeployAppRequestContext,
+        app_id: &str,
+        page: i32,
+        page_size: i32,
+    ) -> DeployServiceResult<CdnDomainPage> {
+        let tenant_id = Self::tenant_id(context)?;
+        self.assert_app_access(context, tenant_id, app_id).await?;
+        self.repository
+            .list_cdn_domains(tenant_id, app_id, page, page_size)
+            .await
+    }
+
+    pub async fn update_cdn_domain(
+        &self,
+        context: &DeployAppRequestContext,
+        app_id: &str,
+        cdn_domain_id: &str,
+        request: &UpdateCdnDomainRequest,
+    ) -> DeployServiceResult<CdnDomainResponse> {
+        let tenant_id = Self::tenant_id(context)?;
+        self.assert_app_access(context, tenant_id, app_id).await?;
+        if let Some(status) = request.status.as_deref() {
+            match status.trim() {
+                "PENDING" | "ACTIVE" | "PAUSED" | "FAILED" | "ARCHIVED" => {}
+                other => {
+                    return Err(DeployServiceError::validation(format!(
+                        "cdn domain status `{other}` is not supported"
+                    )));
+                }
+            }
+        }
+        let domain = self
+            .repository
+            .update_cdn_domain(tenant_id, context.actor_id, app_id, cdn_domain_id, request)
+            .await?;
+        self.audit_app_action(context, "cdnDomain.update", &domain.id)
+            .await?;
+        Ok(domain)
+    }
+
+    pub async fn list_app_storage_snapshots(
+        &self,
+        context: &DeployAppRequestContext,
+        app_id: &str,
+        page: i32,
+        page_size: i32,
+    ) -> DeployServiceResult<AppStorageSnapshotPage> {
+        let tenant_id = Self::tenant_id(context)?;
+        self.assert_app_access(context, tenant_id, app_id).await?;
+        self.repository
+            .list_app_storage_snapshots(tenant_id, app_id, page, page_size)
+            .await
+    }
+
+    /// Latest gauge per scope — the console storage card. Returns an empty
+    /// list (not fabricated zeroes) until the first snapshot capture runs.
+    pub async fn latest_app_storage_snapshots(
+        &self,
+        context: &DeployAppRequestContext,
+        app_id: &str,
+    ) -> DeployServiceResult<Vec<AppStorageSnapshotResponse>> {
+        let tenant_id = Self::tenant_id(context)?;
+        self.assert_app_access(context, tenant_id, app_id).await?;
+        self.repository
+            .latest_app_storage_snapshots(tenant_id, app_id)
+            .await
+    }
+
+    /// Worker-facing: fixes one daily storage gauge captured from Drive.
+    /// Tenant/app ownership is re-resolved inside the repository transaction.
+    pub async fn upsert_app_storage_snapshot(
+        &self,
+        command: &UpsertAppStorageSnapshotCommand,
+    ) -> DeployServiceResult<AppStorageSnapshotResponse> {
+        self.repository.upsert_app_storage_snapshot(command).await
+    }
+
+    /// Worker-facing: ledgers one CDN statistics pull window.
+    pub async fn record_cdn_usage_pull_run(
+        &self,
+        command: &RecordCdnUsagePullRunCommand,
+    ) -> DeployServiceResult<CdnUsagePullRunRecord> {
+        self.repository.record_cdn_usage_pull_run(command).await
+    }
+
+    /// Worker-facing sweep input: every ACTIVE CDN domain, all tenants.
+    pub async fn list_active_cdn_domains_for_pull(
+        &self,
+    ) -> DeployServiceResult<Vec<CdnDomainResponse>> {
+        self.repository.list_active_cdn_domains().await
+    }
+
+    /// Worker-facing: pull one CDN domain's window through `port`, ingest the
+    /// facts, and ledger the run. The credential is resolved from the IAM
+    /// account center here (never stored); attribution of the facts is
+    /// re-resolved by hostname inside ingest, so the pull path cannot become
+    /// a second tenant/organization authority.
+    pub async fn pull_cdn_domain_usage(
+        &self,
+        port: &dyn sdkwork_deploy_cdn_port::CdnUsagePullPort,
+        cdn_domain_id: &str,
+        window: &sdkwork_deploy_cdn_port::PullWindow,
+    ) -> DeployServiceResult<sdkwork_deploy_cdn_port::PullOutcome> {
+        let domain = self
+            .repository
+            .retrieve_cdn_domain_by_uuid(cdn_domain_id)
+            .await?
+            .ok_or_else(|| DeployServiceError::not_found("cdn domain not found"))?;
+        if domain.status != "ACTIVE" {
+            return Err(DeployServiceError::conflict(format!(
+                "cdn domain `{}` is {}; only ACTIVE domains are pulled",
+                domain.id, domain.status
+            )));
+        }
+        let credential = self
+            .cloud_accounts
+            .resolve_cdn_credential(
+                domain.tenant_id,
+                &domain.provider_account_id,
+                Some(&domain.cdn_provider),
+            )
+            .await?;
+        let target = sdkwork_deploy_cdn_port::CdnPullTarget {
+            tenant_id: domain.tenant_id,
+            cdn_domain_uuid: domain.id.clone(),
+            hostname: domain.hostname.clone(),
+            cdn_provider: domain.cdn_provider.clone(),
+            provider_domain_ref: domain.provider_domain_ref.clone(),
+            credential,
+        };
+        let sink = RepositoryCdnUsageSink {
+            repository: &self.repository,
+        };
+        sdkwork_deploy_cdn_port::pull_and_ingest(port, &sink, &target, window).await
     }
 
     // -- application database structure contract -------------------------------
@@ -1997,6 +2214,52 @@ pub(crate) fn assert_app_reachable(
                 Err(DeployServiceError::not_found("app not found"))
             }
         }
+    }
+}
+
+/// Repository-backed sink for CDN pulls: facts go through the same
+/// deduplicating batch ingest as Web Server traffic, and every window lands
+/// in the pull-run ledger with its outcome counts.
+struct RepositoryCdnUsageSink<'a> {
+    repository: &'a std::sync::Arc<dyn crate::repository::DeployRepositoryPort>,
+}
+
+#[async_trait]
+impl sdkwork_deploy_cdn_port::CdnUsageSink for RepositoryCdnUsageSink<'_> {
+    async fn ingest(
+        &self,
+        items: &[sdkwork_deploy_contract::UsageEventIngestItem],
+    ) -> DeployServiceResult<sdkwork_deploy_contract::UsageIngestResult> {
+        self.repository.insert_usage_events_batch(items).await
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn record_pull_run(
+        &self,
+        target: &sdkwork_deploy_cdn_port::CdnPullTarget,
+        window: &sdkwork_deploy_cdn_port::PullWindow,
+        status: &str,
+        result: Option<&sdkwork_deploy_contract::UsageIngestResult>,
+        provider_request_ref: Option<&str>,
+        error: Option<&str>,
+    ) -> DeployServiceResult<()> {
+        let counts = result.cloned().unwrap_or_default();
+        self.repository
+            .record_cdn_usage_pull_run(&RecordCdnUsagePullRunCommand {
+                tenant_id: target.tenant_id,
+                cdn_domain_id: target.cdn_domain_uuid.clone(),
+                window_start: window.start.clone(),
+                window_end: window.end.clone(),
+                pull_status: status.to_owned(),
+                facts_ingested: counts.ingested as i64,
+                facts_duplicated: counts.duplicates as i64,
+                facts_rejected: counts.rejected as i64,
+                provider_request_ref: provider_request_ref.map(str::to_owned),
+                error_code: None,
+                error_message: error.map(|message| message.chars().take(1000).collect::<String>()),
+            })
+            .await?;
+        Ok(())
     }
 }
 

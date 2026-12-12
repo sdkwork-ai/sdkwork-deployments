@@ -163,6 +163,13 @@ export interface ApplicationDetailMessages {
       apiCallsHint: string;
       apiCallsTenant: string;
     };
+    cdn: {
+      title: string;
+      egress: string;
+      requests: string;
+      cacheHit: string;
+      origin: string;
+    };
     trend: {
       title: string;
       requests: string;

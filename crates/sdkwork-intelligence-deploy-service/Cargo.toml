@@ -20,6 +20,7 @@ sdkwork-deploy-certificate-material.workspace = true
 # service carries no `sdkwork_drive_*` dependency of its own.
 sdkwork-deploy-certificate-archive-port.workspace = true
 sdkwork-deploy-cloud-account-port.workspace = true
+sdkwork-deploy-cdn-port.workspace = true
 sdkwork-deploy-content-provider-port.workspace = true
 sdkwork-deploy-drive-port.workspace = true
 sdkwork-deploy-identity-provisioning-port.workspace = true

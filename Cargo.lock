@@ -2131,7 +2131,7 @@ dependencies = [
  "tokio",
  "tokio-rustls",
  "tower-service",
- "webpki-roots",
+ "webpki-roots 1.0.8",
 ]
 
 [[package]]
@@ -3560,7 +3560,7 @@ dependencies = [
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
- "webpki-roots",
+ "webpki-roots 1.0.8",
 ]
 
 [[package]]
@@ -4069,6 +4069,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "sdkwork-deploy-cdn-port"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "chrono",
+ "reqwest",
+ "sdkwork-deploy-cloud-account-port",
+ "sdkwork-deploy-contract",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tokio",
+]
+
+[[package]]
+name = "sdkwork-deploy-cdn-usage-worker"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "sdkwork-deploy-cdn-port",
+ "sdkwork-deploy-contract",
+ "sdkwork-deploy-service-host",
+ "sdkwork-intelligence-deploy-service",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
 name = "sdkwork-deploy-certificate-archive-port"
 version = "0.1.0"
 dependencies = [
@@ -4562,6 +4592,7 @@ dependencies = [
  "async-trait",
  "chrono",
  "sdkwork-utils-rust",
+ "serde_json",
  "thiserror 2.0.18",
 ]
 
@@ -4611,6 +4642,7 @@ dependencies = [
  "reqwest",
  "ring",
  "rsa",
+ "rustls",
  "sdkwork-database-config",
  "sdkwork-database-sqlx",
  "sdkwork-iam-bootstrap",
@@ -4628,6 +4660,7 @@ dependencies = [
  "tracing",
  "urlencoding",
  "uuid",
+ "webpki-roots 0.26.11",
 ]
 
 [[package]]
@@ -4651,6 +4684,7 @@ dependencies = [
  "sdkwork-database-lifecycle",
  "sdkwork-database-spi",
  "sdkwork-database-sqlx",
+ "sdkwork-deploy-cdn-port",
  "sdkwork-deploy-certificate-material",
  "sdkwork-deploy-cloud-account-port",
  "sdkwork-deploy-content-provider-port",
@@ -4684,6 +4718,7 @@ dependencies = [
  "reqwest",
  "sdkwork-database-id",
  "sdkwork-deploy-archive",
+ "sdkwork-deploy-cdn-port",
  "sdkwork-deploy-certificate-archive-port",
  "sdkwork-deploy-certificate-material",
  "sdkwork-deploy-cloud-account-port",
@@ -4912,6 +4947,7 @@ dependencies = [
  "sdkwork-intelligence-deploy-repository-sqlx",
  "sdkwork-intelligence-deploy-service",
  "sdkwork-routes-deploy-common",
+ "sdkwork-utils-rust",
  "sdkwork-web-axum",
  "sdkwork-web-core",
  "serde",
@@ -5601,7 +5637,7 @@ dependencies = [
  "tokio-stream",
  "tracing",
  "url",
- "webpki-roots",
+ "webpki-roots 1.0.8",
 ]
 
 [[package]]
@@ -6550,6 +6586,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b96554aa2acc8ccdb7e1c9a58a7a68dd5d13bccc69cd124cb09406db612a1c9b"
 dependencies = [
  "rustls-pki-types",
+]
+
+[[package]]
+name = "webpki-roots"
+version = "0.26.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "521bc38abb08001b01866da9f51eb7c5d647a19260e00054a8c7fd5f9e57f7a9"
+dependencies = [
+ "webpki-roots 1.0.8",
 ]
 
 [[package]]

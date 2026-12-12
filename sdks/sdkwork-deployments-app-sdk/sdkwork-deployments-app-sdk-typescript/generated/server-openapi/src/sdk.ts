@@ -15,6 +15,8 @@ import { ReleaseApi, createReleaseApi } from './api/release';
 import { DeploymentApi, createDeploymentApi } from './api/deployment';
 import { SigningApi, createSigningApi } from './api/signing';
 import { UsageApi, createUsageApi } from './api/usage';
+import { CdnDomainApi, createCdnDomainApi } from './api/cdn-domain';
+import { StorageSnapshotApi, createStorageSnapshotApi } from './api/storage-snapshot';
 import { AppDatabaseApi, createAppDatabaseApi } from './api/app-database';
 import { AppEnvironmentApi, createAppEnvironmentApi } from './api/app-environment';
 import { DownloadsApi, createDownloadsApi } from './api/downloads';
@@ -37,6 +39,8 @@ export class SdkworkDeployAppClient {
   public readonly deployment: DeploymentApi;
   public readonly signing: SigningApi;
   public readonly usage: UsageApi;
+  public readonly cdnDomain: CdnDomainApi;
+  public readonly storageSnapshot: StorageSnapshotApi;
   public readonly appDatabase: AppDatabaseApi;
   public readonly appEnvironment: AppEnvironmentApi;
   public readonly downloads: DownloadsApi;
@@ -70,6 +74,10 @@ export class SdkworkDeployAppClient {
     this.signing = createSigningApi(this.httpClient);
 
     this.usage = createUsageApi(this.httpClient);
+
+    this.cdnDomain = createCdnDomainApi(this.httpClient);
+
+    this.storageSnapshot = createStorageSnapshotApi(this.httpClient);
 
     this.appDatabase = createAppDatabaseApi(this.httpClient);
 

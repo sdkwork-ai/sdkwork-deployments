@@ -78,6 +78,11 @@ pub const CLOUD_ACCOUNT_SCOPES: &[&str] = &[
 /// The capability an account must advertise to be offered for DNS automation.
 pub const CAPABILITY_DNS: &str = "dns";
 
+/// The capability an account must advertise to measure CDN usage statistics
+/// (REQ-2026-0003). Registered in the IAM account center alongside `dns`;
+/// an account advertising only `dns` is **not** offered for CDN pulls.
+pub const CAPABILITY_CDN: &str = "cdn";
+
 /// Credential shapes a DNS family's secret is stored as.
 ///
 /// Deploy names them itself rather than importing IAM's constants, so this crate's
@@ -193,6 +198,87 @@ pub mod dns_provider {
     }
 }
 
+/// The CDN provider families Deploy can pull usage statistics through.
+///
+/// Mirrors [`dns_provider`] discipline: canonical vendor code first (the code
+/// written on a newly registered account), the full spelling set for reads,
+/// and a resolver that strips the `_cdn` suffix so `aliyun_cdn` and `aliyun`
+/// name the same family.
+///
+/// **Tencent CDN is not DNSPod.** DNSPod issues two unrelated credential
+/// pairs: a Tencent Cloud CAM key (`SecretId` + `SecretKey`, which also
+/// unlocks CDN statistics) and a DNSPod Token (`ID` + `Token`, which can only
+/// edit DNS records). The DNS family deliberately accepts legacy `tencent`
+/// spellings (see [`dns_provider::vendor_codes_for`]); the CDN family must
+/// never resolve `dnspod`, because a DNSPod token answering a CDN statistics
+/// call fails at the first pull — and a silent fallback would attribute that
+/// failure to the tenant instead of to the credential.
+pub mod cdn_provider {
+    /// Alibaba Cloud CDN. Same AccessKey pair as Aliyun DNS.
+    pub const ALIYUN_CDN: &str = "ALIYUN_CDN";
+    /// Tencent Cloud CDN. CAM key pair (`tencent`/`qcloud`), never DNSPod Token.
+    pub const TENCENT_CDN: &str = "TENCENT_CDN";
+    /// Cloudflare CDN analytics. Single bearer token with zone-analytics read.
+    pub const CLOUDFLARE: &str = "CLOUDFLARE";
+
+    /// Every family this module can measure, in the order the console offers them.
+    pub const ALL: [&str; 3] = [ALIYUN_CDN, TENCENT_CDN, CLOUDFLARE];
+
+    /// Whether `value` names a family this module can measure.
+    pub fn is_supported(value: &str) -> bool {
+        ALL.iter()
+            .any(|family| family.eq_ignore_ascii_case(value.trim()))
+    }
+
+    /// Canonical uppercase spelling of a family, or `None` when unsupported.
+    pub fn normalize(value: &str) -> Option<&'static str> {
+        let trimmed = value.trim();
+        ALL.iter()
+            .copied()
+            .find(|family| family.eq_ignore_ascii_case(trimmed))
+    }
+
+    /// Every vendor code that drives this family, **canonical first**.
+    /// See the module docs for why `dnspod` is absent under `TENCENT_CDN`.
+    pub fn vendor_codes_for(family: &str) -> &'static [&'static str] {
+        match normalize(family) {
+            Some(ALIYUN_CDN) => &["aliyun", "ali"],
+            Some(TENCENT_CDN) => &["tencent", "qcloud"],
+            Some(CLOUDFLARE) => &["cloudflare", "cf"],
+            _ => &[],
+        }
+    }
+
+    /// The IAM `vendorCode` to *write* on a new account for this family.
+    pub fn vendor_code_for(family: &str) -> Option<&'static str> {
+        vendor_codes_for(family).first().copied()
+    }
+
+    /// The family a vendor code drives, or `None` when the vendor is not a CDN one.
+    pub fn family_for_vendor_code(vendor_code: &str) -> Option<&'static str> {
+        let code = vendor_code.trim().to_ascii_lowercase();
+        if code.is_empty() {
+            return None;
+        }
+        let code = code.strip_suffix("_cdn").unwrap_or(&code);
+        match code {
+            "aliyun" | "ali" => Some(ALIYUN_CDN),
+            "tencent" | "qcloud" => Some(TENCENT_CDN),
+            "cloudflare" | "cf" => Some(CLOUDFLARE),
+            _ => None,
+        }
+    }
+
+    /// How a secret is shaped for this family.
+    pub fn credential_kind_for(family: &str) -> Option<&'static str> {
+        match normalize(family)? {
+            ALIYUN_CDN | TENCENT_CDN => Some(super::CREDENTIAL_KIND_ACCESS_KEY_PAIR),
+            CLOUDFLARE => Some(super::CREDENTIAL_KIND_BEARER_TOKEN),
+            _ => None,
+        }
+    }
+}
+
 /// One cloud account, as Deploy needs to see it.
 ///
 /// Never carries credential material. This is deliberately a projection of the
@@ -242,6 +328,15 @@ impl CloudAccount {
     /// The DNS family this account can drive, from its vendor code.
     pub fn dns_provider(&self) -> Option<&'static str> {
         dns_provider::family_for_vendor_code(&self.vendor_code)
+    }
+
+    /// The CDN family this account can measure, from its vendor code.
+    ///
+    /// Note the deliberate asymmetry with [`Self::dns_provider`]: a `dnspod`
+    /// account resolves to `DNSPOD` here for DNS but to **no** CDN family —
+    /// its token cannot read CDN statistics (see [`cdn_provider`]).
+    pub fn cdn_provider(&self) -> Option<&'static str> {
+        cdn_provider::family_for_vendor_code(&self.vendor_code)
     }
 
     /// Whether the account advertises a capability. An empty list means
@@ -407,6 +502,32 @@ impl fmt::Debug for DnsAccountCredential {
     }
 }
 
+/// Everything needed to pull CDN usage statistics through one account.
+///
+/// Plaintext like [`DnsAccountCredential`]: it exists for the length of one
+/// pull, is never logged (see the redacted `Debug`), and never persisted.
+pub struct CdnAccountCredential {
+    pub account_id: String,
+    /// The CDN family that will measure, canonical uppercase.
+    pub cdn_provider: String,
+    /// Public half (AccessKeyId / CAM SecretId). Empty for bearer-token families.
+    pub access_key_id: String,
+    /// Secret half (AccessKeySecret / SecretKey / API token).
+    pub secret_access_key: String,
+}
+
+impl fmt::Debug for CdnAccountCredential {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("CdnAccountCredential")
+            .field("account_id", &self.account_id)
+            .field("cdn_provider", &self.cdn_provider)
+            .field("access_key_id", &self.access_key_id)
+            .field("secret_access_key", &"<redacted>")
+            .finish()
+    }
+}
+
 /// The account center, as Deploy uses it.
 #[async_trait]
 pub trait DeployCloudAccountPort: Send + Sync {
@@ -467,6 +588,21 @@ pub trait DeployCloudAccountPort: Send + Sync {
         account_id: &str,
         dns_provider: Option<&str>,
     ) -> DeployServiceResult<DnsAccountCredential>;
+
+    /// Decrypts the credential behind a pinned account, for a CDN usage pull.
+    ///
+    /// Mirrors [`Self::resolve_dns_credential`]: the mapping row's declared
+    /// `cdn_provider` wins when present; the account must resolve to that CDN
+    /// family and advertise the `cdn` capability (an empty capability list
+    /// means "unspecified", reusable for every capability — the account
+    /// center's own rule). A DNSPod-token account therefore resolves for DNS
+    /// but is refused here when `cdn_provider` is `TENCENT_CDN`.
+    async fn resolve_cdn_credential(
+        &self,
+        tenant_id: i64,
+        account_id: &str,
+        cdn_provider: Option<&str>,
+    ) -> DeployServiceResult<CdnAccountCredential>;
 }
 
 /// The adapter the service host installed, or the honest absence of one.
@@ -566,6 +702,50 @@ impl DeployCloudAccountPort for DeployCloudAccountPortAdapter {
             Self::Unconfigured => Err(Self::unconfigured("resolving a DNS provider credential")),
         }
     }
+
+    async fn resolve_cdn_credential(
+        &self,
+        tenant_id: i64,
+        account_id: &str,
+        cdn_provider: Option<&str>,
+    ) -> DeployServiceResult<CdnAccountCredential> {
+        match self {
+            Self::Iam(port) => {
+                port.resolve_cdn_credential(tenant_id, account_id, cdn_provider)
+                    .await
+            }
+            Self::Memory(port) => {
+                port.resolve_cdn_credential(tenant_id, account_id, cdn_provider)
+                    .await
+            }
+            Self::Unconfigured => Err(Self::unconfigured("resolving a CDN provider credential")),
+        }
+    }
+}
+
+/// The CDN family a pinned account is expected to measure. Same rule as
+/// [`resolve_dns_family`]: the mapping row's declared family wins, otherwise
+/// the account's vendor decides.
+pub(crate) fn resolve_cdn_family(
+    account: &CloudAccount,
+    declared: Option<&str>,
+) -> DeployServiceResult<&'static str> {
+    if let Some(raw) = declared.map(str::trim).filter(|value| !value.is_empty()) {
+        return cdn_provider::normalize(raw).ok_or_else(|| {
+            DeployServiceError::validation(format!(
+                "cdnProvider `{raw}` is not one of {}",
+                cdn_provider::ALL.join(", ")
+            ))
+        });
+    }
+    account.cdn_provider().ok_or_else(|| {
+        DeployServiceError::validation(format!(
+            "cloud account `{}` uses vendor `{}`, which does not drive a supported CDN provider ({})",
+            account.id,
+            account.vendor_code,
+            cdn_provider::ALL.join(", ")
+        ))
+    })
 }
 
 /// The DNS family a pinned account is expected to drive.
@@ -740,5 +920,65 @@ mod provider_vocabulary_tests {
         assert!(dns_provider::vendor_codes_for("HTTP_REQUEST").is_empty());
         assert!(dns_provider::vendor_codes_for("").is_empty());
         assert_eq!(dns_provider::vendor_code_for("HTTP_REQUEST"), None);
+    }
+}
+
+#[cfg(test)]
+mod cdn_provider_vocabulary_tests {
+    use super::cdn_provider;
+
+    #[test]
+    fn every_cdn_family_writes_its_first_spelling() {
+        for family in cdn_provider::ALL {
+            let codes = cdn_provider::vendor_codes_for(family);
+            assert!(!codes.is_empty(), "{family} has no vendor code to write");
+            assert_eq!(
+                cdn_provider::vendor_code_for(family),
+                codes.first().copied(),
+                "{family} writes a code that is not the first of its own vocabulary"
+            );
+        }
+    }
+
+    #[test]
+    fn every_cdn_spelling_resolves_back_to_the_family_that_lists_it() {
+        for family in cdn_provider::ALL {
+            for code in cdn_provider::vendor_codes_for(family) {
+                assert_eq!(
+                    cdn_provider::family_for_vendor_code(code),
+                    Some(family),
+                    "`{code}` is listed under {family} but resolves to something else"
+                );
+                assert_eq!(
+                    cdn_provider::family_for_vendor_code(&format!("  {code}_CDN ")),
+                    Some(family),
+                    "`{code}_cdn` is not resolved like `{code}`"
+                );
+            }
+        }
+    }
+
+    /// The Tencent split: a DNSPod token can edit DNS records but cannot read
+    /// CDN statistics, so `dnspod` must resolve to **no** CDN family while the
+    /// CAM spellings resolve to `TENCENT_CDN`.
+    #[test]
+    fn dnspod_token_never_resolves_to_a_cdn_family() {
+        assert_eq!(cdn_provider::family_for_vendor_code("dnspod"), None);
+        assert_eq!(
+            cdn_provider::family_for_vendor_code("tencent"),
+            Some(cdn_provider::TENCENT_CDN)
+        );
+        assert_eq!(
+            cdn_provider::family_for_vendor_code("qcloud"),
+            Some(cdn_provider::TENCENT_CDN)
+        );
+        assert!(!cdn_provider::vendor_codes_for(cdn_provider::TENCENT_CDN).contains(&"dnspod"));
+    }
+
+    #[test]
+    fn an_unknown_cdn_family_has_no_spellings() {
+        assert!(cdn_provider::vendor_codes_for("AKAMAI").is_empty());
+        assert_eq!(cdn_provider::vendor_code_for("AKAMAI"), None);
+        assert_eq!(cdn_provider::family_for_vendor_code("akamai"), None);
     }
 }

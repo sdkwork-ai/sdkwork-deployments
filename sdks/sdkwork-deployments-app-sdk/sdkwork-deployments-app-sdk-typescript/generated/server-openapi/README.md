@@ -70,6 +70,8 @@ const client = new SdkworkDeployAppClient({
 - `client.deployment` - deployment API
 - `client.signing` - signing API
 - `client.usage` - usage API
+- `client.cdnDomain` - cdn_domain API
+- `client.storageSnapshot` - storage_snapshot API
 - `client.appDatabase` - app_database API
 - `client.appEnvironment` - app_environment API
 - `client.downloads` - downloads API
@@ -211,6 +213,31 @@ const params = {
   page_size: 2,
 };
 const result = await client.usage.usageEvents.list(params);
+```
+
+### cdn_domain
+
+```typescript
+// List the CDN subdomain mappings of an app
+const appId = '1';
+const params = {
+  page: 1,
+  page_size: 2,
+};
+const result = await client.cdnDomain.list(appId, params);
+```
+
+### storage_snapshot
+
+```typescript
+// List daily resident-storage snapshots of an app
+const appId = '1';
+const params = {
+  page: 1,
+  page_size: 2,
+  latest: true,
+};
+const result = await client.storageSnapshot.list(appId, params);
 ```
 
 ### app_database

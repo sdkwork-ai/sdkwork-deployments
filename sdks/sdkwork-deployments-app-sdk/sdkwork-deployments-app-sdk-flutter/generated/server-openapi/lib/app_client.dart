@@ -13,6 +13,8 @@ import 'src/api/release.dart';
 import 'src/api/deployment.dart';
 import 'src/api/signing.dart';
 import 'src/api/usage.dart';
+import 'src/api/cdn_domain.dart';
+import 'src/api/storage_snapshot.dart';
 import 'src/api/app_database.dart';
 import 'src/api/app_environment.dart';
 import 'src/api/downloads.dart';
@@ -35,6 +37,8 @@ class SdkworkAppClient {
   late final DeploymentApi deployment;
   late final SigningApi signing;
   late final UsageApi usage;
+  late final CdnDomainApi cdnDomain;
+  late final StorageSnapshotApi storageSnapshot;
   late final AppDatabaseApi appDatabase;
   late final AppEnvironmentApi appEnvironment;
   late final DownloadsApi downloads;
@@ -57,6 +61,8 @@ class SdkworkAppClient {
     deployment = DeploymentApi(_httpClient);
     signing = SigningApi(_httpClient);
     usage = UsageApi(_httpClient);
+    cdnDomain = CdnDomainApi(_httpClient);
+    storageSnapshot = StorageSnapshotApi(_httpClient);
     appDatabase = AppDatabaseApi(_httpClient);
     appEnvironment = AppEnvironmentApi(_httpClient);
     downloads = DownloadsApi(_httpClient);

@@ -12,6 +12,7 @@ mod apps;
 mod artifacts;
 mod audit;
 mod builds;
+mod cdn_storage;
 mod certificate_renewals;
 mod certificates;
 mod channel_releases;

@@ -13,6 +13,8 @@ export { ReleaseApi, createReleaseApi } from './release';
 export { DeploymentApi, createDeploymentApi } from './deployment';
 export { SigningApi, createSigningApi } from './signing';
 export { UsageApi, createUsageApi } from './usage';
+export { CdnDomainApi, createCdnDomainApi } from './cdn-domain';
+export { StorageSnapshotApi, createStorageSnapshotApi } from './storage-snapshot';
 export { AppDatabaseApi, createAppDatabaseApi } from './app-database';
 export { AppEnvironmentApi, createAppEnvironmentApi } from './app-environment';
 export { DownloadsApi, createDownloadsApi } from './downloads';

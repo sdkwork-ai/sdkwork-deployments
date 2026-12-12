@@ -731,6 +731,30 @@ const HTTP_ROUTES: &[HttpRoute] = &[
     ).with_required_permission("deploy.usageEvents.read"),
     HttpRoute::dual_token(
         HttpMethod::Get,
+        "/app/v3/api/apps/{appId}/cdn_domains",
+        "cdnDomain",
+        "cdnDomains.list",
+    ).with_required_permission("deploy.cdnDomains.read"),
+    HttpRoute::dual_token(
+        HttpMethod::Post,
+        "/app/v3/api/apps/{appId}/cdn_domains",
+        "cdnDomain",
+        "cdnDomains.create",
+    ).with_required_permission("deploy.cdnDomains.write").with_idempotent(true),
+    HttpRoute::dual_token(
+        HttpMethod::Patch,
+        "/app/v3/api/apps/{appId}/cdn_domains/{cdnDomainId}",
+        "cdnDomain",
+        "cdnDomains.update",
+    ).with_required_permission("deploy.cdnDomains.write").with_idempotent(true),
+    HttpRoute::dual_token(
+        HttpMethod::Get,
+        "/app/v3/api/apps/{appId}/storage_snapshots",
+        "storageSnapshot",
+        "storageSnapshots.list",
+    ).with_required_permission("deploy.storageSnapshots.read"),
+    HttpRoute::dual_token(
+        HttpMethod::Get,
         "/app/v3/api/apps/{appId}/database_profiles",
         "appDatabase",
         "appDatabaseProfiles.list",

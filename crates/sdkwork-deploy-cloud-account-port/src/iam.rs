@@ -22,11 +22,12 @@ use sdkwork_iam_provider_account_service::{
 };
 
 use crate::{
-    assert_bindable, dns_provider, resolve_dns_family, select_by_precedence, CloudAccount,
-    CloudAccountPage, CloudAccountRegistration, DeployCloudAccountPort, DnsAccountCredential,
+    assert_bindable, cdn_provider, dns_provider, resolve_cdn_family, resolve_dns_family,
+    select_by_precedence, CdnAccountCredential, CloudAccount, CloudAccountPage,
+    CloudAccountRegistration, DeployCloudAccountPort, DnsAccountCredential,
     ListCloudAccountsCommand, RegisterCloudAccountCommand, ACCOUNT_SCOPE_ORGANIZATION,
-    ACCOUNT_SCOPE_TENANT, ACCOUNT_SCOPE_USER, ACCOUNT_STATUS_ACTIVE, CAPABILITY_DNS,
-    CREDENTIAL_KIND_ACCESS_KEY_PAIR,
+    ACCOUNT_SCOPE_TENANT, ACCOUNT_SCOPE_USER, ACCOUNT_STATUS_ACTIVE, CAPABILITY_CDN,
+    CAPABILITY_DNS, CREDENTIAL_KIND_ACCESS_KEY_PAIR,
 };
 
 /// How many accounts one probe or listing reads.
@@ -510,6 +511,66 @@ impl DeployCloudAccountPort for IamCloudAccountPort {
         Ok(DnsAccountCredential {
             account_id: account.id,
             dns_provider: family.to_owned(),
+            access_key_id,
+            secret_access_key,
+        })
+    }
+
+    async fn resolve_cdn_credential(
+        &self,
+        tenant_id: i64,
+        account_id: &str,
+        cdn_provider: Option<&str>,
+    ) -> DeployServiceResult<CdnAccountCredential> {
+        let account = self.load_pinned(tenant_id, account_id.trim()).await?;
+        if account.status != ACCOUNT_STATUS_ACTIVE {
+            return Err(DeployServiceError::validation(format!(
+                "cloud account `{account_id}` is {}; an active account is required to resolve a credential",
+                account.status
+            )));
+        }
+        let projection = to_cloud_account(account.clone());
+        let family = resolve_cdn_family(&projection, cdn_provider)?;
+        if projection.cdn_provider() != Some(family)
+            || !projection.serves_capability(CAPABILITY_CDN)
+        {
+            return Err(DeployServiceError::conflict(format!(
+                "cloud account `{account_id}` cannot measure {family} CDN usage: it must resolve \
+                 to the {family} vendor family and advertise the `cdn` capability"
+            )));
+        }
+        let material = resolve_credential_material(&self.pg, &account.tenant_id, &account.id, None)
+            .await
+            .map_err(map_error)?;
+        let missing = |field: &str| {
+            DeployServiceError::validation(format!(
+                "the credential behind cloud account `{account_id}` is missing {field}; \
+                 it is not usable for {family}"
+            ))
+        };
+        let (access_key_id, secret_access_key) = match family {
+            cdn_provider::ALIYUN_CDN | cdn_provider::TENCENT_CDN => (
+                material
+                    .access_key_id
+                    .clone()
+                    .ok_or_else(|| missing("an AccessKeyId / SecretId"))?,
+                material
+                    .secret_access_key
+                    .clone()
+                    .ok_or_else(|| missing("an AccessKeySecret / SecretKey"))?,
+            ),
+            _ => (
+                String::new(),
+                material
+                    .secret_text
+                    .clone()
+                    .or_else(|| material.secret_access_key.clone())
+                    .ok_or_else(|| missing("an API token"))?,
+            ),
+        };
+        Ok(CdnAccountCredential {
+            account_id: account.id,
+            cdn_provider: family.to_owned(),
             access_key_id,
             secret_access_key,
         })

@@ -795,6 +795,47 @@ function ObservabilitySection({
         />
       </div>
 
+      {traffic?.cdn ? (
+        <div
+          className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-[var(--sdk-radius-panel)] border border-[var(--sdk-color-border-default)] bg-[var(--sdk-color-surface-panel)] px-5 py-3 text-xs text-[var(--sdk-color-text-muted)]"
+          data-usage-cdn-strip
+        >
+          <span className="font-medium text-[var(--sdk-color-text-primary)]">{copy.cdn.title}</span>
+          {traffic.cdn.egressBytes ? (
+            <span>
+              {copy.cdn.egress}:{" "}
+              <strong className="font-medium tabular-nums text-[var(--sdk-color-text-primary)]">
+                {formatUsageMeasure(traffic.cdn.egressBytes.quantity, "BYTE", locale)}
+              </strong>
+            </span>
+          ) : null}
+          {traffic.cdn.requests ? (
+            <span>
+              {copy.cdn.requests}:{" "}
+              <strong className="font-medium tabular-nums text-[var(--sdk-color-text-primary)]">
+                {formatUsageCount(traffic.cdn.requests.quantity, locale)}
+              </strong>
+            </span>
+          ) : null}
+          {traffic.cdn.cacheHitBytes ? (
+            <span>
+              {copy.cdn.cacheHit}:{" "}
+              <strong className="font-medium tabular-nums text-[var(--sdk-color-text-primary)]">
+                {formatUsageMeasure(traffic.cdn.cacheHitBytes.quantity, "BYTE", locale)}
+              </strong>
+            </span>
+          ) : null}
+          {traffic.cdn.originBytes ? (
+            <span>
+              {copy.cdn.origin}:{" "}
+              <strong className="font-medium tabular-nums text-[var(--sdk-color-text-primary)]">
+                {formatUsageMeasure(traffic.cdn.originBytes.quantity, "BYTE", locale)}
+              </strong>
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+
       <div className="rounded-[var(--sdk-radius-panel)] border border-[var(--sdk-color-border-default)] bg-[var(--sdk-color-surface-panel)] p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">

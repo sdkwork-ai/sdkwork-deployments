@@ -59,6 +59,36 @@
         "replacementCode": null
       },
       {
+        "code": "deploy.cdnDomains.read",
+        "description": "read deploy.cdnDomains",
+        "name": "deploy.cdnDomains.read",
+        "resource": "deploy.cdnDomains",
+        "action": "read",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.cdnDomains.write",
+        "description": "write deploy.cdnDomains",
+        "name": "deploy.cdnDomains.write",
+        "resource": "deploy.cdnDomains",
+        "action": "write",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
+        "code": "deploy.storageSnapshots.read",
+        "description": "read deploy.storageSnapshots",
+        "name": "deploy.storageSnapshots.read",
+        "resource": "deploy.storageSnapshots",
+        "action": "read",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null
+      },
+      {
         "code": "deploy.appEnvironmentPromotions.read",
         "description": "read deploy.appEnvironmentPromotions",
         "name": "deploy.appEnvironmentPromotions.read",

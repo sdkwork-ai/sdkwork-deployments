@@ -1,0 +1,27 @@
+[package]
+rust-version.workspace = true
+name = "sdkwork-deploy-cdn-usage-worker"
+version.workspace = true
+edition.workspace = true
+
+
+[lints]
+workspace = true
+
+[lib]
+name = "sdkwork_deploy_cdn_usage_worker"
+path = "src/lib.rs"
+
+[[bin]]
+name = "sdkwork-deploy-cdn-usage-worker"
+path = "src/main.rs"
+
+[dependencies]
+chrono.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+sdkwork-deploy-cdn-port.workspace = true
+sdkwork-deploy-contract.workspace = true
+sdkwork-deploy-service-host.workspace = true
+sdkwork-intelligence-deploy-service.workspace = true

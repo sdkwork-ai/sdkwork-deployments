@@ -186,6 +186,10 @@ export type { VmDeploymentObservationResponse } from './vm-deployment-observatio
 export type { CreateSigningIdentityRequest } from './create-signing-identity-request';
 export type { SigningIdentityResponse } from './signing-identity-response';
 export type { UsageEventResponse } from './usage-event-response';
+export type { CdnDomainResponse } from './cdn-domain-response';
+export type { CreateCdnDomainRequest } from './create-cdn-domain-request';
+export type { UpdateCdnDomainRequest } from './update-cdn-domain-request';
+export type { AppStorageSnapshotResponse } from './app-storage-snapshot-response';
 export type { CreateAppDatabaseProfileRequest } from './create-app-database-profile-request';
 export type { UpdateAppDatabaseProfileRequest } from './update-app-database-profile-request';
 export type { AppDatabaseProfileResponse } from './app-database-profile-response';
@@ -343,6 +347,10 @@ export type { SigningIdentitiesListResponse } from './signing-identities-list-re
 export type { SigningIdentitiesCreateResponse201 } from './signing-identities-create-response201';
 export type { SigningIdentitiesRetrieveResponse } from './signing-identities-retrieve-response';
 export type { UsageEventsListResponse } from './usage-events-list-response';
+export type { CdnDomainsListResponse } from './cdn-domains-list-response';
+export type { CdnDomainsCreateResponse201 } from './cdn-domains-create-response201';
+export type { CdnDomainsUpdateResponse } from './cdn-domains-update-response';
+export type { StorageSnapshotsListResponse } from './storage-snapshots-list-response';
 export type { AppDatabaseProfilesListResponse } from './app-database-profiles-list-response';
 export type { AppDatabaseProfilesCreateResponse201 } from './app-database-profiles-create-response201';
 export type { AppDatabaseProfilesRetrieveResponse } from './app-database-profiles-retrieve-response';

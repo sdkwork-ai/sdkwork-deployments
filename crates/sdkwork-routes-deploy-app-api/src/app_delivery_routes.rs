@@ -16,15 +16,16 @@ use sdkwork_deploy_contract::{
     CreateAppDatabaseMigrationRequest, CreateAppDatabaseProfileRequest, CreateAppDeploymentRequest,
     CreateAppEnvironmentRequest, CreateAppReleaseRequest, CreateAppRequest,
     CreateAppSourceSpecRequest, CreateBuildRequest, CreateBuildTemplateRequest,
-    CreateChannelDirectUploadPlanRequest, CreateChannelReleaseRequest, CreatePlatformTargetRequest,
-    CreateSigningIdentityRequest, CreateSourceRepositoryRequest, DecideCapabilityReviewRequest,
-    DeployAppRequestContext, ListAppResourceLinksQuery, ListAppsQuery, ListCapabilityReviewsQuery,
-    ListCapabilityRevisionsQuery, PromoteChannelRequest, PromoteEnvironmentRequest,
-    RegisterPackageRequest, ReplaceAppCapabilityRequest, SubmitCapabilityReviewRequest,
-    TransitionChannelReleaseRequest, UpdateAppDatabaseProfileRequest, UpdateAppEnvironmentRequest,
-    UpdateAppReleaseStatusRequest, UpdateAppRemixRequest, UpdateAppRequest, UpdateAppSourceRequest,
-    UpdateAppSourceSpecRequest, UpdateBuildStateRequest, UpsertAppResourceLinkRequest,
-    UsageEventQuery, VmDeploymentDispatchRequest, VmDeploymentObservationRequest,
+    CreateCdnDomainRequest, CreateChannelDirectUploadPlanRequest, CreateChannelReleaseRequest,
+    CreatePlatformTargetRequest, CreateSigningIdentityRequest, CreateSourceRepositoryRequest,
+    DecideCapabilityReviewRequest, DeployAppRequestContext, ListAppResourceLinksQuery,
+    ListAppsQuery, ListCapabilityReviewsQuery, ListCapabilityRevisionsQuery, PromoteChannelRequest,
+    PromoteEnvironmentRequest, RegisterPackageRequest, ReplaceAppCapabilityRequest,
+    SubmitCapabilityReviewRequest, TransitionChannelReleaseRequest,
+    UpdateAppDatabaseProfileRequest, UpdateAppEnvironmentRequest, UpdateAppReleaseStatusRequest,
+    UpdateAppRemixRequest, UpdateAppRequest, UpdateAppSourceRequest, UpdateAppSourceSpecRequest,
+    UpdateBuildStateRequest, UpdateCdnDomainRequest, UpsertAppResourceLinkRequest, UsageEventQuery,
+    VmDeploymentDispatchRequest, VmDeploymentObservationRequest,
 };
 use sdkwork_routes_deploy_common::{
     app_kind_filter, envelope, finish_api_json, finish_created_api_json, finish_no_content,
@@ -135,6 +136,15 @@ pub fn build_app_delivery_router() -> Router<AppState> {
         )
         .route(paths::SIGNING_IDENTITY, get(retrieve_signing_identity))
         .route(paths::USAGE_EVENTS, get(list_usage_events))
+        .route(
+            paths::APP_CDN_DOMAINS,
+            get(list_cdn_domains).post(create_cdn_domain),
+        )
+        .route(paths::APP_CDN_DOMAIN, patch(update_cdn_domain))
+        .route(
+            paths::APP_STORAGE_SNAPSHOTS,
+            get(list_app_storage_snapshots),
+        )
         .route(
             paths::APP_DATABASE_PROFILES,
             get(list_app_database_profiles).post(create_app_database_profile),
@@ -1677,6 +1687,121 @@ async fn list_usage_events(
             let context = require_app_context(context)?;
             let result = state.api.list_usage_events(&context, &query).await?;
             ok_json(envelope::usage_event_page(result))
+        }
+        .await,
+    )
+}
+
+// -- CDN subdomain mappings & storage snapshots (REQ-2026-0003) ----------------
+
+async fn create_cdn_domain(
+    ctx: WebRequestContext,
+    State(state): State<AppState>,
+    context: Option<Extension<DeployAppRequestContext>>,
+    Path(app_id): Path<String>,
+    Json(request): Json<CreateCdnDomainRequest>,
+) -> Response {
+    finish_created_api_json(
+        &ctx,
+        async {
+            let context = require_app_context(context)?;
+            let result = state
+                .api
+                .create_cdn_domain(&context, &app_id, &request)
+                .await?;
+            ok_json(envelope::resource(result))
+        }
+        .await,
+    )
+}
+
+async fn list_cdn_domains(
+    ctx: WebRequestContext,
+    State(state): State<AppState>,
+    context: Option<Extension<DeployAppRequestContext>>,
+    Path(app_id): Path<String>,
+    Query(query): Query<PageQuery>,
+) -> Response {
+    finish_api_json(
+        &ctx,
+        async {
+            let context = require_app_context(context)?;
+            let (page, page_size) = page_values(&query);
+            let result = state
+                .api
+                .list_cdn_domains(&context, &app_id, page, page_size)
+                .await?;
+            ok_json(envelope::cdn_domain_page(result))
+        }
+        .await,
+    )
+}
+
+async fn update_cdn_domain(
+    ctx: WebRequestContext,
+    State(state): State<AppState>,
+    context: Option<Extension<DeployAppRequestContext>>,
+    Path((app_id, cdn_domain_id)): Path<(String, String)>,
+    Json(request): Json<UpdateCdnDomainRequest>,
+) -> Response {
+    finish_api_json(
+        &ctx,
+        async {
+            let context = require_app_context(context)?;
+            let result = state
+                .api
+                .update_cdn_domain(&context, &app_id, &cdn_domain_id, &request)
+                .await?;
+            ok_json(envelope::resource(result))
+        }
+        .await,
+    )
+}
+
+#[derive(Deserialize)]
+struct StorageSnapshotListQuery {
+    page: Option<i32>,
+    page_size: Option<i32>,
+    /// `true` returns the newest gauge per (environment, space, scope) — the
+    /// console storage card — instead of the paginated daily history.
+    latest: Option<bool>,
+}
+
+async fn list_app_storage_snapshots(
+    ctx: WebRequestContext,
+    State(state): State<AppState>,
+    context: Option<Extension<DeployAppRequestContext>>,
+    Path(app_id): Path<String>,
+    Query(query): Query<StorageSnapshotListQuery>,
+) -> Response {
+    finish_api_json(
+        &ctx,
+        async {
+            let context = require_app_context(context)?;
+            if query.latest.unwrap_or(false) {
+                let items = state
+                    .api
+                    .latest_app_storage_snapshots(&context, &app_id)
+                    .await?;
+                let total = items.len() as i64;
+                return ok_json(envelope::app_storage_snapshot_page(
+                    sdkwork_deploy_contract::AppStorageSnapshotPage {
+                        items,
+                        total,
+                        page: 1,
+                        page_size: total.max(1) as i32,
+                    },
+                ));
+            }
+            let (page, page_size) = page_values(&PageQuery {
+                page: query.page,
+                page_size: query.page_size,
+            });
+            let result = state
+                .api
+                .list_app_storage_snapshots(&context, &app_id, page, page_size)
+                .await?;
+            ok_json(envelope::app_storage_snapshot_page(result))
         }
         .await,
     )

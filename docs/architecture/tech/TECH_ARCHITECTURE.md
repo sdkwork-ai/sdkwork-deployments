@@ -21,6 +21,12 @@ DEPLOYMENT_SPEC.md, SECURITY_SPEC.md
   payment account bindings, `deploy_app_platform_target` owns deployment targets and platform-side
   identifiers, and `deploy_app.metadata.integrations` is the legacy input the ordered backfill
   normalizes once.
+- [TECH-application-capability-model.md](TECH-application-capability-model.md) - application
+  capability model (work modes, scenes, model bindings, market assets, embeds).
+- [TECH-app-resource-usage-metering.md](TECH-app-resource-usage-metering.md) - active per-application
+  resource metering: Drive resident-storage daily snapshots (Drive authoritative per-app query),
+  origin traffic facts, and per-subdomain CDN traffic (`cdn.*` dimensions) for Aliyun CDN,
+  Tencent CDN, and Cloudflare with a pull-run coverage ledger.
 
 ## 1. Architecture Overview
 

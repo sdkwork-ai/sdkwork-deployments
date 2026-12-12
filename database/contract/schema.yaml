@@ -261,3 +261,24 @@ tables:
   - name: deploy_app_embed
     lifecycle_status: active
     owner: deploy-platform
+  - name: deploy_cdn_domain
+    lifecycle_status: active
+    owner: deploy-platform
+  - name: deploy_cdn_usage_pull_run
+    lifecycle_status: active
+    owner: deploy-platform
+  - name: deploy_app_storage_snapshot
+    lifecycle_status: active
+    owner: deploy-platform
+  - name: deploy_app_update_target
+    lifecycle_status: active
+    owner: deploy-platform
+  - name: deploy_app_update_release
+    lifecycle_status: active
+    owner: deploy-platform
+  - name: deploy_acme_account_credential
+    lifecycle_status: active
+    owner: deploy-platform
+  - name: deploy_organization_usage_daily
+    lifecycle_status: active
+    owner: deploy-platform

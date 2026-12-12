@@ -30,8 +30,10 @@
  *    quotas are per storage scope.
  */
 import type {
+  ApplicationCdnUsage,
   ApplicationPackageFootprint,
   ApplicationStorageQuota,
+  ApplicationStorageSnapshotItem,
   ApplicationStorageUsage,
   ApplicationTrafficByHostname,
   ApplicationTrafficSnapshot,
@@ -60,6 +62,10 @@ export const APPLICATION_USAGE_WINDOW_DAYS: Record<ApplicationUsageWindow, numbe
 export const BYTE_USAGE_DIMENSIONS: ReadonlySet<string> = new Set([
   "traffic.ingress_bytes",
   "traffic.egress_bytes",
+  "cdn.egress_bytes",
+  "cdn.ingress_bytes",
+  "cdn.origin_bytes",
+  "cdn.cache_hit_bytes",
   "package_storage_bytes",
 ]);
 
@@ -100,6 +106,15 @@ export interface ApplicationUsageTransport {
   listStorageUsage?: ((input: { pageSize: number }) => Promise<unknown>) | undefined;
   /** Object-store quota policies (`storage.oss.quotas.list`). */
   listStorageQuotas?: ((input: { pageSize: number }) => Promise<unknown>) | undefined;
+  /**
+   * Latest resident-storage gauges (`storageSnapshots.list` with
+   * `latest=true`). Optional: hosts that have not wired the Deploy storage
+   * snapshot surface simply omit it and the storage plane keeps its
+   * package/object-store figures.
+   */
+  listStorageSnapshots?:
+    | ((appId: string, input: { latest: boolean }) => Promise<unknown>)
+    | undefined;
   /** The tenant-wide AI routing usage snapshot (`ai.routing.usage.retrieve`). */
   retrieveRoutingUsage?: (() => Promise<unknown>) | undefined;
 }
@@ -142,6 +157,8 @@ export async function loadApplicationUsage(
   const storage = await readStorage(transport, failures, sources);
   const service = await readServiceUsage(transport, ledger.events, failures, sources);
 
+  const storageSnapshots = await readStorageSnapshots(transport, query.appId, failures, sources);
+
   const storageItems: ApplicationStorageUsage[] = [];
   if (packages.availability === "available") {
     storageItems.push({
@@ -167,6 +184,7 @@ export async function loadApplicationUsage(
       items: storageItems,
       packages: packages.items,
       quotas: storage.quotas,
+      ...(storageSnapshots.length > 0 ? { snapshots: storageSnapshots } : {}),
     },
     traffic: buildTraffic(
       ledger.events,
@@ -269,12 +287,17 @@ function buildTraffic(
   // serving hostname); when nothing matches — an older fact, or a deployment
   // whose data plane does not emit attribution — the tenant's facts are shown as
   // a labelled tenant-wide figure instead of an unexplained zero.
-  const attributed = inWindow.filter((event) =>
-    attributionKeys.some((key) => eventMatchesKey(event, key)));
+  const attributed = inWindow.filter(
+    (event) =>
+      attributionKeys.some((key) => eventMatchesKey(event, key))
+      || (event.hostname !== undefined
+        && attributionKeys.includes(event.hostname.trim().toLowerCase())),
+  );
   const scoped = attributed.length > 0 ? attributed : inWindow;
   const totalsByDimension = new Map<string, number>();
   const trendByDay = new Map<string, { requests: number; ingress: number; egress: number }>();
   const hostByKey = new Map<string, { requests: number; egressBytes: number }>();
+  const cdnHostByKey = new Map<string, { requests: number; egressBytes: number }>();
   for (const event of scoped) {
     const quantity = toSafeNumber(event.quantity);
     totalsByDimension.set(event.dimension, (totalsByDimension.get(event.dimension) ?? 0) + quantity);
@@ -292,6 +315,12 @@ function buildTraffic(
       if (event.dimension === "traffic.requests") row.requests += quantity;
       if (event.dimension === "traffic.egress_bytes") row.egressBytes += quantity;
       hostByKey.set(hostname, row);
+      // CDN facts ride the same ledger under cdn.* dimensions; keep their
+      // per-subdomain rows separate so origin and edge egress never merge.
+      const cdnRow = cdnHostByKey.get(hostname) ?? { egressBytes: 0, requests: 0 };
+      if (event.dimension === "cdn.requests") cdnRow.requests += quantity;
+      if (event.dimension === "cdn.egress_bytes") cdnRow.egressBytes += quantity;
+      cdnHostByKey.set(hostname, cdnRow);
     }
   }
   const completeness: ApplicationUsageCompleteness = ledgerComplete ? "complete" : "partial";
@@ -302,13 +331,27 @@ function buildTraffic(
       requests: String(row.requests),
     }))
     .sort((left, right) => toSafeNumber(right.egressBytes) - toSafeNumber(left.egressBytes));
+  const cdn = toCdnTotals(totalsByDimension);
+  const cdnByHostname: ApplicationTrafficByHostname[] = [...cdnHostByKey.entries()]
+    .filter(([, row]) => row.requests > 0 || row.egressBytes > 0)
+    .map(([hostname, row]) => ({
+      egressBytes: String(row.egressBytes),
+      hostname,
+      requests: String(row.requests),
+    }))
+    .sort((left, right) => toSafeNumber(right.egressBytes) - toSafeNumber(left.egressBytes));
   return {
     attributed: attributed.length > 0,
     availability: "available",
     byHostname,
+    ...(cdn ? { cdn } : {}),
+    ...(cdnByHostname.length > 0 ? { cdnByHostname } : {}),
     completeness,
     dimensions: [...totalsByDimension.keys()]
-      .filter((dimension) => dimension.startsWith(TRAFFIC_DIMENSION_PREFIX))
+      .filter(
+        (dimension) =>
+          dimension.startsWith(TRAFFIC_DIMENSION_PREFIX) || dimension.startsWith("cdn."),
+      )
       .sort(),
     // `measured` distinguishes "the window carried no traffic" from "the window
     // has not been metered yet": both render as an explicit statement.
@@ -335,6 +378,73 @@ function toTrafficTotals(totals: ReadonlyMap<string, number>): ApplicationTraffi
     ...(requests ? { requests } : {}),
     ...(ingressBytes ? { ingressBytes } : {}),
     ...(egressBytes ? { egressBytes } : {}),
+  };
+}
+
+/**
+ * CDN totals over the same scoped facts. `undefined` when the window carried
+ * no CDN fact at all, so the page can omit the CDN strip instead of drawing
+ * a row of zeroes for a deployment that has no CDN fronting.
+ */
+function toCdnTotals(
+  totals: ReadonlyMap<string, number>,
+): ApplicationCdnUsage | undefined {
+  const measure = (
+    dimension: ApplicationUsageDimension,
+    unit: string,
+  ): ApplicationUsageMeasure | undefined => {
+    const quantity = totals.get(dimension);
+    return quantity === undefined
+      ? undefined
+      : { dimension, quantity: String(quantity), sourceLabel: "deploy.usage_events", unit };
+  };
+  const requests = measure("cdn.requests", "REQUEST");
+  const egressBytes = measure("cdn.egress_bytes", "BYTE");
+  const ingressBytes = measure("cdn.ingress_bytes", "BYTE");
+  const originBytes = measure("cdn.origin_bytes", "BYTE");
+  const cacheHitBytes = measure("cdn.cache_hit_bytes", "BYTE");
+  if (!requests && !egressBytes && !ingressBytes && !originBytes && !cacheHitBytes) {
+    return undefined;
+  }
+  return {
+    ...(requests ? { requests } : {}),
+    ...(egressBytes ? { egressBytes } : {}),
+    ...(ingressBytes ? { ingressBytes } : {}),
+    ...(originBytes ? { originBytes } : {}),
+    ...(cacheHitBytes ? { cacheHitBytes } : {}),
+  };
+}
+
+async function readStorageSnapshots(
+  transport: ApplicationUsageTransport,
+  appId: string,
+  failures: ApplicationUsageSourceFailure[],
+  sources: string[],
+): Promise<readonly ApplicationStorageSnapshotItem[]> {
+  const listStorageSnapshots = transport.listStorageSnapshots;
+  if (!listStorageSnapshots) {
+    return [];
+  }
+  try {
+    const payload = await listStorageSnapshots(appId, { latest: true });
+    sources.push("deploy.storage_snapshots");
+    return readItems(payload).map(mapStorageSnapshotItem);
+  } catch (error) {
+    failures.push({ error, reason: classifyReason(error), source: "deploy.storage_snapshots" });
+    return [];
+  }
+}
+
+function mapStorageSnapshotItem(value: unknown): ApplicationStorageSnapshotItem {
+  const record = asRecord(value);
+  return {
+    fileCount: readString(record.fileCount) ?? "0",
+    objectCount: readString(record.objectCount) ?? "0",
+    scope: readString(record.storageScope) ?? "TOTAL",
+    snapshotDate: readString(record.snapshotDate) ?? "",
+    source: readString(record.source) ?? "",
+    usedBytes: readString(record.usedBytes) ?? "0",
+    ...optionalEntry("driveSpaceId", readString(record.driveSpaceId)),
   };
 }
 
@@ -537,14 +647,24 @@ function eventMatchesKey(event: ApplicationUsageLedgerEntry, key: string): boole
     && event.deduplicationKey.toLowerCase().includes(key);
 }
 
-/** `traffic:<window>:<tenant>:<app>:<binding>:<host>:<ip>:<dim>` → host. */
+/**
+ * Serving hostname of a fact: the attribution payload wins; otherwise the
+ * deduplication key carries it —
+ * `traffic:<window>:<tenant>:<app>:<binding>:<host>:<ip>:<dim>` (host at 5)
+ * or `cdn:<provider>:<window>:<host>:<dim>` (host at 3).
+ */
 function readAttributionHostname(event: ApplicationUsageLedgerEntry): string | undefined {
+  if (event.hostname) {
+    return event.hostname;
+  }
   const key = event.deduplicationKey;
   if (!key) {
     return undefined;
   }
   const parts = key.split(":");
-  return parts.length >= 6 && parts[0] === "traffic" ? parts[5] : undefined;
+  if (parts.length >= 6 && parts[0] === "traffic") return parts[5];
+  if (parts.length >= 5 && parts[0] === "cdn") return parts[3];
+  return undefined;
 }
 
 function mapLedgerEntry(value: unknown): ApplicationUsageLedgerEntry {
@@ -552,6 +672,7 @@ function mapLedgerEntry(value: unknown): ApplicationUsageLedgerEntry {
   return {
     ...optionalEntry("createdAt", readString(record.createdAt)),
     ...optionalEntry("deduplicationKey", readString(record.deduplicationKey)),
+    ...optionalEntry("hostname", readString(asRecord(record.attribution).hostname)),
     dimension: readString(record.dimension) ?? "unknown",
     id: readString(record.id) ?? "",
     ...optionalEntry("observedAt", readString(record.observedAt)),

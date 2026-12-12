@@ -6,12 +6,14 @@ use sdkwork_deploy_contract::{
     AppDatabaseProfilePage, AppDatabaseProfileResponse, AppDeploymentPage, AppDeploymentResponse,
     AppDomainPage, AppEnvironmentPage, AppEnvironmentResponse, AppPage, AppReleasePage,
     AppReleaseResponse, AppRemixResponse, AppResponse, AppSourceResponse, AppSourceSpecPage,
-    AppSourceSpecResponse, BindAppSourceSpecSourceRequest, BuildPage, BuildResponse,
-    BuildTemplatePage, BuildTemplateResponse, ChannelPage, ChannelResponse, ChannelRolloutPage,
-    ChannelRolloutResponse, CompleteDeployUploadSessionRequest, CreateAppDatabaseMigrationRequest,
-    CreateAppDatabaseProfileRequest, CreateAppDeploymentRequest, CreateAppEnvironmentRequest,
-    CreateAppReleaseRequest, CreateAppRequest, CreateAppSourceSpecRequest, CreateArtifactRequest,
-    CreateBuildRequest, CreateBuildTemplateRequest, CreateCertificateRequest,
+    AppSourceSpecResponse, AppStorageSnapshotPage, AppStorageSnapshotResponse,
+    BindAppSourceSpecSourceRequest, BuildPage, BuildResponse, BuildTemplatePage,
+    BuildTemplateResponse, CdnDomainPage, CdnDomainResponse, ChannelPage, ChannelResponse,
+    ChannelRolloutPage, ChannelRolloutResponse, CompleteDeployUploadSessionRequest,
+    CreateAppDatabaseMigrationRequest, CreateAppDatabaseProfileRequest, CreateAppDeploymentRequest,
+    CreateAppEnvironmentRequest, CreateAppReleaseRequest, CreateAppRequest,
+    CreateAppSourceSpecRequest, CreateArtifactRequest, CreateBuildRequest,
+    CreateBuildTemplateRequest, CreateCdnDomainRequest, CreateCertificateRequest,
     CreateDeployUploadSessionRequest, CreateDomainHostnameRequest, CreateDomainZoneRequest,
     CreateEnvVariableRequest, CreateHealthCheckRequest, CreatePlatformTargetRequest,
     CreateSigningIdentityRequest, CreateSourceRepositoryRequest, DeployAppApi,
@@ -23,8 +25,8 @@ use sdkwork_deploy_contract::{
     SigningIdentityResponse, SourceRepositoryPage, SourceRepositoryResponse,
     UpdateAppDatabaseProfileRequest, UpdateAppEnvironmentRequest, UpdateAppRemixRequest,
     UpdateAppRequest, UpdateAppSourceRequest, UpdateAppSourceSpecRequest, UpdateBuildStateRequest,
-    UpdateDomainHostnameRequest, UpdateDomainZoneRequest, UsageEventPage, UsageEventQuery,
-    UPLOAD_SESSION_STATUS_CANCELLED, UPLOAD_SESSION_STATUS_COMPLETED,
+    UpdateCdnDomainRequest, UpdateDomainHostnameRequest, UpdateDomainZoneRequest, UsageEventPage,
+    UsageEventQuery, UPLOAD_SESSION_STATUS_CANCELLED, UPLOAD_SESSION_STATUS_COMPLETED,
 };
 use sdkwork_deploy_drive_port::{
     DeployDriveActor, DeployDriveScope, DriveRequestCredentials, PrepareDeployUploadCommand,
@@ -2833,6 +2835,10 @@ impl DeployAppApi for DeployService {
             source_target_uuid: Some(release.app_id.clone()),
             source_window_id: Some(format!("channel_release:{}", release.id)),
             deduplication_key: format!("channel_release:{}", release.id),
+            hostname_ascii: None,
+            cdn_domain_id: None,
+            cdn_provider: None,
+            provider_account_id: None,
         })
         .await;
         Ok(release)
@@ -3015,6 +3021,56 @@ impl DeployAppApi for DeployService {
         query: &UsageEventQuery,
     ) -> DeployServiceResult<UsageEventPage> {
         self.list_usage_events(context, query).await
+    }
+
+    async fn create_cdn_domain(
+        &self,
+        context: &DeployAppRequestContext,
+        app_id: &str,
+        request: &CreateCdnDomainRequest,
+    ) -> DeployServiceResult<CdnDomainResponse> {
+        self.create_cdn_domain(context, app_id, request).await
+    }
+
+    async fn list_cdn_domains(
+        &self,
+        context: &DeployAppRequestContext,
+        app_id: &str,
+        page: i32,
+        page_size: i32,
+    ) -> DeployServiceResult<CdnDomainPage> {
+        self.list_cdn_domains(context, app_id, page, page_size)
+            .await
+    }
+
+    async fn update_cdn_domain(
+        &self,
+        context: &DeployAppRequestContext,
+        app_id: &str,
+        cdn_domain_id: &str,
+        request: &UpdateCdnDomainRequest,
+    ) -> DeployServiceResult<CdnDomainResponse> {
+        self.update_cdn_domain(context, app_id, cdn_domain_id, request)
+            .await
+    }
+
+    async fn list_app_storage_snapshots(
+        &self,
+        context: &DeployAppRequestContext,
+        app_id: &str,
+        page: i32,
+        page_size: i32,
+    ) -> DeployServiceResult<AppStorageSnapshotPage> {
+        self.list_app_storage_snapshots(context, app_id, page, page_size)
+            .await
+    }
+
+    async fn latest_app_storage_snapshots(
+        &self,
+        context: &DeployAppRequestContext,
+        app_id: &str,
+    ) -> DeployServiceResult<Vec<AppStorageSnapshotResponse>> {
+        self.latest_app_storage_snapshots(context, app_id).await
     }
 
     async fn create_app_database_profile(

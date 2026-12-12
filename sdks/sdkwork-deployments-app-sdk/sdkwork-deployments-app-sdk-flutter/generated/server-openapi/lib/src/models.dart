@@ -12017,6 +12017,400 @@ class UsageEventResponse {
   }
 }
 
+class CdnDomainResponse {
+  final String id;
+  final String tenantId;
+  final String appId;
+  final String? bindingId;
+  final String hostname;
+  final String cdnProvider;
+  final String providerAccountId;
+  final String? providerDomainRef;
+  final String? cnameTarget;
+  final String environment;
+  final String status;
+  final String? verifiedAt;
+  final String? lastSyncAt;
+  final String createdAt;
+  final String updatedAt;
+  final String version;
+
+  CdnDomainResponse({
+    required this.id,
+    required this.tenantId,
+    required this.appId,
+    this.bindingId,
+    required this.hostname,
+    required this.cdnProvider,
+    required this.providerAccountId,
+    this.providerDomainRef,
+    this.cnameTarget,
+    required this.environment,
+    required this.status,
+    this.verifiedAt,
+    this.lastSyncAt,
+    required this.createdAt,
+    required this.updatedAt,
+    required this.version
+  });
+
+  factory CdnDomainResponse.fromJson(Map<String, dynamic> json) {
+    return CdnDomainResponse(
+      id: (() {
+        final value = json['id']?.toString();
+        if (value == null) {
+          throw FormatException('CdnDomainResponse.id is required');
+        }
+        return value;
+      })(),
+      tenantId: (() {
+        final value = json['tenantId']?.toString();
+        if (value == null) {
+          throw FormatException('CdnDomainResponse.tenantId is required');
+        }
+        return value;
+      })(),
+      appId: (() {
+        final value = json['appId']?.toString();
+        if (value == null) {
+          throw FormatException('CdnDomainResponse.appId is required');
+        }
+        return value;
+      })(),
+      bindingId: json['bindingId']?.toString(),
+      hostname: (() {
+        final value = json['hostname']?.toString();
+        if (value == null) {
+          throw FormatException('CdnDomainResponse.hostname is required');
+        }
+        return value;
+      })(),
+      cdnProvider: (() {
+        final value = json['cdnProvider']?.toString();
+        if (value == null) {
+          throw FormatException('CdnDomainResponse.cdnProvider is required');
+        }
+        return value;
+      })(),
+      providerAccountId: (() {
+        final value = json['providerAccountId']?.toString();
+        if (value == null) {
+          throw FormatException('CdnDomainResponse.providerAccountId is required');
+        }
+        return value;
+      })(),
+      providerDomainRef: json['providerDomainRef']?.toString(),
+      cnameTarget: json['cnameTarget']?.toString(),
+      environment: (() {
+        final value = json['environment']?.toString();
+        if (value == null) {
+          throw FormatException('CdnDomainResponse.environment is required');
+        }
+        return value;
+      })(),
+      status: (() {
+        final value = json['status']?.toString();
+        if (value == null) {
+          throw FormatException('CdnDomainResponse.status is required');
+        }
+        return value;
+      })(),
+      verifiedAt: json['verifiedAt']?.toString(),
+      lastSyncAt: json['lastSyncAt']?.toString(),
+      createdAt: (() {
+        final value = json['createdAt']?.toString();
+        if (value == null) {
+          throw FormatException('CdnDomainResponse.createdAt is required');
+        }
+        return value;
+      })(),
+      updatedAt: (() {
+        final value = json['updatedAt']?.toString();
+        if (value == null) {
+          throw FormatException('CdnDomainResponse.updatedAt is required');
+        }
+        return value;
+      })(),
+      version: (() {
+        final value = json['version']?.toString();
+        if (value == null) {
+          throw FormatException('CdnDomainResponse.version is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'id': id,
+      'tenantId': tenantId,
+      'appId': appId,
+      'bindingId': bindingId,
+      'hostname': hostname,
+      'cdnProvider': cdnProvider,
+      'providerAccountId': providerAccountId,
+      'providerDomainRef': providerDomainRef,
+      'cnameTarget': cnameTarget,
+      'environment': environment,
+      'status': status,
+      'verifiedAt': verifiedAt,
+      'lastSyncAt': lastSyncAt,
+      'createdAt': createdAt,
+      'updatedAt': updatedAt,
+      'version': version,
+    };
+  }
+}
+
+class CreateCdnDomainRequest {
+  final String hostname;
+  final String cdnProvider;
+  final String providerAccountId;
+  final String? bindingId;
+  final String? providerDomainRef;
+  final String? cnameTarget;
+  final String? environment;
+
+  CreateCdnDomainRequest({
+    required this.hostname,
+    required this.cdnProvider,
+    required this.providerAccountId,
+    this.bindingId,
+    this.providerDomainRef,
+    this.cnameTarget,
+    this.environment
+  });
+
+  factory CreateCdnDomainRequest.fromJson(Map<String, dynamic> json) {
+    return CreateCdnDomainRequest(
+      hostname: (() {
+        final value = json['hostname']?.toString();
+        if (value == null) {
+          throw FormatException('CreateCdnDomainRequest.hostname is required');
+        }
+        return value;
+      })(),
+      cdnProvider: (() {
+        final value = json['cdnProvider']?.toString();
+        if (value == null) {
+          throw FormatException('CreateCdnDomainRequest.cdnProvider is required');
+        }
+        return value;
+      })(),
+      providerAccountId: (() {
+        final value = json['providerAccountId']?.toString();
+        if (value == null) {
+          throw FormatException('CreateCdnDomainRequest.providerAccountId is required');
+        }
+        return value;
+      })(),
+      bindingId: json['bindingId']?.toString(),
+      providerDomainRef: json['providerDomainRef']?.toString(),
+      cnameTarget: json['cnameTarget']?.toString(),
+      environment: json['environment']?.toString()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'hostname': hostname,
+      'cdnProvider': cdnProvider,
+      'providerAccountId': providerAccountId,
+      'bindingId': bindingId,
+      'providerDomainRef': providerDomainRef,
+      'cnameTarget': cnameTarget,
+      'environment': environment,
+    };
+  }
+}
+
+class UpdateCdnDomainRequest {
+  final String? status;
+  final String? providerDomainRef;
+  final String? cnameTarget;
+
+  UpdateCdnDomainRequest({
+    this.status,
+    this.providerDomainRef,
+    this.cnameTarget
+  });
+
+  factory UpdateCdnDomainRequest.fromJson(Map<String, dynamic> json) {
+    return UpdateCdnDomainRequest(
+      status: json['status']?.toString(),
+      providerDomainRef: json['providerDomainRef']?.toString(),
+      cnameTarget: json['cnameTarget']?.toString()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'status': status,
+      'providerDomainRef': providerDomainRef,
+      'cnameTarget': cnameTarget,
+    };
+  }
+}
+
+class AppStorageSnapshotResponse {
+  final String id;
+  final String appId;
+  final String environment;
+  final String snapshotDate;
+  final String? driveSpaceId;
+  final String? providerResourceUuid;
+  final String storageScope;
+  final String usedBytes;
+  final String objectCount;
+  final String fileCount;
+  final String source;
+  final String? sourceRevision;
+  final String capturedAt;
+  final String createdAt;
+  final String updatedAt;
+  final String version;
+
+  AppStorageSnapshotResponse({
+    required this.id,
+    required this.appId,
+    required this.environment,
+    required this.snapshotDate,
+    this.driveSpaceId,
+    this.providerResourceUuid,
+    required this.storageScope,
+    required this.usedBytes,
+    required this.objectCount,
+    required this.fileCount,
+    required this.source,
+    this.sourceRevision,
+    required this.capturedAt,
+    required this.createdAt,
+    required this.updatedAt,
+    required this.version
+  });
+
+  factory AppStorageSnapshotResponse.fromJson(Map<String, dynamic> json) {
+    return AppStorageSnapshotResponse(
+      id: (() {
+        final value = json['id']?.toString();
+        if (value == null) {
+          throw FormatException('AppStorageSnapshotResponse.id is required');
+        }
+        return value;
+      })(),
+      appId: (() {
+        final value = json['appId']?.toString();
+        if (value == null) {
+          throw FormatException('AppStorageSnapshotResponse.appId is required');
+        }
+        return value;
+      })(),
+      environment: (() {
+        final value = json['environment']?.toString();
+        if (value == null) {
+          throw FormatException('AppStorageSnapshotResponse.environment is required');
+        }
+        return value;
+      })(),
+      snapshotDate: (() {
+        final value = json['snapshotDate']?.toString();
+        if (value == null) {
+          throw FormatException('AppStorageSnapshotResponse.snapshotDate is required');
+        }
+        return value;
+      })(),
+      driveSpaceId: json['driveSpaceId']?.toString(),
+      providerResourceUuid: json['providerResourceUuid']?.toString(),
+      storageScope: (() {
+        final value = json['storageScope']?.toString();
+        if (value == null) {
+          throw FormatException('AppStorageSnapshotResponse.storageScope is required');
+        }
+        return value;
+      })(),
+      usedBytes: (() {
+        final value = json['usedBytes']?.toString();
+        if (value == null) {
+          throw FormatException('AppStorageSnapshotResponse.usedBytes is required');
+        }
+        return value;
+      })(),
+      objectCount: (() {
+        final value = json['objectCount']?.toString();
+        if (value == null) {
+          throw FormatException('AppStorageSnapshotResponse.objectCount is required');
+        }
+        return value;
+      })(),
+      fileCount: (() {
+        final value = json['fileCount']?.toString();
+        if (value == null) {
+          throw FormatException('AppStorageSnapshotResponse.fileCount is required');
+        }
+        return value;
+      })(),
+      source: (() {
+        final value = json['source']?.toString();
+        if (value == null) {
+          throw FormatException('AppStorageSnapshotResponse.source is required');
+        }
+        return value;
+      })(),
+      sourceRevision: json['sourceRevision']?.toString(),
+      capturedAt: (() {
+        final value = json['capturedAt']?.toString();
+        if (value == null) {
+          throw FormatException('AppStorageSnapshotResponse.capturedAt is required');
+        }
+        return value;
+      })(),
+      createdAt: (() {
+        final value = json['createdAt']?.toString();
+        if (value == null) {
+          throw FormatException('AppStorageSnapshotResponse.createdAt is required');
+        }
+        return value;
+      })(),
+      updatedAt: (() {
+        final value = json['updatedAt']?.toString();
+        if (value == null) {
+          throw FormatException('AppStorageSnapshotResponse.updatedAt is required');
+        }
+        return value;
+      })(),
+      version: (() {
+        final value = json['version']?.toString();
+        if (value == null) {
+          throw FormatException('AppStorageSnapshotResponse.version is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'id': id,
+      'appId': appId,
+      'environment': environment,
+      'snapshotDate': snapshotDate,
+      'driveSpaceId': driveSpaceId,
+      'providerResourceUuid': providerResourceUuid,
+      'storageScope': storageScope,
+      'usedBytes': usedBytes,
+      'objectCount': objectCount,
+      'fileCount': fileCount,
+      'source': source,
+      'sourceRevision': sourceRevision,
+      'capturedAt': capturedAt,
+      'createdAt': createdAt,
+      'updatedAt': updatedAt,
+      'version': version,
+    };
+  }
+}
+
 class CreateAppDatabaseProfileRequest {
   final String profileKey;
   final String dbEngine;
@@ -19693,6 +20087,190 @@ class UsageEventsListResponse {
         final value = json['traceId']?.toString();
         if (value == null) {
           throw FormatException('UsageEventsListResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class CdnDomainsListResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  CdnDomainsListResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory CdnDomainsListResponse.fromJson(Map<String, dynamic> json) {
+    return CdnDomainsListResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('CdnDomainsListResponse.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('CdnDomainsListResponse.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('CdnDomainsListResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class CdnDomainsCreateResponse201 {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  CdnDomainsCreateResponse201({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory CdnDomainsCreateResponse201.fromJson(Map<String, dynamic> json) {
+    return CdnDomainsCreateResponse201(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('CdnDomainsCreateResponse201.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('CdnDomainsCreateResponse201.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('CdnDomainsCreateResponse201.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class CdnDomainsUpdateResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  CdnDomainsUpdateResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory CdnDomainsUpdateResponse.fromJson(Map<String, dynamic> json) {
+    return CdnDomainsUpdateResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('CdnDomainsUpdateResponse.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('CdnDomainsUpdateResponse.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('CdnDomainsUpdateResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class StorageSnapshotsListResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  StorageSnapshotsListResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory StorageSnapshotsListResponse.fromJson(Map<String, dynamic> json) {
+    return StorageSnapshotsListResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('StorageSnapshotsListResponse.code is required');
+        }
+        return value;
+      })(),
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('StorageSnapshotsListResponse.data is required');
+        }
+        return map;
+      })(),
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('StorageSnapshotsListResponse.traceId is required');
         }
         return value;
       })()

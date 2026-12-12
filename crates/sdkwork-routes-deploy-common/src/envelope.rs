@@ -5,12 +5,13 @@ use sdkwork_deploy_contract::{
     AppDatabaseProfilePage, AppDatabaseProfileResponse, AppDeploymentPage, AppDeploymentResponse,
     AppDomainPage, AppDomainResponse, AppEnvironmentPage, AppEnvironmentResponse, AppPage,
     AppReleasePage, AppReleaseResponse, AppResourceLinkPage, AppResourceLinkResponse, AppResponse,
-    AppSourceSpecPage, AppSourceSpecResponse, ApplicationScaffoldPage, ApplicationScaffoldResponse,
-    ApplicationScaffoldSummaryPage, ApplicationScaffoldSummaryResponse,
-    ApplicationScaffoldVersionPage, ApplicationScaffoldVersionResponse, ArtifactPage,
-    ArtifactResponse, AuditLogPage, AuditLogResponse, BuildPage, BuildQueueItemResponse,
-    BuildQueuePage, BuildResponse, BuildTemplatePage, BuildTemplateResponse, CapabilityReviewPage,
-    CapabilityReviewResponse, CapabilityRevisionPage, CapabilityRevisionResponse,
+    AppSourceSpecPage, AppSourceSpecResponse, AppStorageSnapshotPage, AppStorageSnapshotResponse,
+    ApplicationScaffoldPage, ApplicationScaffoldResponse, ApplicationScaffoldSummaryPage,
+    ApplicationScaffoldSummaryResponse, ApplicationScaffoldVersionPage,
+    ApplicationScaffoldVersionResponse, ArtifactPage, ArtifactResponse, AuditLogPage,
+    AuditLogResponse, BuildPage, BuildQueueItemResponse, BuildQueuePage, BuildResponse,
+    BuildTemplatePage, BuildTemplateResponse, CapabilityReviewPage, CapabilityReviewResponse,
+    CapabilityRevisionPage, CapabilityRevisionResponse, CdnDomainPage, CdnDomainResponse,
     CertificateChallengePage, CertificateChallengeResponse, CertificateOrderPage,
     CertificateOrderResponse, CertificatePage, CertificateRenewalPage, CertificateRenewalResponse,
     CertificateResponse, ChannelPage, ChannelResponse, ChannelRolloutPage, ChannelRolloutResponse,
@@ -105,6 +106,16 @@ pub fn signing_identity_page(
 }
 
 pub fn usage_event_page(page: UsageEventPage) -> SdkWorkPageData<UsageEventResponse> {
+    offset_page(page.items, page.page, page.page_size, page.total)
+}
+
+pub fn cdn_domain_page(page: CdnDomainPage) -> SdkWorkPageData<CdnDomainResponse> {
+    offset_page(page.items, page.page, page.page_size, page.total)
+}
+
+pub fn app_storage_snapshot_page(
+    page: AppStorageSnapshotPage,
+) -> SdkWorkPageData<AppStorageSnapshotResponse> {
     offset_page(page.items, page.page, page.page_size, page.total)
 }
 

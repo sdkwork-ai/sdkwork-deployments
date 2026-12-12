@@ -6,25 +6,27 @@ use sdkwork_deploy_contract::{
     AcmeAccountPage, AcmeAccountResponse, AppDatabaseMigrationPage, AppDatabaseMigrationResponse,
     AppDatabaseProfilePage, AppDatabaseProfileResponse, AppDeploymentPage, AppDeploymentResponse,
     AppDomainPage, AppEnvironmentPage, AppEnvironmentResponse, AppPage, AppReleasePage,
-    AppReleaseResponse, AppResponse, AppSourceKind, AppSourceResponse, ApplicationScaffoldPage,
-    ApplicationScaffoldResponse, ApplicationScaffoldSummaryPage, ApplicationScaffoldVersionPage,
+    AppReleaseResponse, AppResponse, AppSourceKind, AppSourceResponse, AppStorageSnapshotPage,
+    AppStorageSnapshotResponse, ApplicationScaffoldPage, ApplicationScaffoldResponse,
+    ApplicationScaffoldSummaryPage, ApplicationScaffoldVersionPage,
     ApplicationScaffoldVersionResponse, ArtifactPage, ArtifactResponse, AuditLogPage, BuildPage,
-    BuildQueuePage, BuildResponse, BuildTemplatePage, BuildTemplateResponse,
-    CertificateChallengePage, CertificateOrderPage, CertificateOrderResponse, CertificatePage,
-    CertificateRenewalPage, CertificateResponse, ChannelPage, ChannelResponse, ChannelRolloutPage,
-    ChannelRolloutResponse, CreateAcmeAccountRequest, CreateAppDatabaseMigrationRequest,
-    CreateAppDatabaseProfileRequest, CreateAppDeploymentRequest, CreateAppEnvironmentRequest,
-    CreateAppReleaseRequest, CreateAppRequest, CreateApplicationScaffoldRequest,
-    CreateApplicationScaffoldVersionRequest, CreateArtifactRequest, CreateBuildRequest,
-    CreateBuildTemplateRequest, CreateCertificateRequest, CreateDeployUploadSessionRequest,
-    CreateDomainHostnameRequest, CreateDomainZoneRequest, CreateEnvVariableRequest,
-    CreateHealthCheckRequest, CreateNginxConfigRequest, CreateNodeClusterRequest,
-    CreatePlatformTargetRequest, CreateScaffoldCategoryRequest, CreateServerRequest,
-    CreateSigningIdentityRequest, CreateSourceRepositoryRequest, DeployServiceError,
-    DeployServiceResult, DeployUploadSessionResponse, DeploymentStatus, DomainDnsRecordPage,
-    DomainDnsRecordResponse, DomainHostnamePage, DomainHostnameResponse, DomainZonePage,
-    DomainZoneResponse, EntitlementProjectionPage, EnvVariablePage, EnvVariableResponse,
-    EnvironmentPromotionPage, EnvironmentPromotionResponse, HealthCheckPage, HealthCheckResponse,
+    BuildQueuePage, BuildResponse, BuildTemplatePage, BuildTemplateResponse, CdnDomainPage,
+    CdnDomainResponse, CertificateChallengePage, CertificateOrderPage, CertificateOrderResponse,
+    CertificatePage, CertificateRenewalPage, CertificateResponse, ChannelPage, ChannelResponse,
+    ChannelRolloutPage, ChannelRolloutResponse, CreateAcmeAccountRequest,
+    CreateAppDatabaseMigrationRequest, CreateAppDatabaseProfileRequest, CreateAppDeploymentRequest,
+    CreateAppEnvironmentRequest, CreateAppReleaseRequest, CreateAppRequest,
+    CreateApplicationScaffoldRequest, CreateApplicationScaffoldVersionRequest,
+    CreateArtifactRequest, CreateBuildRequest, CreateBuildTemplateRequest, CreateCdnDomainRequest,
+    CreateCertificateRequest, CreateDeployUploadSessionRequest, CreateDomainHostnameRequest,
+    CreateDomainZoneRequest, CreateEnvVariableRequest, CreateHealthCheckRequest,
+    CreateNginxConfigRequest, CreateNodeClusterRequest, CreatePlatformTargetRequest,
+    CreateScaffoldCategoryRequest, CreateServerRequest, CreateSigningIdentityRequest,
+    CreateSourceRepositoryRequest, DeployServiceError, DeployServiceResult,
+    DeployUploadSessionResponse, DeploymentStatus, DomainDnsRecordPage, DomainDnsRecordResponse,
+    DomainHostnamePage, DomainHostnameResponse, DomainZonePage, DomainZoneResponse,
+    EntitlementProjectionPage, EnvVariablePage, EnvVariableResponse, EnvironmentPromotionPage,
+    EnvironmentPromotionResponse, HealthCheckPage, HealthCheckResponse,
     ListApplicationScaffoldsAdminQuery, ListApplicationScaffoldsQuery, ListAppsQuery,
     ListDomainZonesQuery, ListMarketplaceScaffoldsQuery, ListNginxConfigsQuery, NginxConfigPage,
     NginxConfigResponse, NginxReloadResponse, NginxStatusResponse, NginxValidateResponse,
@@ -37,10 +39,10 @@ use sdkwork_deploy_contract::{
     SourceEventResponse, SourceRepositoryPage, SourceRepositoryResponse, UpdateAcmeAccountRequest,
     UpdateAppDatabaseProfileRequest, UpdateAppEnvironmentRequest, UpdateAppRequest,
     UpdateApplicationScaffoldAdminRequest, UpdateApplicationScaffoldRequest,
-    UpdateBuildStateRequest, UpdateDomainZoneRequest, UpdateNginxConfigRequest,
-    UpdateNodeClusterRequest, UpdateScaffoldCategoryRequest, UpdateServerRequest, UsageEventPage,
-    UsageEventResponse, UsageReconciliationResponse, VmDeploymentDispatchRequest,
-    VmDeploymentObservationRequest,
+    UpdateBuildStateRequest, UpdateCdnDomainRequest, UpdateDomainZoneRequest,
+    UpdateNginxConfigRequest, UpdateNodeClusterRequest, UpdateScaffoldCategoryRequest,
+    UpdateServerRequest, UsageEventPage, UsageEventResponse, UsageReconciliationResponse,
+    VmDeploymentDispatchRequest, VmDeploymentObservationRequest,
 };
 use sdkwork_deploy_core::{GitRepositoryValidationStatus, GitValidationErrorCode};
 
@@ -190,6 +192,70 @@ pub struct InsertUsageEventCommand {
     pub deduplication_key: String,
     /// Traffic attribution (hostname, server IP, app id, status class, …).
     pub attribution: Option<serde_json::Value>,
+    /// Structured serving hostname (normalized) for indexed per-hostname reads;
+    /// `None` keeps the legacy JSON-only attribution.
+    pub hostname_ascii: Option<String>,
+    /// `deploy_cdn_domain.id` when the fact resolved through a CDN mapping.
+    pub cdn_domain_id: Option<i64>,
+    /// CDN provider family for `cdn.*` facts.
+    pub cdn_provider: Option<String>,
+    /// IAM provider-account reference the measuring pull ran under.
+    pub provider_account_id: Option<String>,
+}
+
+/// Fixes one daily resident-storage gauge for an application scope. The app
+/// is addressed by public uuid; the repository resolves tenant ownership and
+/// the internal id in the same transaction as the upsert.
+#[derive(Clone, Debug)]
+pub struct UpsertAppStorageSnapshotCommand {
+    pub tenant_id: i64,
+    pub organization_id: i64,
+    pub app_id: String,
+    pub environment: String,
+    /// UTC calendar day (`YYYY-MM-DD`) the gauge describes.
+    pub snapshot_date: String,
+    pub drive_space_id: Option<String>,
+    pub provider_resource_uuid: Option<String>,
+    pub storage_scope: String,
+    pub used_bytes: i64,
+    pub object_count: i64,
+    pub file_count: i64,
+    pub source: String,
+    pub source_revision: Option<String>,
+    pub captured_at: Option<String>,
+}
+
+/// Records one CDN statistics pull window in the coverage ledger.
+#[derive(Clone, Debug)]
+pub struct RecordCdnUsagePullRunCommand {
+    pub tenant_id: i64,
+    pub cdn_domain_id: String,
+    pub window_start: String,
+    pub window_end: String,
+    pub pull_status: String,
+    pub facts_ingested: i64,
+    pub facts_duplicated: i64,
+    pub facts_rejected: i64,
+    pub provider_request_ref: Option<String>,
+    pub error_code: Option<String>,
+    pub error_message: Option<String>,
+}
+
+/// Internal pull-ledger row (worker-facing; not a wire DTO).
+#[derive(Clone, Debug)]
+pub struct CdnUsagePullRunRecord {
+    pub id: String,
+    pub cdn_domain_id: String,
+    pub cdn_provider: String,
+    pub provider_account_id: String,
+    pub window_start: String,
+    pub window_end: String,
+    pub pull_status: String,
+    pub facts_ingested: i64,
+    pub facts_duplicated: i64,
+    pub facts_rejected: i64,
+    pub attempted_at: String,
+    pub completed_at: Option<String>,
 }
 
 /// A certificate the renewal sweep has claimed, with everything needed to open
@@ -1792,6 +1858,71 @@ pub trait DeployRepositoryPort:
         &self,
         events: &[UsageEventIngestItem],
     ) -> DeployServiceResult<UsageIngestResult>;
+
+    // -- CDN subdomain mappings & storage snapshots (REQ-2026-0003) -----------
+
+    async fn create_cdn_domain(
+        &self,
+        tenant_id: i64,
+        actor_id: Option<i64>,
+        app_id: &str,
+        request: &CreateCdnDomainRequest,
+    ) -> DeployServiceResult<CdnDomainResponse>;
+
+    async fn list_cdn_domains(
+        &self,
+        tenant_id: i64,
+        app_id: &str,
+        page: i32,
+        page_size: i32,
+    ) -> DeployServiceResult<CdnDomainPage>;
+
+    async fn update_cdn_domain(
+        &self,
+        tenant_id: i64,
+        actor_id: Option<i64>,
+        app_id: &str,
+        cdn_domain_id: &str,
+        request: &UpdateCdnDomainRequest,
+    ) -> DeployServiceResult<CdnDomainResponse>;
+
+    /// Fixes (upserts) one daily storage gauge. Re-capturing a day replaces
+    /// the row only when the incoming source revision/capture is newer.
+    async fn upsert_app_storage_snapshot(
+        &self,
+        command: &UpsertAppStorageSnapshotCommand,
+    ) -> DeployServiceResult<AppStorageSnapshotResponse>;
+
+    async fn list_app_storage_snapshots(
+        &self,
+        tenant_id: i64,
+        app_id: &str,
+        page: i32,
+        page_size: i32,
+    ) -> DeployServiceResult<AppStorageSnapshotPage>;
+
+    /// Latest gauge per (environment, space, scope) — the console storage card.
+    async fn latest_app_storage_snapshots(
+        &self,
+        tenant_id: i64,
+        app_id: &str,
+    ) -> DeployServiceResult<Vec<AppStorageSnapshotResponse>>;
+
+    async fn record_cdn_usage_pull_run(
+        &self,
+        command: &RecordCdnUsagePullRunCommand,
+    ) -> DeployServiceResult<CdnUsagePullRunRecord>;
+
+    /// Every ACTIVE CDN domain across tenants, for the usage pull sweep.
+    /// Platform-internal: no caller tenant scope (the worker is the caller).
+    async fn list_active_cdn_domains(&self) -> DeployServiceResult<Vec<CdnDomainResponse>>;
+
+    /// One CDN domain by public uuid regardless of tenant, for pull target
+    /// resolution (the uuid is globally unique; tenant comes from the row).
+    async fn retrieve_cdn_domain_by_uuid(
+        &self,
+        cdn_domain_id: &str,
+    ) -> DeployServiceResult<Option<CdnDomainResponse>>;
 
     async fn create_app_database_profile(
         &self,

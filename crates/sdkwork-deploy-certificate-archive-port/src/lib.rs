@@ -50,7 +50,6 @@ pub use retry::{
     ArchiveRetryDecision, ArchiveRetryPolicy, RetryPolicyError, DEFAULT_MAX_ATTEMPTS,
     RETRY_BACKOFF_SECONDS,
 };
-pub use staging::{ArchiveStaging, StagedArchiveFile, DEFAULT_STALE_AFTER, STAGING_DIR_ENV};
 pub use selection::{
     certificate_archive_config_from_env, certificate_archive_store_from_env,
     certificate_archive_store_from_selection, select_certificate_archive, CertificateArchiveConfig,
@@ -58,6 +57,7 @@ pub use selection::{
     CERTIFICATE_ARCHIVE_BUNDLE_ENV, CERTIFICATE_ARCHIVE_ENV, CERTIFICATE_ARCHIVE_MAX_ATTEMPTS_ENV,
     CERTIFICATE_ARCHIVE_SPACE_NAME_ENV,
 };
+pub use staging::{ArchiveStaging, StagedArchiveFile, DEFAULT_STALE_AFTER, STAGING_DIR_ENV};
 
 /// Tenant the archive belongs to.
 ///

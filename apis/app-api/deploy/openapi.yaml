@@ -6306,6 +6306,237 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
+  /app/v3/api/apps/{appId}/cdn_domains:
+    parameters:
+    - name: appId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      operationId: cdnDomains.list
+      summary: List the CDN subdomain mappings of an app
+      description: 'Each row binds one accelerated hostname to a CDN provider and an
+        IAM provider account. CDN traffic facts resolve attribution through these rows.
+
+        '
+      tags:
+      - cdnDomain
+      security:
+      - AuthToken: []
+        AccessToken: []
+      parameters:
+      - $ref: '#/components/parameters/PageParam'
+      - $ref: '#/components/parameters/PageSizeParam'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/SdkWorkApiResponse'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      type: object
+                      additionalProperties: false
+                      required:
+                      - items
+                      - pageInfo
+                      properties:
+                        items:
+                          type: array
+                          items:
+                            $ref: '#/components/schemas/CdnDomainResponse'
+                        pageInfo:
+                          $ref: '#/components/schemas/PageInfo'
+        '401':
+          description: 未认证
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+    post:
+      operationId: cdnDomains.create
+      summary: Bind a CDN subdomain to an app
+      description: 'Validates the provider family and that the pinned IAM account can
+        measure it (cdn capability). The hostname is normalized server-side; wildcards
+        are refused because a CDN accelerated domain is an exact hostname.
+
+        '
+      tags:
+      - cdnDomain
+      security:
+      - AuthToken: []
+        AccessToken: []
+      x-sdkwork-idempotent: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCdnDomainRequest'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/SdkWorkApiResponse'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      type: object
+                      required:
+                      - item
+                      properties:
+                        item:
+                          $ref: '#/components/schemas/CdnDomainResponse'
+        '422':
+          description: 校验错误
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+  /app/v3/api/apps/{appId}/cdn_domains/{cdnDomainId}:
+    parameters:
+    - name: appId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: cdnDomainId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    patch:
+      operationId: cdnDomains.update
+      summary: Update a CDN subdomain mapping lifecycle
+      tags:
+      - cdnDomain
+      security:
+      - AuthToken: []
+        AccessToken: []
+      x-sdkwork-idempotent: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCdnDomainRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/SdkWorkApiResponse'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      type: object
+                      required:
+                      - item
+                      properties:
+                        item:
+                          $ref: '#/components/schemas/CdnDomainResponse'
+        '422':
+          description: 校验错误
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+  /app/v3/api/apps/{appId}/storage_snapshots:
+    parameters:
+    - name: appId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      operationId: storageSnapshots.list
+      summary: List daily resident-storage snapshots of an app
+      description: 'Gauges, not flows: each row is one scope on one UTC day. Trend
+        reads take the day value and never sum across days.
+
+        '
+      tags:
+      - storageSnapshot
+      security:
+      - AuthToken: []
+        AccessToken: []
+      parameters:
+      - $ref: '#/components/parameters/PageParam'
+      - $ref: '#/components/parameters/PageSizeParam'
+      - name: latest
+        in: query
+        required: false
+        description: 'true returns the newest gauge per (environment, space, scope)
+          instead of the paginated daily history'
+        schema:
+          type: boolean
+          default: false
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/SdkWorkApiResponse'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      type: object
+                      additionalProperties: false
+                      required:
+                      - items
+                      - pageInfo
+                      properties:
+                        items:
+                          type: array
+                          items:
+                            $ref: '#/components/schemas/AppStorageSnapshotResponse'
+                        pageInfo:
+                          $ref: '#/components/schemas/PageInfo'
+        '401':
+          description: 未认证
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
   /app/v3/api/apps/{appId}/database_profiles:
     parameters:
     - name: appId
@@ -15640,6 +15871,223 @@ components:
         createdAt:
           type: string
           format: date-time
+    CdnDomainResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - tenantId
+      - appId
+      - hostname
+      - cdnProvider
+      - providerAccountId
+      - environment
+      - status
+      - createdAt
+      - updatedAt
+      - version
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenantId:
+          type: string
+          format: int64
+          pattern: ^-?[0-9]+$
+          x-sdkwork-int64-string: true
+        appId:
+          type: string
+          format: uuid
+        bindingId:
+          type: string
+          format: uuid
+        hostname:
+          type: string
+          maxLength: 253
+        cdnProvider:
+          type: string
+          enum:
+          - ALIYUN_CDN
+          - TENCENT_CDN
+          - CLOUDFLARE
+        providerAccountId:
+          type: string
+          maxLength: 128
+        providerDomainRef:
+          type: string
+          maxLength: 512
+        cnameTarget:
+          type: string
+          maxLength: 512
+        environment:
+          type: string
+          enum:
+          - development
+          - test
+          - staging
+          - demo
+          - production
+        status:
+          type: string
+          enum:
+          - PENDING
+          - ACTIVE
+          - PAUSED
+          - FAILED
+          - ARCHIVED
+        verifiedAt:
+          type: string
+          format: date-time
+        lastSyncAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: string
+    CreateCdnDomainRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - hostname
+      - cdnProvider
+      - providerAccountId
+      properties:
+        hostname:
+          type: string
+          maxLength: 253
+        cdnProvider:
+          type: string
+          enum:
+          - ALIYUN_CDN
+          - TENCENT_CDN
+          - CLOUDFLARE
+        providerAccountId:
+          type: string
+          maxLength: 128
+        bindingId:
+          type: string
+          format: uuid
+        providerDomainRef:
+          type: string
+          maxLength: 512
+        cnameTarget:
+          type: string
+          maxLength: 512
+        environment:
+          type: string
+          enum:
+          - development
+          - test
+          - staging
+          - demo
+          - production
+    UpdateCdnDomainRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        status:
+          type: string
+          enum:
+          - PENDING
+          - ACTIVE
+          - PAUSED
+          - FAILED
+          - ARCHIVED
+        providerDomainRef:
+          type: string
+          maxLength: 512
+        cnameTarget:
+          type: string
+          maxLength: 512
+    AppStorageSnapshotResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - appId
+      - environment
+      - snapshotDate
+      - storageScope
+      - usedBytes
+      - objectCount
+      - fileCount
+      - source
+      - capturedAt
+      - createdAt
+      - updatedAt
+      - version
+      properties:
+        id:
+          type: string
+          format: uuid
+        appId:
+          type: string
+          format: uuid
+        environment:
+          type: string
+          enum:
+          - development
+          - test
+          - staging
+          - demo
+          - production
+        snapshotDate:
+          type: string
+          format: date
+        driveSpaceId:
+          type: string
+          maxLength: 128
+        providerResourceUuid:
+          type: string
+          maxLength: 128
+        storageScope:
+          type: string
+          enum:
+          - DEPLOYMENT_SPACE
+          - WEBSITE_SPACE
+          - APP_UPLOAD
+          - PACKAGE_REGISTRY
+          - TOTAL
+        usedBytes:
+          type: string
+          format: int64
+          pattern: ^-?[0-9]+$
+          x-sdkwork-int64-string: true
+        objectCount:
+          type: string
+          format: int64
+          pattern: ^-?[0-9]+$
+          x-sdkwork-int64-string: true
+        fileCount:
+          type: string
+          format: int64
+          pattern: ^-?[0-9]+$
+          x-sdkwork-int64-string: true
+        source:
+          type: string
+          enum:
+          - DRIVE_QUERY
+          - DRIVE_SNAPSHOT
+          - DEPLOY_PACKAGE_REGISTRY
+        sourceRevision:
+          type: string
+          maxLength: 64
+        capturedAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: string
     CreateAppDatabaseProfileRequest:
       type: object
       additionalProperties: false

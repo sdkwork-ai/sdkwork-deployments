@@ -57,11 +57,11 @@ use crate::layout::{
     version_folder_name, ArchiveBundleKind, ArchiveName, CERTIFICATE_SPACE_NAME,
     MANIFEST_FILE_NAME,
 };
+use crate::staging::{ArchiveStaging, DEFAULT_STALE_AFTER};
 use crate::{
     ArchivedCertificateState, ArchivedCertificateVersion, CertificateArchiveScope,
     CertificateArchiveStore, StoreCertificateState, StoreCertificateVersionArchive,
 };
-use crate::staging::{ArchiveStaging, DEFAULT_STALE_AFTER};
 
 /// The Drive space type a tenant's certificate library uses.
 const CERTIFICATE_SPACE_TYPE: &str = "certificate";
@@ -318,12 +318,14 @@ impl InProcessCertificateArchiveStore {
                 "certificate archive staging directory is unavailable: {error}"
             ))
         })?;
-        let staged = staging.stage(&file.file_name, &file.content).map_err(|error| {
-            DeployServiceError::Internal(format!(
-                "spool certificate archive file {} failed: {error}",
-                file.file_name
-            ))
-        })?;
+        let staged = staging
+            .stage(&file.file_name, &file.content)
+            .map_err(|error| {
+                DeployServiceError::Internal(format!(
+                    "spool certificate archive file {} failed: {error}",
+                    file.file_name
+                ))
+            })?;
         let checksum = sha256_hex(&file.content);
         let content_length = i64::try_from(file.content.len()).map_err(|_| {
             DeployServiceError::validation("certificate file is too large to archive")

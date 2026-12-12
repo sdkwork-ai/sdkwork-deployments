@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.component.spec",
+  "component": {
+    "name": "sdkwork-deploy-cdn-usage-worker",
+    "displayName": "SDKWork Deploy CDN Usage Worker",
+    "version": "0.1.0",
+    "type": "rust-crate",
+    "root": "crates/sdkwork-deploy-cdn-usage-worker",
+    "domain": "deploy",
+    "capability": "cdn-usage-pulling",
+    "surface": "runtime-service-host",
+    "languages": ["rust"],
+    "generated": false,
+    "manifests": ["Cargo.toml", "specs/component.spec.json"]
+  },
+  "canonicalSpecs": [
+    {"file": "RUST_CODE_SPEC.md", "path": "../../../sdkwork-specs/RUST_CODE_SPEC.md", "purpose": "Background worker, retry, and shutdown rules."},
+    {"file": "CONFIG_SPEC.md", "path": "../../../sdkwork-specs/CONFIG_SPEC.md", "purpose": "Typed bounded runtime configuration."},
+    {"file": "SECURITY_SPEC.md", "path": "../../../sdkwork-specs/SECURITY_SPEC.md", "purpose": "Provider credential handling through the account-center port only."},
+    {"file": "TEST_SPEC.md", "path": "../../../sdkwork-specs/TEST_SPEC.md", "purpose": "Worker configuration and sweep verification."}
+  ],
+  "contracts": {
+    "layerRole": "runtime-service-host",
+    "publicExports": ["."],
+    "providedPorts": [
+      {"name": "cdnUsageWorker", "export": "."}
+    ],
+    "requiredPorts": [
+      {"name": "deployServiceHost", "export": ".", "provider": "sdkwork-deploy-service-host"},
+      {"name": "cdnUsagePullPort", "export": ".", "provider": "sdkwork-deploy-cdn-port"}
+    ],
+    "runtimeEntrypoints": ["sdkwork-deploy-cdn-usage-worker"],
+    "routeManifest": null,
+    "sdkClients": [],
+    "sdkDependencies": [],
+    "dependencyApiExports": [],
+    "dependencyApiSurfaces": [],
+    "events": [],
+    "configKeys": [
+      "SDKWORK_DEPLOY_CDN_USAGE_POLL_INTERVAL_SECS",
+      "SDKWORK_DEPLOY_CDN_USAGE_WINDOW_HOURS"
+    ]
+  },
+  "verification": {
+    "commands": ["cargo test -p sdkwork-deploy-cdn-usage-worker"]
+  }
+}
