@@ -96,6 +96,7 @@ Language-specific specs are on-demand. Load only the touched language or framewo
   `../sdkwork-specs/CONFIG_SPEC.md`, `../sdkwork-specs/ENVIRONMENT_SPEC.md`,
   `../sdkwork-specs/DEPLOYMENT_SPEC.md`, and `../sdkwork-specs/TEST_SPEC.md`.
 - Runtime/deployment/release changes: `../sdkwork-specs/CONFIG_SPEC.md`,
+- Certificate/TLS/HTTPS changes: `../sdkwork-specs/CERTIFICATE_SPEC.md`, `../sdkwork-specs/NGINX_SPEC.md`, and `../sdkwork-specs/SDKWORK_WEBSERVER_SPEC.md`; generate and verify with `../sdkwork-specs/bin/cert-generate.sh` and `../sdkwork-specs/bin/cert-verify.sh`.
   `../sdkwork-specs/ENVIRONMENT_SPEC.md`, `../sdkwork-specs/DEPLOYMENT_SPEC.md`,
   `../sdkwork-specs/RELEASE_SPEC.md`, `../sdkwork-specs/NGINX_SPEC.md`, and
   `../sdkwork-specs/GITHUB_WORKFLOW_SPEC.md`.
