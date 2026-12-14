@@ -16,9 +16,7 @@
     "@sdkwork/deployments-pc-console-core": "workspace:*",
     "@sdkwork/ui-pc-react": "workspace:*",
     "@sdkwork/utils": "workspace:*",
-    "lucide-react": "catalog:",
-    "react": "catalog:",
-    "react-dom": "catalog:"
+    "lucide-react": "catalog:"
   },
   "devDependencies": {
     "@types/react": "catalog:"
@@ -29,5 +27,9 @@
     "capability": "marketplace",
     "surface": "app-console",
     "managedBy": "tools/materialize_deployments_pc.mjs"
+  },
+  "peerDependencies": {
+    "react": "catalog:",
+    "react-dom": "catalog:"
   }
 }

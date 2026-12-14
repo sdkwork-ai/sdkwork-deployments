@@ -21,7 +21,6 @@
     "@sdkwork/deployments-pc-console-core": "workspace:*",
     "@sdkwork/ui-pc-react": "workspace:*",
     "lucide-react": "catalog:",
-    "react": "catalog:",
     "react-router-dom": "^7.15.0"
   },
   "devDependencies": {
@@ -33,5 +32,8 @@
     "capability": "delivery",
     "surface": "app-console",
     "managedBy": "tools/materialize_deployments_pc.mjs"
+  },
+  "peerDependencies": {
+    "react": "catalog:"
   }
 }

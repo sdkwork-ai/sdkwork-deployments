@@ -15,8 +15,7 @@
     "@sdkwork/deployments-pc-commons": "workspace:*",
     "@sdkwork/drive-pc-sandbox-contracts": "workspace:*",
     "@sdkwork/drive-pc-sandbox-explorer": "workspace:*",
-    "lucide-react": "catalog:",
-    "react": "catalog:"
+    "lucide-react": "catalog:"
   },
   "sdkwork": {
     "applicationCode": "deployments",
@@ -24,5 +23,8 @@
     "capability": "local-projects",
     "surface": "backend-admin",
     "managedBy": "tools/materialize_deployments_pc.mjs"
+  },
+  "peerDependencies": {
+    "react": "catalog:"
   }
 }

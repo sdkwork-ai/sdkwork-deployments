@@ -40,8 +40,7 @@
     "@sdkwork/deployments-backend-sdk": "workspace:*",
     "@sdkwork/deployments-pc-commons": "workspace:*",
     "@sdkwork/sdk-common": "workspace:*",
-    "@sdkwork/utils": "workspace:*",
-    "react": "catalog:"
+    "@sdkwork/utils": "workspace:*"
   },
   "devDependencies": {
     "@types/react": "catalog:"
@@ -52,5 +51,8 @@
     "capability": "admin-core",
     "surface": "backend-admin",
     "managedBy": "tools/materialize_deployments_pc.mjs"
+  },
+  "peerDependencies": {
+    "react": "catalog:"
   }
 }

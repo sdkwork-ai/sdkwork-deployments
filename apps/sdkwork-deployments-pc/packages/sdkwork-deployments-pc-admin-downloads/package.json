@@ -13,8 +13,7 @@
   },
   "dependencies": {
     "@sdkwork/deployments-pc-commons": "workspace:*",
-    "@sdkwork/deployments-pc-admin-core": "workspace:*",
-    "react": "catalog:"
+    "@sdkwork/deployments-pc-admin-core": "workspace:*"
   },
   "devDependencies": {
     "@types/react": "catalog:"
@@ -25,5 +24,8 @@
     "capability": "downloads",
     "surface": "backend-admin",
     "managedBy": "tools/materialize_deployments_pc.mjs"
+  },
+  "peerDependencies": {
+    "react": "catalog:"
   }
 }
