@@ -65,5 +65,11 @@
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
+  },
+  "sdkwork": {
+    "applicationCode": "deployments",
+    "architecture": "pc-react",
+    "surface": "pc",
+    "managedBy": "apps/sdkwork-deployments-pc"
   }
 }
