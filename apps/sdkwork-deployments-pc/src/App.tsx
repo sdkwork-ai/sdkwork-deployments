@@ -15,7 +15,7 @@ import { deploymentsModule as adminNodes } from "@sdkwork/deployments-pc-admin-n
 import type { DeploymentsLocale, DeploymentsPcModuleDefinition, DeploymentsResourcePageProps } from "@sdkwork/deployments-pc-commons";
 import { createDeploymentsConsoleRegistry, DeploymentsConsoleProvider, useDeploymentsConsoleClients } from "@sdkwork/deployments-pc-console-core";
 import { deploymentsModule as delivery } from "@sdkwork/deployments-pc-console-delivery";
-import { deploymentsModule as marketplace, MarketplacePage, MyTemplatesPage } from "@sdkwork/deployments-pc-console-marketplace";
+import { deploymentsModule as marketplace, MarketplacePage, MyScaffoldsPage } from "@sdkwork/deployments-pc-console-marketplace";
 import { deploymentsModule as monitoring } from "@sdkwork/deployments-pc-console-monitoring";
 import { deploymentsModule as publishing, PublishingAppsPage } from "@sdkwork/deployments-pc-console-publishing";
 import { DeploymentsConsoleShell } from "@sdkwork/deployments-pc-console-shell";
@@ -48,9 +48,9 @@ function MarketplaceBridge({ locale }: { locale: DeploymentsLocale }) {
   return <MarketplacePage deployClient={deploy} orderClient={order} locale={locale} />;
 }
 
-function MyTemplatesBridge({ locale }: { locale: DeploymentsLocale }) {
+function MyScaffoldsBridge({ locale }: { locale: DeploymentsLocale }) {
   const { deploy } = useDeploymentsConsoleClients();
-  return <MyTemplatesPage deployClient={deploy} locale={locale} />;
+  return <MyScaffoldsPage deployClient={deploy} locale={locale} />;
 }
 
 /**
@@ -67,7 +67,7 @@ function AdminAppsBridge({ locale }: DeploymentsResourcePageProps) {
   return <PublishingAppsPage deployClient={deploy} driveClient={drive} locale={locale} surface="admin" />;
 }
 
-const consoleResourcePages = { apps: PublishingAppsBridge, marketplace: MarketplaceBridge, myScaffolds: MyTemplatesBridge, domains: LazyDomainManagementPage, certificates: LazyCertificateManagementPage } as const;
+const consoleResourcePages = { apps: PublishingAppsBridge, marketplace: MarketplaceBridge, myScaffolds: MyScaffoldsBridge, domains: LazyDomainManagementPage, certificates: LazyCertificateManagementPage } as const;
 const adminModules = [localProjects, infrastructure, adminNodes, adminAppCenter, adminAudit, adminDownloads, sourceSpecsModule] satisfies readonly DeploymentsPcModuleDefinition[];
 /**
  * The source-specs ledger mounts straight from the capability that owns the
