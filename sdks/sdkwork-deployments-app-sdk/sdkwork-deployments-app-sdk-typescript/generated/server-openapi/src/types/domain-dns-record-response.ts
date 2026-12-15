@@ -17,6 +17,11 @@ export interface DomainDnsRecordResponse {
   recordStatus: 'ENABLED' | 'DISABLED';
   /** 该记录解析到的已登记 hostname；owner 未匹配任何 hostname 时省略。 */
   hostnameId?: string;
+  /** When this TXT represents an issued verification-file content proof, its exact DNS owner. */
+  txtRecordName?: string;
+  /** Local proof registry identifier, never a platform verification secret. */
+  txtRecordValue?: string;
+  txtExpiresAt?: string;
   /** 快照读取自的服务商家族。 */
   dnsProvider: string;
   /** 读取快照所用的云账号；部署级凭据应答时为 `deployment-config`。 */

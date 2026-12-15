@@ -605,7 +605,51 @@ pub trait DeployRepositoryPort:
         // Where the bytes were written in sdkwork-drive, when a store is
         // installed; `None` keeps the pre-Drive shape (inline content only).
         drive: Option<&crate::verification_file::VerificationFileDriveRef>,
+        hostname_id: Option<i64>,
     ) -> DeployServiceResult<crate::verification_file::VerificationFileRecord>;
+
+    /// Resolves an exact publication host using the caller's zone and ownership.
+    /// An explicit hostnameId wins; otherwise the hostname is normalized, existing
+    /// names reuse their id, and an unregistered exact DNS owner uses its optional
+    /// DNS row as the publication owner.
+    async fn resolve_verification_file_hostname(
+        &self,
+        _tenant_id: i64,
+        _owner: OwnershipReach,
+        _zone_id: &str,
+        _hostname_id: Option<&str>,
+        _hostname: Option<&str>,
+    ) -> DeployServiceResult<Option<(i64, String)>> {
+        Err(DeployServiceError::Internal(
+            "verification publication host is not implemented".into(),
+        ))
+    }
+
+    async fn retrieve_domain_verification_target(
+        &self,
+        _tenant_id: i64,
+        _owner: OwnershipReach,
+        _zone_id: &str,
+        _file_id: &str,
+    ) -> DeployServiceResult<Option<crate::verification_file::VerificationCheckTarget>> {
+        Err(DeployServiceError::Internal(
+            "verification check target is not implemented".into(),
+        ))
+    }
+
+    /// Stores an internal TXT ownership challenge and returns only its public
+    /// projection. It never confirms a hostname from the presence of a file.
+    async fn issue_verification_hostname_challenge(
+        &self,
+        _tenant_id: i64,
+        _owner: OwnershipReach,
+        _zone_id: &str,
+        _file_id: &str,
+    ) -> DeployServiceResult<crate::verification_file::VerificationCheckTarget> {
+        Err(DeployServiceError::Internal(
+            "verification ownership challenge is not implemented".into(),
+        ))
+    }
 
     /// Reads one verification file by its own id; `not_found` when the zone has
     /// no such file.

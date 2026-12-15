@@ -10717,6 +10717,7 @@ components:
           type: string
           minLength: 1
           maxLength: 4096
+          description: 文件原文，逐字节保存与返回
     ClientClassVariantMatch:
       type: object
       additionalProperties: false
@@ -11710,6 +11711,10 @@ components:
         zoneId:
           type: string
           format: uuid
+        hostnameId:
+          type: string
+          format: uuid
+          description: Exact registered hostname bound to the file; omit for zone-level publication.
         platform:
           type: string
           enum:
@@ -11760,7 +11765,14 @@ components:
         content:
           type: string
           maxLength: 4096
-          description: 文件原文，逐字节保存与返回
+        hostnameId:
+          type: string
+          format: uuid
+          description: Exact registered hostname to bind; omit for zone-level publication.
+        hostname:
+          type: string
+          maxLength: 253
+          description: Exact relative or fully qualified DNS owner. Registered hostnames reuse their id; DNS-only names stay isolated without creating a hostname.
     DomainVerificationFileCheckResponse:
       type: object
       additionalProperties: false
@@ -11769,6 +11781,26 @@ components:
       - matched
       - checkedAt
       properties:
+        hostnameId:
+          type: string
+          format: uuid
+          description: Registered exact hostname id bound to this file, when applicable.
+        hostname:
+          type: string
+          description: Host where the matching response was observed.
+        fileName:
+          type: string
+          format: uuid
+          description: Local registry id when a TXT challenge binding is available.
+        txtRecordName:
+          type: string
+          description: Exact issued DNS owner for the content ownership proof.
+        txtRecordValue:
+          type: string
+          description: Expected value binding the published file to its registry id.
+        txtExpiresAt:
+          type: string
+          format: date-time
         reachable:
           type: boolean
           description: 是否有任一协议取回了 2xx 响应
@@ -12231,6 +12263,16 @@ components:
           type: string
           format: uuid
           description: 该记录解析到的已登记 hostname；owner 未匹配任何 hostname 时省略。
+        txtRecordName:
+          type: string
+          description: When this TXT represents an issued verification-file content proof, its exact DNS owner.
+        txtRecordValue:
+          type: string
+          description: Binding of the verification file to its local registry identifier; not a platform verification secret.
+        txtExpiresAt:
+          type: string
+          format: date-time
+          description: Expiry of the local TXT content challenge, when issued.
         dnsProvider:
           type: string
           maxLength: 32

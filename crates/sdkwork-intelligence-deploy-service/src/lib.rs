@@ -2,6 +2,11 @@
 
 pub mod app;
 pub mod app_capability;
+pub mod verification_publication;
+pub use verification_publication::{
+    normalize_public_host, verification_file_name, PublishedVerificationFile,
+    PublicVerificationRepositoryPort, MAX_PUBLIC_FILE_BYTES,
+};
 mod app_capability_document;
 
 pub use app_capability::{
@@ -120,7 +125,7 @@ pub use domain_dns_verification::{
     DnsRecordVerifierPort, UnconfiguredDnsRecordVerifier, MAX_VERIFICATION_MESSAGE_CHARS,
 };
 pub use domain_verification::{
-    dns_txt_record_name, dns_txt_record_value, dns_txt_relative_name, normalize_domain_hostname,
+    dns_txt_record_name, dns_txt_record_value, dns_txt_relative_name, normalize_domain_hostname, DNS_TXT_VERIFICATION_PREFIX,
     normalize_zone_apex, relative_name_for_hostname, DomainOwnershipVerifierPort,
     DomainVerificationChallenge, DomainVerificationObservation,
     UnconfiguredDomainOwnershipVerifier,
@@ -143,7 +148,7 @@ pub use runtime_publication::{
 };
 pub use verification_file::{
     verification_platforms, UnconfiguredVerificationFileProbe, VerificationFileDriveRef,
-    VerificationFileProbePort, VerificationFileRecord, VerificationProbeOutcome,
+    VerificationFileProbePort, VerificationFileRecord, VerificationCheckTarget, VerificationProbeOutcome,
     MAX_VERIFICATION_FILES_PER_ZONE, VERIFICATION_FILE_CONTENT_MAX, VERIFICATION_FILE_EXTENSIONS,
     VERIFICATION_FILE_NAME_MAX,
 };

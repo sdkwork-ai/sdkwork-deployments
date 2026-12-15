@@ -67,6 +67,14 @@ pub struct DeployServiceHost {
     pub service: Arc<DeployService>,
 }
 
+pub mod publication_router;
+
+pub async fn bootstrap_existing_pool_service_for_runtime(
+    pool: DatabasePool,
+) -> Result<Arc<DeployService>, String> {
+    Ok(bootstrap_deploy_service_host_with_pool(pool).await?.service)
+}
+
 pub struct RuntimePublicationHost {
     pub publication: Arc<RuntimePublicationService>,
 }
@@ -106,7 +114,7 @@ async fn repository_from_env() -> Result<Arc<DeployRepository>, String> {
 
 /// Build the Deploy repository against a caller-provided database pool so the
 /// platform cloud gateway can share its process-wide PostgreSQL pool.
-async fn repository_from_pool(pool: DatabasePool) -> Result<Arc<DeployRepository>, String> {
+pub async fn repository_from_pool(pool: DatabasePool) -> Result<Arc<DeployRepository>, String> {
     let pool = pool
         .as_postgres()
         .cloned()

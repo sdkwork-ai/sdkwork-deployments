@@ -4729,6 +4729,7 @@ class UpdateDomainZoneRequest {
 class DomainVerificationFileResponse {
   final String id;
   final String zoneId;
+  final String? hostnameId;
   final String platform;
   final String fileName;
   final String content;
@@ -4738,6 +4739,7 @@ class DomainVerificationFileResponse {
   DomainVerificationFileResponse({
     required this.id,
     required this.zoneId,
+    this.hostnameId,
     required this.platform,
     required this.fileName,
     required this.content,
@@ -4761,6 +4763,7 @@ class DomainVerificationFileResponse {
         }
         return value;
       })(),
+      hostnameId: json['hostnameId']?.toString(),
       platform: (() {
         final value = json['platform']?.toString();
         if (value == null) {
@@ -4803,6 +4806,7 @@ class DomainVerificationFileResponse {
     return <String, dynamic>{
       'id': id,
       'zoneId': zoneId,
+      'hostnameId': hostnameId,
       'platform': platform,
       'fileName': fileName,
       'content': content,
@@ -4816,11 +4820,15 @@ class CreateDomainVerificationFileRequest {
   final String platform;
   final String fileName;
   final String content;
+  final String? hostnameId;
+  final String? hostname;
 
   CreateDomainVerificationFileRequest({
     required this.platform,
     required this.fileName,
-    required this.content
+    required this.content,
+    this.hostnameId,
+    this.hostname
   });
 
   factory CreateDomainVerificationFileRequest.fromJson(Map<String, dynamic> json) {
@@ -4845,7 +4853,9 @@ class CreateDomainVerificationFileRequest {
           throw FormatException('CreateDomainVerificationFileRequest.content is required');
         }
         return value;
-      })()
+      })(),
+      hostnameId: json['hostnameId']?.toString(),
+      hostname: json['hostname']?.toString()
     );
   }
 
@@ -4854,11 +4864,14 @@ class CreateDomainVerificationFileRequest {
       'platform': platform,
       'fileName': fileName,
       'content': content,
+      'hostnameId': hostnameId,
+      'hostname': hostname,
     };
   }
 }
 
 class DomainVerificationFileCheckResponse {
+  final String? hostname;
   final bool reachable;
   final bool matched;
   final int? statusCode;
@@ -4867,6 +4880,7 @@ class DomainVerificationFileCheckResponse {
   final String checkedAt;
 
   DomainVerificationFileCheckResponse({
+    this.hostname,
     required this.reachable,
     required this.matched,
     this.statusCode,
@@ -4877,6 +4891,7 @@ class DomainVerificationFileCheckResponse {
 
   factory DomainVerificationFileCheckResponse.fromJson(Map<String, dynamic> json) {
     return DomainVerificationFileCheckResponse(
+      hostname: json['hostname']?.toString(),
       reachable: (() {
         final value = json['reachable'];
         if (value is! bool) {
@@ -4906,6 +4921,7 @@ class DomainVerificationFileCheckResponse {
 
   Map<String, dynamic> toJson() {
     return <String, dynamic>{
+      'hostname': hostname,
       'reachable': reachable,
       'matched': matched,
       'statusCode': statusCode,
@@ -5568,6 +5584,9 @@ class DomainDnsRecordResponse {
   final String? recordLine;
   final String recordStatus;
   final String? hostnameId;
+  final String? txtRecordName;
+  final String? txtRecordValue;
+  final String? txtExpiresAt;
   final String dnsProvider;
   final String providerAccountId;
   final String? providerRecordRef;
@@ -5587,6 +5606,9 @@ class DomainDnsRecordResponse {
     this.recordLine,
     required this.recordStatus,
     this.hostnameId,
+    this.txtRecordName,
+    this.txtRecordValue,
+    this.txtExpiresAt,
     required this.dnsProvider,
     required this.providerAccountId,
     this.providerRecordRef,
@@ -5644,6 +5666,9 @@ class DomainDnsRecordResponse {
         return value;
       })(),
       hostnameId: json['hostnameId']?.toString(),
+      txtRecordName: json['txtRecordName']?.toString(),
+      txtRecordValue: json['txtRecordValue']?.toString(),
+      txtExpiresAt: json['txtExpiresAt']?.toString(),
       dnsProvider: (() {
         final value = json['dnsProvider']?.toString();
         if (value == null) {
@@ -5690,6 +5715,9 @@ class DomainDnsRecordResponse {
       'recordLine': recordLine,
       'recordStatus': recordStatus,
       'hostnameId': hostnameId,
+      'txtRecordName': txtRecordName,
+      'txtRecordValue': txtRecordValue,
+      'txtExpiresAt': txtExpiresAt,
       'dnsProvider': dnsProvider,
       'providerAccountId': providerAccountId,
       'providerRecordRef': providerRecordRef,

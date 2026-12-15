@@ -566,6 +566,13 @@ pub struct DomainDnsRecordResponse {
     /// owner matches none.
     #[serde(rename = "hostnameId", skip_serializing_if = "Option::is_none")]
     pub hostname_id: Option<String>,
+    /// Exact DNS owner for this hostname's internal TXT challenge, when issued.
+    #[serde(rename = "txtRecordName", skip_serializing_if = "Option::is_none")]
+    pub txt_record_name: Option<String>,
+    #[serde(rename = "txtRecordValue", skip_serializing_if = "Option::is_none")]
+    pub txt_record_value: Option<String>,
+    #[serde(rename = "txtExpiresAt", skip_serializing_if = "Option::is_none")]
+    pub txt_expires_at: Option<String>,
     /// Provider family the snapshot was read from (`ALIYUN_DNS`, `DNSPOD`,
     /// `CLOUDFLARE`).
     #[serde(rename = "dnsProvider")]
@@ -2026,6 +2033,8 @@ pub struct DomainVerificationFileResponse {
     pub id: String,
     #[serde(rename = "zoneId")]
     pub zone_id: String,
+    #[serde(rename = "hostnameId", skip_serializing_if = "Option::is_none")]
+    pub hostname_id: Option<String>,
     /// Issuing platform wire code (`WECHAT_OFFICIAL_ACCOUNT`, …).
     pub platform: String,
     #[serde(rename = "fileName")]
@@ -2057,10 +2066,28 @@ pub struct CreateDomainVerificationFileRequest {
     #[serde(rename = "fileName")]
     pub file_name: String,
     pub content: String,
+    /// Existing exact hostname to bind the file to. Omit for a zone-level file.
+    #[serde(rename = "hostnameId", skip_serializing_if = "Option::is_none")]
+    pub hostname_id: Option<String>,
+    /// A DNS owner (relative or FQDN), used when the operator has not registered it yet.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hostname: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct DomainVerificationFileCheckResponse {
+    #[serde(rename = "fileName", skip_serializing_if = "Option::is_none")]
+    pub file_name: Option<String>,
+    #[serde(rename = "txtRecordName", skip_serializing_if = "Option::is_none")]
+    pub txt_record_name: Option<String>,
+    #[serde(rename = "txtRecordValue", skip_serializing_if = "Option::is_none")]
+    pub txt_record_value: Option<String>,
+    #[serde(rename = "txtExpiresAt", skip_serializing_if = "Option::is_none")]
+    pub txt_expires_at: Option<String>,
+    #[serde(rename = "hostname", skip_serializing_if = "Option::is_none")]
+    pub hostname: Option<String>,
+    #[serde(rename = "hostnameId", skip_serializing_if = "Option::is_none")]
+    pub hostname_id: Option<String>,
     #[serde(rename = "reachable")]
     pub reachable: bool,
     #[serde(rename = "matched")]

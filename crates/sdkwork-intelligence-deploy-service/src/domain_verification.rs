@@ -8,6 +8,7 @@ use sdkwork_utils_rust::crypto::sha256_digest;
 use sdkwork_utils_rust::encoding::base64url_encode;
 
 pub const DOMAIN_VERIFICATION_METHOD_DNS_TXT: &str = "DNS_TXT";
+pub const DNS_TXT_VERIFICATION_PREFIX: &str = "sdkwork-verification=";
 const DOMAIN_VERIFICATION_RECORD_LABEL: &str = "_sdkwork-verification";
 
 #[derive(Clone, Debug, PartialEq, Eq)]

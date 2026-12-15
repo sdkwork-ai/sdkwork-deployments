@@ -886,7 +886,8 @@ impl DeployAppApi for DeployService {
         file_id: &str,
     ) -> DeployServiceResult<sdkwork_deploy_contract::DomainVerificationFileCheckResponse> {
         let tenant_id = Self::require_tenant(context)?;
-        self.check_verification_file(tenant_id, context.ownership_reach(), zone_id, file_id)
+        let owner = context.ownership_reach();
+        self.check_verification_file(tenant_id, owner, zone_id, file_id)
             .await
     }
 

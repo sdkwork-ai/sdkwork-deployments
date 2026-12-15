@@ -8,6 +8,7 @@ edition.workspace = true
 [lints]
 workspace = true
 [dependencies]
+axum.workspace = true
 async-trait.workspace = true
 hickory-resolver.workspace = true
 rustls-pki-types.workspace = true
@@ -35,3 +36,7 @@ sdkwork-webserver-acme-service.workspace = true
 # The in-process sibling ports (Drive/KB) are built on the host PgPool.
 sqlx.workspace = true
 serde_json.workspace = true
+
+[dev-dependencies]
+tower.workspace = true
+tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "time"] }

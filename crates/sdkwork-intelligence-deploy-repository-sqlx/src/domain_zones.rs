@@ -6,7 +6,7 @@ use sdkwork_deploy_contract::{
 };
 use sdkwork_intelligence_deploy_service::{
     dns_txt_record_name, dns_txt_record_value, dns_txt_relative_name, DomainVerificationChallenge,
-    VerificationFileDriveRef, VerificationFileRecord,
+    VerificationFileDriveRef, VerificationFileRecord, VerificationCheckTarget,
 };
 use sdkwork_utils_rust::crypto::sha256_hash;
 use sqlx::{postgres::PgRow, AssertSqlSafe, Row};
@@ -114,6 +114,7 @@ fn verification_file_from_row(row: &PgRow) -> DeployServiceResult<VerificationFi
     };
     Ok(VerificationFileRecord {
         id: text("uuid")?,
+        hostname_id: row.try_get("hostname_uuid").map_err(|error| DeployServiceError::Internal(format!("map verification hostname: {error}")))?,
         platform: text("platform")?,
         file_name: text("file_name")?,
         content: text("content")?,
@@ -464,6 +465,146 @@ impl DeployRepository {
             .await
     }
 
+    pub(super) async fn resolve_verification_file_hostname_repo(
+        &self, tenant_id: i64, owner: OwnershipReach, zone_id: &str,
+        explicit_id: Option<&str>, requested_name: Option<&str>,
+    ) -> DeployServiceResult<Option<(i64, String)>> {
+        let zone: i64 = sqlx::query_scalar::<_, i64>(AssertSqlSafe(format!(
+            "SELECT z.id FROM deploy_dns_zone z WHERE z.tenant_id = $1 AND z.uuid = $2
+             AND z.deleted_at IS NULL AND {}", zone_owner_gate(3, owner)
+        ))).bind(tenant_id).bind(zone_id).bind(owner.actor_id()).fetch_optional(&self.pool).await
+            .map_err(|e| store_error("resolve verification zone", e))?
+            .ok_or_else(|| DeployServiceError::not_found("domain zone not found"))?;
+        if let Some(id) = explicit_id.map(str::trim).filter(|id| !id.is_empty()) {
+            return sqlx::query_as::<_, (i64, String)>(
+                "SELECT id, hostname_ascii FROM deploy_domain WHERE zone_id = $1
+                 AND uuid = $2 AND deleted_at IS NULL AND hostname_type = 'EXACT'"
+            ).bind(zone).bind(id).fetch_optional(&self.pool).await
+                .map_err(|e| store_error("resolve verification hostname", e))?
+                .map(Some).ok_or_else(|| DeployServiceError::not_found("domain hostname not found"));
+        }
+        let Some(requested) = requested_name.map(str::trim).filter(|name| !name.is_empty()) else { return Ok(None); };
+        if requested == "*" { return Err(DeployServiceError::validation("verification requires an exact hostname")); }
+        let apex: String = sqlx::query_scalar("SELECT apex_hostname FROM deploy_dns_zone WHERE id = $1")
+            .bind(zone).fetch_one(&self.pool).await.map_err(|e| store_error("load zone apex", e))?;
+        let apex = sdkwork_intelligence_deploy_service::normalize_domain_hostname(&apex)?;
+        let owner_name = sdkwork_intelligence_deploy_service::normalize_domain_hostname(&if requested == "@" { apex.clone() }
+            else if requested.eq_ignore_ascii_case(&apex) || requested.to_lowercase().ends_with(&format!(".{apex}")) { requested.to_owned() }
+            else { format!("{requested}.{apex}") })?;
+        if let Some(found) = sqlx::query_as::<_, (i64, String)>(
+            "SELECT id, hostname_ascii FROM deploy_domain WHERE zone_id = $1 AND hostname_ascii = $2
+             AND hostname_type = 'EXACT' AND deleted_at IS NULL"
+        ).bind(zone).bind(&owner_name).fetch_optional(&self.pool).await.map_err(|e| store_error("find existing verification hostname", e))? {
+            return Ok(Some(found));
+        }
+        // A DNS row is sufficient authority for a host-bound file. Do not create
+        // a hostname ownership claim (which has a separate TXT challenge mode).
+        Ok((owner_name != apex).then_some((-1, owner_name)))
+    }
+
+    pub(super) async fn retrieve_domain_verification_target_repo(
+        &self, tenant_id: i64, owner: OwnershipReach, zone_id: &str, file_id: &str, issue: bool,
+    ) -> DeployServiceResult<Option<VerificationCheckTarget>> {
+        let mut tx = self.pool.begin().await.map_err(|error| store_error("begin file check target", error))?;
+        let zone: i64 = sqlx::query_scalar::<_, i64>(AssertSqlSafe(format!(
+            "SELECT z.id FROM deploy_dns_zone z WHERE z.tenant_id = $1 AND z.uuid = $2
+             AND z.deleted_at IS NULL AND {}", zone_owner_gate(3, owner)
+        ))).bind(tenant_id).bind(zone_id).bind(owner.actor_id()).fetch_optional(&self.pool).await
+            .map_err(|e| store_error("resolve verification zone", e))?
+            .ok_or_else(|| DeployServiceError::not_found("domain zone not found"))?;
+        let row: Option<(i64, String, String, Option<i64>, Option<i64>, Option<String>, Option<String>, Option<String>)> =
+            sqlx::query_as(AssertSqlSafe(format!(
+                "SELECT v.id, v.file_name, z.apex_hostname, d.id, v.hostname_key, d.hostname_ascii,
+                        d.hostname_type, d.verification_status
+                 FROM deploy_dns_zone_verification_file v JOIN deploy_dns_zone z ON z.id = v.zone_id
+                 LEFT JOIN deploy_domain d ON d.id = v.hostname_id AND d.zone_id = z.id
+                    AND d.tenant_id = v.tenant_id AND d.deleted_at IS NULL
+                 WHERE v.zone_id = $1 AND z.uuid = $2 AND v.uuid = $3 AND v.tenant_id = $4 AND {}",
+                zone_owner_gate(4, owner)
+            ))).bind(zone).bind(zone_id).bind(file_id).bind(tenant_id).bind(owner.actor_id())
+                .fetch_optional(&self.pool).await.map_err(|e| store_error("resolve verification target", e))?;
+        let Some((internal_id, name, apex, bound_id, bound_key, bound_name, bound_type, status)) = row else { return Ok(None); };
+        if bound_id.is_none() && bound_key.is_some_and(|id| id > 0) {
+            return Err(DeployServiceError::not_found("bound verification hostname is no longer registered"));
+        }
+        if bound_id.is_some() && bound_type.as_deref() == Some("WILDCARD") {
+            return Err(DeployServiceError::validation("wildcard hostnames cannot carry a verification file"));
+        }
+        let dns_only = bound_key == Some(-1);
+        let file_content_key = format!("sdkwork-verification={name}");
+        if dns_only {
+            let marker = format!("_sdkwork-domain-proof.{}", name);
+            let proofs: i64 = sqlx::query_scalar(
+                "SELECT COUNT(*) FROM deploy_domain_dns_record WHERE zone_id = $1 AND tenant_id = $2
+                 AND lower(record_name) = $3 AND record_type = 'TXT' AND deleted_at IS NULL
+                   AND lower(trim(record_value, ' \t\r\n\"')) = lower($4)"
+            ).bind(zone).bind(tenant_id).bind(format!("{marker}.{}", bound_name.as_deref().unwrap_or_default())).bind(file_content_key)
+                .fetch_one(&self.pool).await.map_err(|e| store_error("resolve DNS-only verification files", e))?;
+            if proofs == 0 { return Err(DeployServiceError::not_found("the DNS verification file is no longer published on its hostname")); }
+        }
+        let mut target = VerificationCheckTarget {
+            apex_hostname: apex.clone(), publication_hostname: bound_name.unwrap_or(apex),
+            txt_record_name: None, txt_record_value: None, txt_expires_at: None,
+        };
+        // Fill apex from the same owned zone lookup; DNS-only always has a name.
+        if let Some(bound) = bound_id {
+            if issue && status.as_deref() != Some("VERIFIED") {
+                return Err(DeployServiceError::validation("verify domain ownership via TXT first"));
+            }
+            let existing = sqlx::query_as::<_, (String, String, Option<String>)>(
+                "SELECT token, owner_txt, expires_at::text FROM deploy_domain_verification_file WHERE file_id = $1 AND hostname_id = $2"
+            ).bind(internal_id).bind(bound).fetch_optional(&mut *tx).await.map_err(|e| store_error("read file ownership proof", e))?;
+            let proof = if issue && status.as_deref() == Some("VERIFIED") {
+                let token = sdkwork_database_id::uuid_v4();
+                let owner_txt = format!("_sdkwork-verification-file.{internal_id}.{}", target.publication_hostname);
+                if owner_txt.len() > 253 { return Err(DeployServiceError::validation("verification TXT owner is too long")); }
+                sqlx::query(
+                    "INSERT INTO deploy_domain_verification_file (file_id, tenant_id, hostname_id, token, owner_txt)
+                     VALUES ($1, $2, $3, $4, $5) ON CONFLICT(file_id) DO UPDATE SET token = $4, owner_txt = $5,
+                     hostname_id = $3, expires_at = NOW() + INTERVAL '24 hours', updated_at = NOW()"
+                ).bind(internal_id).bind(tenant_id).bind(bound).bind(&token).bind(&owner_txt).execute(&mut *tx).await
+                    .map_err(|e| store_error("issue file ownership proof", e))?;
+                (token, owner_txt, None)
+            } else { existing.ok_or_else(|| DeployServiceError::not_found("verification TXT was not issued"))? };
+            target.txt_record_name = Some(proof.1);
+            target.txt_record_value = Some(sdkwork_utils_rust::crypto::sha256_hash(proof.0.as_bytes()));
+            target.txt_expires_at = proof.2;
+        }
+        tx.commit().await.map_err(|error| store_error("commit file check target", error))?;
+        Ok(Some(target))
+    }
+
+    pub(super) async fn list_dns_zone_verification_files_repo(
+        &self, tenant_id: i64, owner: OwnershipReach, zone_id: &str,
+    ) -> DeployServiceResult<Vec<VerificationFileRecord>> {
+        let rows = sqlx::query(AssertSqlSafe(format!(
+            "SELECT v.uuid, d.uuid AS hostname_uuid, v.platform, v.file_name, v.content, v.drive_node_id, v.drive_space_id,
+                    v.content_sha256, v.content_bytes, v.content_type, v.created_at, v.updated_at
+             FROM deploy_dns_zone_verification_file v JOIN deploy_dns_zone z ON z.id = v.zone_id
+             LEFT JOIN deploy_domain d ON d.id = v.hostname_id AND d.deleted_at IS NULL
+             WHERE z.tenant_id = $1 AND z.uuid = $2 AND z.deleted_at IS NULL AND {}
+             ORDER BY v.platform, v.file_name", zone_owner_gate(3, owner)
+        ))).bind(tenant_id).bind(zone_id).bind(owner.actor_id()).fetch_all(&self.pool).await
+            .map_err(|error| store_error("list deploy_dns_zone_verification_file", error))?;
+        rows.iter().map(verification_file_from_row).collect()
+    }
+
+    pub(super) async fn retrieve_dns_zone_verification_file_repo(
+        &self, tenant_id: i64, owner: OwnershipReach, zone_id: &str, file_id: &str,
+    ) -> DeployServiceResult<VerificationFileRecord> {
+        let rows = sqlx::query(AssertSqlSafe(format!(
+            "SELECT v.uuid, d.uuid AS hostname_uuid, v.platform, v.file_name, v.content, v.drive_node_id, v.drive_space_id,
+                    v.content_sha256, v.content_bytes, v.content_type, v.created_at, v.updated_at
+             FROM deploy_dns_zone_verification_file v JOIN deploy_dns_zone z ON z.id = v.zone_id
+             LEFT JOIN deploy_domain d ON d.id = v.hostname_id AND d.deleted_at IS NULL
+             WHERE z.tenant_id = $1 AND z.uuid = $2 AND z.deleted_at IS NULL AND {} AND v.uuid = $4",
+            zone_owner_gate(3, owner)
+        ))).bind(tenant_id).bind(zone_id).bind(owner.actor_id()).bind(file_id).fetch_optional(&self.pool).await
+            .map_err(|error| store_error("retrieve deploy_dns_zone_verification_file", error))?
+            .ok_or_else(|| DeployServiceError::not_found("verification file not found"))?;
+        verification_file_from_row(&rows)
+    }
+
     /// Resolves the zone that owns `hostname` and the account pinned to it.
     ///
     /// The lookup walks the hostname's own `deploy_domain` row up to its zone
@@ -518,17 +659,15 @@ impl DeployRepository {
     }
 
     /// Every verification file registered on the zone, platform order first.
-    pub(super) async fn list_dns_zone_verification_files_repo(
-        &self,
-        tenant_id: i64,
-        owner: OwnershipReach,
-        zone_id: &str,
+    pub(super) async fn list_dns_zone_verification_files_all_repo(
+        &self, tenant_id: i64, owner: OwnershipReach, zone_id: &str,
     ) -> DeployServiceResult<Vec<VerificationFileRecord>> {
         let rows = sqlx::query(AssertSqlSafe(format!(
-            "SELECT v.uuid, v.platform, v.file_name, v.content, v.drive_node_id, v.drive_space_id,
+            "SELECT v.uuid, d.uuid AS hostname_uuid, v.platform, v.file_name, v.content, v.drive_node_id, v.drive_space_id,
                      v.content_sha256, v.content_bytes, v.content_type, v.created_at, v.updated_at
              FROM deploy_dns_zone_verification_file v
              JOIN deploy_dns_zone z ON z.id = v.zone_id
+             LEFT JOIN deploy_domain d ON d.id = v.hostname_id AND d.deleted_at IS NULL
              WHERE z.tenant_id = $1 AND z.uuid = $2 AND z.deleted_at IS NULL
                AND {}
              ORDER BY v.platform, v.file_name",
@@ -541,6 +680,24 @@ impl DeployRepository {
         .await
         .map_err(|error| store_error("list deploy_dns_zone_verification_file", error))?;
         rows.iter().map(verification_file_from_row).collect()
+    }
+
+    pub(super) async fn retrieve_dns_zone_verification_file_full_repo(
+        &self, tenant_id: i64, owner: OwnershipReach, zone_id: &str, file_id: &str,
+    ) -> DeployServiceResult<VerificationFileRecord> {
+        let rows = sqlx::query(AssertSqlSafe(format!(
+            "SELECT v.uuid, d.uuid AS hostname_uuid, v.platform, v.file_name, v.content, v.drive_node_id, v.drive_space_id,
+                    v.content_sha256, v.content_bytes, v.content_type, v.created_at, v.updated_at
+             FROM deploy_dns_zone_verification_file v JOIN deploy_dns_zone z ON z.id = v.zone_id
+             LEFT JOIN deploy_domain d ON d.id = v.hostname_id AND d.deleted_at IS NULL
+             WHERE z.tenant_id = $1 AND z.uuid = $2 AND z.deleted_at IS NULL AND {} AND v.uuid = $4",
+            zone_owner_gate(3, owner)
+        )))
+        .bind(tenant_id).bind(zone_id).bind(owner.actor_id()).bind(file_id)
+        .fetch_optional(&self.pool).await
+        .map_err(|error| store_error("retrieve deploy_dns_zone_verification_file", error))?
+        .ok_or_else(|| DeployServiceError::not_found("verification file not found"))?;
+        verification_file_from_row(&rows)
     }
 
     /// Registers a verification file, replacing the row with the same
@@ -556,9 +713,10 @@ impl DeployRepository {
         file_name: &str,
         content: &str,
         drive: Option<&VerificationFileDriveRef>,
+        hostname_id: Option<i64>,
     ) -> DeployServiceResult<VerificationFileRecord> {
         let zone = sqlx::query(AssertSqlSafe(format!(
-            "SELECT id, organization_id FROM deploy_dns_zone z
+            "SELECT id, organization_id, apex_hostname FROM deploy_dns_zone z
              WHERE z.tenant_id = $1 AND z.uuid = $2 AND z.deleted_at IS NULL
                AND {}",
             zone_owner_gate(3, owner)
@@ -576,27 +734,59 @@ impl DeployRepository {
         let organization_id: i64 = zone
             .try_get::<i64, _>("organization_id")
             .unwrap_or_default();
+        let apex: String = zone.try_get("apex_hostname").map_err(|error| store_error("map verification zone apex", error))?;
+        let marker_name = format!("_sdkwork-domain-proof.{file_name}");
+        let stored_hostname: Option<String> = match hostname_id.filter(|id| *id > 0) {
+            Some(id) => sqlx::query_scalar(
+                "SELECT hostname_ascii FROM deploy_domain WHERE id = $1 AND zone_id = $2 AND tenant_id = $3 AND hostname_type = 'EXACT' AND deleted_at IS NULL"
+            ).bind(id).bind(zone_internal_id).bind(tenant_id).fetch_optional(&self.pool).await
+                .map_err(|error| store_error("resolve file hostname", error))?
+                .map(Some).ok_or_else(|| DeployServiceError::not_found("domain hostname not found"))?,
+            None => None,
+        };
+        let publication = stored_hostname.as_deref().unwrap_or(&apex);
+        let hostname_key = match hostname_id {
+            Some(id) => id,
+            None if publication == apex => 0,
+            None => sqlx::query_scalar::<_, i64>(
+                "SELECT id FROM deploy_domain_dns_record WHERE zone_id = $1 AND tenant_id = $2
+                 AND record_type = 'TXT' AND lower(record_name) = $3
+                   AND lower(trim(record_value, ' \t\r\n\"')) = lower('sdkwork-verification=' || $4)
+                 AND deleted_at IS NULL ORDER BY id DESC LIMIT 1"
+            ).bind(zone_internal_id).bind(tenant_id).bind(&marker_name).bind(file_name).fetch_optional(&self.pool)
+                .await.map_err(|error| store_error("resolve DNS-only file host", error))?
+                .unwrap_or(-1),
+        };
+        let stored_bound_name = hostname_id.map(|_| publication);
+        let stored_dns_only = (hostname_id.is_none() && hostname_key < 0).then_some(publication);
         let row_id = next_id(self.id_generator())?;
         let row_uuid = new_uuid();
         let row = sqlx::query(
             "INSERT INTO deploy_dns_zone_verification_file (
                 id, uuid, tenant_id, organization_id, zone_id, platform, file_name, content,
                 drive_node_id, drive_space_id, content_sha256, content_bytes, content_type,
-                user_id, created_by, updated_by
-             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $15)
-             ON CONFLICT (zone_id, file_name) DO UPDATE
+                user_id, created_by, updated_by, hostname_id, hostname_ascii, hostname_key
+             ) VALUES (
+                $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12,
+                $13, $14, $15, $15, CASE WHEN $16::BIGINT > 0 THEN $16 ELSE NULL END,
+                $17, CASE WHEN $16::BIGINT > 0 THEN $18::BIGINT ELSE -1 END
+             )
+             ON CONFLICT (zone_id, hostname_key, file_name) DO UPDATE
                SET platform = EXCLUDED.platform,
                    content = EXCLUDED.content,
-                   drive_node_id = EXCLUDED.drive_node_id,
-                   drive_space_id = EXCLUDED.drive_space_id,
-                   content_sha256 = EXCLUDED.content_sha256,
-                   content_bytes = EXCLUDED.content_bytes,
-                   content_type = EXCLUDED.content_type,
+                    drive_node_id = EXCLUDED.drive_node_id,
+                    drive_space_id = EXCLUDED.drive_space_id,
+                    content_sha256 = EXCLUDED.content_sha256,
+                    content_bytes = EXCLUDED.content_bytes,
+                    content_type = EXCLUDED.content_type,
                    user_id = EXCLUDED.user_id,
                    updated_by = EXCLUDED.updated_by,
-                   updated_at = NOW(),
+                   updated_at = CASE WHEN EXCLUDED.content IS DISTINCT FROM deploy_dns_zone_verification_file.content OR EXCLUDED.platform IS DISTINCT FROM deploy_dns_zone_verification_file.platform THEN NOW() ELSE deploy_dns_zone_verification_file.updated_at END,
+                   hostname_id = EXCLUDED.hostname_id, hostname_ascii = EXCLUDED.hostname_ascii,
+                   hostname_key = EXCLUDED.hostname_key,
                    version = deploy_dns_zone_verification_file.version + 1
-             RETURNING uuid, platform, file_name, content, drive_node_id, drive_space_id,
+             RETURNING uuid, (SELECT d.uuid::text FROM deploy_domain d WHERE d.id = deploy_dns_zone_verification_file.hostname_id) AS hostname_uuid,
+                       platform, file_name, content, drive_node_id, drive_space_id,
                        content_sha256, content_bytes, content_type, created_at, updated_at",
         )
         .bind(row_id)
@@ -621,6 +811,9 @@ impl DeployRepository {
         // verification file failed with a bind-count error.
         .bind(owner.actor_id())
         .bind(owner.actor_id())
+        .bind(hostname_id)
+        .bind(stored_bound_name)
+        .bind(if stored_dns_only.is_some() { -1 } else if hostname_id.is_some() { hostname_key } else { 0 })
         .fetch_one(&self.pool)
         .await
         .map_err(|error| store_error("upsert deploy_dns_zone_verification_file", error))?;
@@ -628,7 +821,7 @@ impl DeployRepository {
     }
 
     /// Reads one verification file by its own id, gated to the caller's zones.
-    pub(super) async fn retrieve_dns_zone_verification_file_repo(
+    pub(super) async fn retrieve_dns_zone_verification_file_existing_repo(
         &self,
         tenant_id: i64,
         owner: OwnershipReach,
@@ -636,10 +829,11 @@ impl DeployRepository {
         file_id: &str,
     ) -> DeployServiceResult<VerificationFileRecord> {
         let row = sqlx::query(AssertSqlSafe(format!(
-            "SELECT v.uuid, v.platform, v.file_name, v.content, v.drive_node_id, v.drive_space_id,
+            "SELECT v.uuid, d.uuid AS hostname_uuid, v.platform, v.file_name, v.content, v.drive_node_id, v.drive_space_id,
                      v.content_sha256, v.content_bytes, v.content_type, v.created_at, v.updated_at
              FROM deploy_dns_zone_verification_file v
              JOIN deploy_dns_zone z ON z.id = v.zone_id
+             LEFT JOIN deploy_domain d ON d.id = v.hostname_id AND d.deleted_at IS NULL
              WHERE z.tenant_id = $1 AND z.uuid = $2 AND z.deleted_at IS NULL
                AND {} AND v.uuid = $4",
             zone_owner_gate(3, owner)
@@ -1735,12 +1929,20 @@ impl DeployRepository {
         let normalized = hostname.trim().trim_end_matches('.').to_ascii_lowercase();
         let rows = sqlx::query(
             "SELECT v.file_name, v.content
-             FROM deploy_domain d
-             JOIN deploy_dns_zone z ON z.id = d.zone_id
-             JOIN deploy_dns_zone_verification_file v ON v.zone_id = z.id
-             WHERE d.hostname_ascii = $1
-               AND d.deleted_at IS NULL AND z.deleted_at IS NULL
-             ORDER BY d.id DESC, v.file_name ASC",
+             FROM deploy_dns_zone_verification_file v
+             JOIN deploy_dns_zone z ON z.id = v.zone_id
+             LEFT JOIN deploy_domain d ON d.id = v.hostname_id
+             WHERE z.deleted_at IS NULL AND (
+                 (v.hostname_id IS NULL AND v.hostname_key = 0 AND z.apex_hostname = $1)
+                 OR (v.hostname_id IS NOT NULL AND v.hostname_id = d.id AND d.hostname_type = 'EXACT' AND d.zone_id = z.id
+                     AND d.tenant_id = v.tenant_id AND d.deleted_at IS NULL AND d.hostname_ascii = $1)
+                 OR (v.hostname_id IS NULL AND v.hostname_key < 0 AND v.hostname_ascii = $1
+                     AND EXISTS (SELECT 1 FROM deploy_domain_dns_record r WHERE r.zone_id = z.id AND r.tenant_id = v.tenant_id
+                         AND lower(r.record_name) = lower('_sdkwork-domain-proof.' || v.file_name || '.' || v.hostname_ascii)
+                         AND r.record_type = 'TXT' AND r.deleted_at IS NULL
+                         AND lower(trim(r.record_value, ' \t\r\n\"')) = lower('sdkwork-verification=' || v.file_name)))
+             )
+             ORDER BY z.id DESC, v.file_name ASC",
         )
         .bind(&normalized)
         .fetch_all(&self.pool)

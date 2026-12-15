@@ -57,6 +57,44 @@ const DEFAULT_APP_TYPE: i32 = 1;
 /// contract's `slug: maxLength: 120`.
 const MAX_SLUG_LEN: usize = 120;
 
+/// Ceiling on one `deploy_app.runtime_config` document, measured in serialized
+/// UTF-8 bytes. The document carries the application's public runtime settings
+/// (name, icons, brand colors, filing information, SEO metadata); 256 KiB
+/// leaves comfortable room for a complete runtime document while keeping an
+/// unbounded blob out of the column every portal page load reads.
+const MAX_APP_RUNTIME_CONFIG_BYTES: usize = 256 * 1024;
+
+/// Validates one `runtimeConfig` write for `deploy_app.runtime_config`.
+///
+/// The column is `JSONB NOT NULL DEFAULT '{}'`, so an absent request field is
+/// not a write (the caller leaves the stored document alone) while a present
+/// value must be a JSON object. A present value is a **whole-document
+/// replacement** — the same rule as `metadata` — so clearing a previously
+/// configured runtime document is `runtimeConfig: {}`, not a partial merge.
+fn normalize_app_runtime_config(
+    value: Option<&serde_json::Value>,
+) -> DeployServiceResult<Option<serde_json::Value>> {
+    let Some(value) = value else {
+        return Ok(None);
+    };
+    if !value.is_object() {
+        return Err(DeployServiceError::validation(
+            "runtimeConfig must be a JSON object (send {} to clear it)".to_owned(),
+        ));
+    }
+    let serialized_len = serde_json::to_string(value)
+        .map_err(|error| {
+            DeployServiceError::Internal(format!("serialize deploy_app runtimeConfig: {error}"))
+        })?
+        .len();
+    if serialized_len > MAX_APP_RUNTIME_CONFIG_BYTES {
+        return Err(DeployServiceError::validation(format!(
+            "runtimeConfig must serialize within {MAX_APP_RUNTIME_CONFIG_BYTES} bytes, got {serialized_len}"
+        )));
+    }
+    Ok(Some(value.clone()))
+}
+
 /// Prefix of the generated slug when the name carries no ASCII to derive one
 /// from (see [`resolve_app_slug`]).
 const GENERATED_SLUG_PREFIX: &str = "app";
@@ -290,6 +328,12 @@ impl DeployRepository {
             .metadata
             .clone()
             .unwrap_or_else(|| serde_json::json!({}));
+        // `runtimeConfig` is the application's public runtime document
+        // (application name/icon, filing information and other per-app runtime
+        // settings). It is validated as a bounded JSON object here, at the
+        // persistence boundary, so `apps.create` never stores a scalar or an
+        // unbounded blob that the runtime read path would have to reject later.
+        let runtime_config = normalize_app_runtime_config(request.runtime_config.as_ref())?;
 
         // Idempotent replay. `apps.create` is `x-sdkwork-idempotent: true` and the
         // contract calls `Idempotency-Key` required, so the same key must yield
@@ -311,6 +355,7 @@ impl DeployRepository {
                     "description": request.description.as_deref(),
                     "defaultEnvironment": request.default_environment.as_deref(),
                     "metadata": metadata,
+                    "runtimeConfig": runtime_config,
                 })
                 .to_string(),
             )
@@ -372,13 +417,13 @@ impl DeployRepository {
             "INSERT INTO deploy_app
                 (id, uuid, tenant_id, organization_id, name, slug, app_kind,
                  uninstall_status, description,
-                 app_status, type, metadata, default_environment,
+                 app_status, type, runtime_config, metadata, default_environment,
                  app_domain_label, app_domain_suffixes,
                  owner_type, user_id,
                  created_by, updated_by,
                  idempotency_key, request_sha256, created_at, updated_at, version)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, 'not_started', $8, $9, $10, $11, $12, $13, $14,
-                     $15, $16, $17, $18, $19, $20, NOW(), NOW(), 1)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, 'not_started', $8, $9, $10, $11, $12, $13, $14, $15,
+                     $16, $17, $18, $19, $20, $21, NOW(), NOW(), 1)
              ON CONFLICT (tenant_id, slug) WHERE deleted_at IS NULL DO NOTHING
              RETURNING uuid",
         )
@@ -392,6 +437,7 @@ impl DeployRepository {
         .bind(request.description.as_deref())
         .bind(AppStatus::Draft.as_str())
         .bind(app_type)
+        .bind(runtime_config.as_ref())
         .bind(&metadata)
         .bind(&default_environment)
         .bind(app_domain_label.as_deref())
@@ -861,6 +907,9 @@ impl DeployRepository {
         // (`{...existing, media}`), so it replaces the column rather than being
         // shallow-merged server-side — merging here would resurrect keys the
         // caller intentionally dropped. A NULL payload leaves the column alone.
+        // `runtimeConfig` follows the same whole-document replacement rule: a
+        // NULL (field absent) leaves it untouched, an object replaces it.
+        let runtime_config = normalize_app_runtime_config(request.runtime_config.as_ref())?;
         let updated = sqlx::query(
             "UPDATE deploy_app SET
                 name = COALESCE($3, name),
@@ -872,6 +921,7 @@ impl DeployRepository {
                 default_environment = COALESCE($6, default_environment),
                 metadata = COALESCE($8, metadata),
                 app_kind = COALESCE($13, app_kind),
+                runtime_config = COALESCE($14, runtime_config),
                 app_domain_label = CASE WHEN $9 THEN $10 ELSE app_domain_label END,
                 app_domain_suffixes = CASE WHEN $11 THEN $12 ELSE app_domain_suffixes END,
                 updated_by = $7, updated_at = NOW(),
@@ -892,6 +942,7 @@ impl DeployRepository {
         .bind(has_domain_suffixes)
         .bind(&domain_suffixes_json)
         .bind(request.app_kind.map(|kind| kind.as_str()))
+        .bind(runtime_config.as_ref())
         .fetch_optional(&self.pool)
         .await
         .map_err(|error| store_error("update deploy_app", error))?;

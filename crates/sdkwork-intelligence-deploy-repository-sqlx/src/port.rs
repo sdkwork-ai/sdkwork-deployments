@@ -53,7 +53,7 @@ use sdkwork_intelligence_deploy_service::runtime_publication::{
     DeployRuntimeAssignmentMutationPort, DeployRuntimeAssignmentRepositoryPort,
     RuntimeAssignmentState, RuntimeObservationEvidence, RuntimeObservationPersistenceResult,
 };
-use sdkwork_intelligence_deploy_service::VerificationFileRecord;
+use sdkwork_intelligence_deploy_service::{VerificationCheckTarget, VerificationFileRecord, PublicVerificationRepositoryPort};
 use sdkwork_intelligence_deploy_service::{
     CertificateOrderCaaSubject, CertificateOrderClaim, CertificateRenewalClaim,
     ChannelReleaseStore, DeployRepositoryPort, DomainVerificationChallenge,
@@ -151,11 +151,41 @@ impl DeployRepositoryPort for DeployRepository {
         file_name: &str,
         content: &str,
         drive: Option<&sdkwork_intelligence_deploy_service::VerificationFileDriveRef>,
+        hostname_id: Option<i64>,
     ) -> DeployServiceResult<VerificationFileRecord> {
         self.upsert_dns_zone_verification_file_repo(
-            tenant_id, owner, zone_id, platform, file_name, content, drive,
+            tenant_id,
+            owner,
+            zone_id,
+            platform,
+            file_name,
+            content,
+            drive,
+            hostname_id,
         )
         .await
+    }
+
+    async fn resolve_verification_file_hostname(
+        &self, tenant_id: i64, owner: sdkwork_deploy_contract::OwnershipReach,
+        zone_id: &str, hostname_id: Option<&str>, hostname: Option<&str>,
+    ) -> DeployServiceResult<Option<(i64, String)>> {
+        self.resolve_verification_file_hostname_repo(tenant_id, owner, zone_id, hostname_id, hostname).await
+    }
+
+    async fn retrieve_domain_verification_target(
+        &self, tenant_id: i64, owner: sdkwork_deploy_contract::OwnershipReach,
+        zone_id: &str, file_id: &str,
+    ) -> DeployServiceResult<Option<VerificationCheckTarget>> {
+        self.retrieve_domain_verification_target_repo(tenant_id, owner, zone_id, file_id, false).await
+    }
+
+    async fn issue_verification_hostname_challenge(
+        &self, tenant_id: i64, owner: sdkwork_deploy_contract::OwnershipReach,
+        zone_id: &str, file_id: &str,
+    ) -> DeployServiceResult<VerificationCheckTarget> {
+        self.retrieve_domain_verification_target_repo(tenant_id, owner, zone_id, file_id, true).await?
+            .ok_or_else(|| DeployServiceError::not_found("verification file not found"))
     }
 
     async fn retrieve_dns_zone_verification_file(
@@ -3039,6 +3069,12 @@ impl DeployRepositoryPort for DeployRepository {
     > {
         self.public_update_target_repo(product_key, platform, architecture)
             .await
+    }
+}
+
+impl PublicVerificationRepositoryPort for DeployRepository {
+    async fn lookup_publication(&self, host: &str) -> DeployServiceResult<Vec<(String, String)>> {
+        self.verification_files_by_hostname_lookup(host).await
     }
 }
 #[async_trait]

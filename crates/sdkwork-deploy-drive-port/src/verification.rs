@@ -49,7 +49,9 @@ pub struct DriveVerificationFileRef {
 #[derive(Clone, Debug)]
 pub struct StoreVerificationFileCommand {
     pub scope: DeployDriveScope,
-    /// Root domain the file is published under; becomes the folder name.
+    /// Exact publication hostname; each hostname has its own Drive folder.
+    pub publication_hostname: String,
+    /// Owning root domain, retained for the Drive resource audit record.
     pub apex_hostname: String,
     /// File name the platform fetches (`MP_verify_x.txt`).
     pub file_name: String,
@@ -317,11 +319,11 @@ mod in_process_store {
             let tenant = command.scope.tenant_id.to_string();
             let space_id = self.ensure_space(&tenant, &operator).await?;
             let folder_id = self
-                .ensure_folder(&tenant, &space_id, &command.apex_hostname, &operator)
+                .ensure_folder(&tenant, &space_id, &command.publication_hostname, &operator)
                 .await?;
             let node_id = node_id(
                 command.scope.tenant_id,
-                &command.apex_hostname,
+                &command.publication_hostname,
                 &command.file_name,
             );
             let checksum = sha256_hash(command.content.as_bytes());
@@ -469,6 +471,7 @@ mod tests {
                 operator: Some(DeployDriveActor::user("11")),
             },
             apex_hostname: "example.com".to_owned(),
+            publication_hostname: "www.example.com".to_owned(),
             file_name: "MP_verify_abc.txt".to_owned(),
             content_type: "text/plain; charset=utf-8".to_owned(),
             content: content.to_owned(),

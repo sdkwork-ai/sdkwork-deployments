@@ -16,6 +16,7 @@ pub struct BoundedVerificationFileProbe {
 
 impl BoundedVerificationFileProbe {
     pub fn new() -> Result<Self, String> {
+        sdkwork_webserver_acme_service::install_rustls_crypto_provider();
         Ok(Self {
             https: DnsApiClient::new().map_err(|error| error.to_string())?,
             http: DnsApiClient::new_permitting_plaintext().map_err(|error| error.to_string())?,
@@ -25,13 +26,13 @@ impl BoundedVerificationFileProbe {
 
 #[async_trait]
 impl VerificationFileProbePort for BoundedVerificationFileProbe {
-    async fn fetch_text(&self, url: &str) -> VerificationProbeOutcome {
+    async fn fetch_bytes(&self, url: &str) -> VerificationProbeOutcome {
         let client = if url.starts_with("https://") {
             &self.https
         } else {
             &self.http
         };
-        match client.get_text(url).await {
+        match client.get_bytes(url).await {
             Ok((status, body)) => VerificationProbeOutcome {
                 status_code: Some(i32::from(status)),
                 body: Some(body),

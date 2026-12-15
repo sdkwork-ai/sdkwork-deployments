@@ -755,5 +755,8 @@ fn map_dns_record_row(row: &PgRow) -> Result<DomainDnsRecordResponse, sqlx::Erro
         verification_status: row.try_get("verification_status")?,
         verified_at: optional_datetime_from_row(row, "verification_at")?,
         verification_message: row.try_get("verification_message")?,
+        txt_record_name: None,
+        txt_record_value: None,
+        txt_expires_at: None,
     })
 }

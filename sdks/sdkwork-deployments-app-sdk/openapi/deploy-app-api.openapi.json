@@ -17898,7 +17898,8 @@
           "pathPrefix": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 4096
+            "maxLength": 4096,
+            "description": "文件原文，逐字节保存与返回"
           }
         }
       },
@@ -19092,6 +19093,11 @@
             "type": "string",
             "format": "uuid"
           },
+          "hostnameId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Exact registered hostname bound to the file; omit for zone-level publication."
+          },
           "platform": {
             "type": "string",
             "enum": [
@@ -19153,8 +19159,17 @@
           },
           "content": {
             "type": "string",
-            "maxLength": 4096,
-            "description": "文件原文，逐字节保存与返回"
+            "maxLength": 4096
+          },
+          "hostnameId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Exact registered hostname to bind; omit for zone-level publication."
+          },
+          "hostname": {
+            "type": "string",
+            "maxLength": 253,
+            "description": "Exact relative or fully qualified DNS owner. Registered hostnames reuse their id; DNS-only names stay isolated without creating a hostname."
           }
         }
       },
@@ -19167,6 +19182,10 @@
           "checkedAt"
         ],
         "properties": {
+          "hostname": {
+            "type": "string",
+            "description": "Host where the matching response was observed."
+          },
           "reachable": {
             "type": "boolean",
             "description": "是否有任一协议取回了 2xx 响应"
@@ -19687,6 +19706,19 @@
             "type": "string",
             "format": "uuid",
             "description": "该记录解析到的已登记 hostname；owner 未匹配任何 hostname 时省略。"
+          },
+          "txtRecordName": {
+            "type": "string",
+            "description": "When this TXT represents an issued verification-file content proof, its exact DNS owner."
+          },
+          "txtRecordValue": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Local proof registry identifier, never a platform verification secret."
+          },
+          "txtExpiresAt": {
+            "type": "string",
+            "format": "date-time"
           },
           "dnsProvider": {
             "type": "string",

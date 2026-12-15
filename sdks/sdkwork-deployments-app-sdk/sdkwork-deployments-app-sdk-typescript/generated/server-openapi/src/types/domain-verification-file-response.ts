@@ -1,6 +1,8 @@
 export interface DomainVerificationFileResponse {
   id: string;
   zoneId: string;
+  /** Exact registered hostname bound to the file; omit for zone-level publication. */
+  hostnameId?: string;
   /** 签发平台。只用于控制台分组与审计，边缘按文件名应答 */
   platform: 'WECHAT_OFFICIAL_ACCOUNT' | 'WECHAT_MINI_PROGRAM' | 'ALIPAY' | 'BYTEDANCE' | 'APPLE' | 'GOOGLE' | 'CUSTOM';
   /** 平台发放的文件名(如 MP_verify_xxx.txt / google123.html)，按精确名称与原大小写服务 */
