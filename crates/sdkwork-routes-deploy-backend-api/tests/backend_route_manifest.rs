@@ -48,6 +48,52 @@ fn identity_provision_route_requires_deploy_apps_write() {
 }
 
 #[test]
+fn download_catalog_reads_require_deploy_downloads_read() {
+    let manifest = backend_route_manifest();
+    for (path, operation_id) in [
+        ("/backend/v3/api/downloads/catalogs", "downloadCatalog.list"),
+        (
+            "/backend/v3/api/downloads/catalogs/{catalogKey}",
+            "downloadCatalog.retrieve",
+        ),
+    ] {
+        let route = manifest
+            .routes()
+            .iter()
+            .find(|route| route.operation_id == operation_id)
+            .expect("download read route must be in the backend route manifest");
+        assert_eq!(route.path, path);
+        assert_eq!(route.method, HttpMethod::Get);
+        assert_eq!(route.required_permission, Some("deploy.downloads.read"));
+    }
+}
+
+#[test]
+fn download_catalog_writes_require_deploy_downloads_write() {
+    let manifest = backend_route_manifest();
+    for operation_id in [
+        "downloadCatalog.update",
+        "downloadCatalog.publish",
+        "downloadCard.update",
+        "downloadCard.delete",
+        "downloadItem.update",
+        "downloadItem.delete",
+        "downloadUpdate.update",
+    ] {
+        let route = manifest
+            .routes()
+            .iter()
+            .find(|route| route.operation_id == operation_id)
+            .expect("download write route must be in the backend route manifest");
+        assert_eq!(
+            route.required_permission,
+            Some("deploy.downloads.write"),
+            "{operation_id} must require deploy.downloads.write"
+        );
+    }
+}
+
+#[test]
 fn identity_provision_route_matches_a_concrete_application_path() {
     let manifest = backend_route_manifest();
     let matched = manifest

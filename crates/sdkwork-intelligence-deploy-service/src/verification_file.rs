@@ -219,10 +219,15 @@ fn normalize_content(value: &str) -> DeployServiceResult<String> {
     Ok(value.to_owned())
 }
 
-fn to_response(zone_id: &str, record: VerificationFileRecord) -> DomainVerificationFileResponse {
+fn to_response(
+    zone_id: &str,
+    hostname: String,
+    record: VerificationFileRecord,
+) -> DomainVerificationFileResponse {
     DomainVerificationFileResponse {
         id: record.id,
         zone_id: zone_id.to_owned(),
+        hostname,
         hostname_id: record.hostname_id,
         platform: record.platform,
         file_name: record.file_name,
@@ -258,13 +263,31 @@ impl crate::DeployService {
         owner: sdkwork_deploy_contract::OwnershipReach,
         zone_id: &str,
     ) -> DeployServiceResult<DomainVerificationFilePage> {
+        let apex = self
+            .repository
+            .retrieve_domain_zone(tenant_id, owner, zone_id)
+            .await?
+            .apex_hostname;
         let records = self
             .repository
             .list_dns_zone_verification_files(tenant_id, owner, zone_id)
             .await?;
+        let mut targets = std::collections::HashMap::new();
+        for record in &records {
+            let hostname = self
+                .repository
+                .retrieve_domain_verification_target(tenant_id, owner, zone_id, &record.id)
+                .await?
+                .map(|target| target.publication_hostname)
+                .unwrap_or_else(|| apex.clone());
+            targets.insert(record.id.clone(), hostname);
+        }
         let items: Vec<DomainVerificationFileResponse> = records
             .into_iter()
-            .map(|record| to_response(zone_id, record))
+            .map(|record| {
+                let hostname = targets.remove(&record.id).unwrap_or_else(|| apex.clone());
+                to_response(zone_id, hostname, record)
+            })
             .collect();
         let total = items.len() as i64;
         let page_size = items.len().max(1) as i32;
@@ -291,7 +314,10 @@ impl crate::DeployService {
         let platform = normalize_platform(&request.platform)?;
         let file_name = normalize_file_name(&request.file_name)?;
         require_platform_extension(&platform, &file_name)?;
-        if platform == "WECHAT_OFFICIAL_ACCOUNT" || platform == "WECHAT_MINI_PROGRAM" {
+        if matches!(
+            platform.as_str(),
+            "WECHAT_OFFICIAL_ACCOUNT" | "WECHAT_MINI_PROGRAM"
+        ) {
             let valid = file_name
                 .strip_prefix("MP_verify_")
                 .and_then(|name| name.strip_suffix(".txt"))
@@ -322,6 +348,11 @@ impl crate::DeployService {
                 request.hostname.as_deref(),
             )
             .await?;
+        let bound = match bound {
+            Some((id, hostname)) if id > 0 => Some((id, hostname)),
+            Some((_, hostname)) => Some((-1, hostname)),
+            None => None,
+        };
         let publication_hostname = bound
             .as_ref()
             .map(|(_, hostname)| hostname.clone())
@@ -348,57 +379,149 @@ impl crate::DeployService {
                 &content,
             )
             .await;
-        if bound.as_ref().is_some_and(|(id, _)| *id < 0) {
-            self.publish_verification_host_scope(tenant_id, owner, &zone.apex_hostname, &publication_hostname, &file_name).await?;
+        let bound_subdomain = bound.as_ref().filter(|(id, _)| *id < 0);
+        let record_result = match bound_subdomain {
+            Some((_, hostname)) => {
+                self.repository
+                    .upsert_bound_verification_file(
+                        tenant_id,
+                        owner,
+                        zone_id,
+                        &platform,
+                        &file_name,
+                        &content,
+                        drive_ref.as_ref(),
+                        hostname.clone(),
+                    )
+                    .await
+            }
+            None => {
+                self.repository
+                    .upsert_dns_zone_verification_file(
+                        tenant_id,
+                        owner,
+                        zone_id,
+                        &platform,
+                        &file_name,
+                        &content,
+                        drive_ref.as_ref(),
+                        bound.as_ref().map(|(id, _)| *id),
+                    )
+                    .await
+            }
+        };
+        if std::env::var_os("SDKWORK_DOMAIN_VERIFY_DIAGNOSTIC").is_some() {
+            eprintln!("verification bindings={bound:?} returned={record_result:?}");
         }
-        let record = self
-            .repository
-            .upsert_dns_zone_verification_file(
-                tenant_id,
-                owner,
-                zone_id,
-                &platform,
-                &file_name,
-                &content,
-                drive_ref.as_ref(),
-                bound.as_ref().map(|(id, _)| *id),
-            )
-            .await?;
-        Ok(to_response(zone_id, record))
+        let record = record_result?;
+        Ok(to_response(zone_id, publication_hostname, record))
     }
 
     async fn publish_verification_host_scope(
-        &self, tenant_id: i64, owner: sdkwork_deploy_contract::OwnershipReach,
-        apex: &str, publication: &str, file_name: &str,
+        &self,
+        tenant_id: i64,
+        owner: sdkwork_deploy_contract::OwnershipReach,
+        apex: &str,
+        publication: &str,
+        file_name: &str,
     ) -> DeployServiceResult<()> {
-        use sdkwork_webserver_acme_service::{DnsRecordChange, DnsZoneRecord};
-        let target = self.repository.list_domain_zone_dns_records(
-            tenant_id, owner, apex, &Default::default(), 1, 200,
-        ).await?;
+        use sdkwork_webserver_acme_service::DnsRecordChange;
+        let target = self
+            .repository
+            .list_domain_zone_dns_records(tenant_id, owner, apex, &Default::default(), 1, 200)
+            .await?;
         let proof = format!("sdkwork-verification={file_name}");
-        let previous = target.items.iter().any(|record| {
-            record.record_type.equals_ignore_ascii_case("TXT")
-                && record.record_name.eq_ignore_ascii_case(publication)
-                && record.record_value.trim_matches('"').eq_ignore_ascii_case(&proof)
-        });
-        if previous { return Ok(()); }
-        let label = format!("_sdkwork-domain-proof.{}", &sdkwork_utils_rust::crypto::sha256_hash(apex.as_bytes())[..12]);
-        let relative = format!("{label}.{}", if publication == apex { "@".to_owned() } else {
-            publication.strip_suffix(&format!(".{apex}")).unwrap_or(publication).to_owned()
-        });
+        let (record_name, _) = self.published_host_scope(apex, publication, file_name);
+        let relative = record_name
+            .strip_suffix(&format!(".{apex}"))
+            .unwrap_or(&record_name)
+            .to_owned();
         let change = DnsRecordChange::new("TXT", &relative, &proof, Some(600), None, None)
             .map_err(|error| DeployServiceError::validation(error.to_string()))?;
-        self.dns_record_provider_publish(tenant_id, owner, apex, change).await?;
-        let zone = self.repository.retrieve_dns_challenge_zone(tenant_id, apex).await?
+        let previous = target.items.iter().any(|record| {
+            record.record_type.eq_ignore_ascii_case("TXT")
+                && record
+                    .record_name
+                    .eq_ignore_ascii_case(&format!("{relative}.{apex}"))
+                && record
+                    .record_value
+                    .trim_matches('"')
+                    .eq_ignore_ascii_case(&proof)
+        });
+        if previous {
+            return Ok(());
+        }
+        let target = self
+            .repository
+            .domain_zone_dns_sync_target(tenant_id, owner, apex)
+            .await?
             .ok_or_else(|| DeployServiceError::not_found("domain zone not found"))?;
-        self.repository.upsert_domain_zone_dns_record_snapshot(
-            tenant_id, owner, apex, &DnsZoneRecord {
-                record_name: format!("{relative}.{}", if relative.ends_with('@') { apex.to_owned() } else { format!("{relative}.{apex}") }),
-                record_type: change.record_type, record_value: change.record_value,
-                ttl_seconds: change.ttl_seconds.map(i64::from), priority: None, record_line: None,
-                provider_record_ref: None,
-            },
-        ).await.map(|_| ()).map_err(|_| DeployServiceError::Internal("host publication marker could not be recorded".into()))
+        let resolved = self
+            .certificate_dns01
+            .resolve(crate::certificate_issuance::CertificateDns01Selector {
+                tenant_id,
+                certificate_provider_account_id: target.provider_account_id.as_deref(),
+                hostname: apex,
+            })
+            .await?
+            .ok_or_else(|| {
+                DeployServiceError::validation(
+                    "bind a DNS account before publishing this host scope",
+                )
+            })?;
+        let stored = resolved
+            .presenter
+            .create_record(&resolved.zone_apex, &change)
+            .await
+            .map_err(crate::domain_dns_records::map_dns_sync_error)?;
+        self.repository
+            .insert_domain_zone_dns_record(
+                tenant_id,
+                owner,
+                apex,
+                &crate::repository::DomainDnsRecordUpsert {
+                    record_name: crate::domain_dns_records::qualify_record_name(
+                        &change.relative_owner,
+                        &resolved.zone_apex,
+                    ),
+                    record_type: change.record_type,
+                    record_value: stored.record_value,
+                    ttl_seconds: stored
+                        .ttl_seconds
+                        .and_then(|value| i32::try_from(value).ok()),
+                    priority: None,
+                    record_line: change.record_line,
+                    domain_id: None,
+                    dns_provider: resolved
+                        .presenter
+                        .provider_kind()
+                        .map(|kind| kind.as_str().to_owned())
+                        .unwrap_or_else(|| "UNKNOWN".into()),
+                    provider_account_id: resolved.provider_account_id.unwrap_or_else(|| {
+                        crate::domain_dns_records::DEPLOYMENT_CONFIG_ACCOUNT.into()
+                    }),
+                    provider_record_ref: stored.provider_record_ref,
+                    verification_status:
+                        sdkwork_deploy_contract::dns_verification_status::UNVERIFIED.into(),
+                    verification_message: Some(
+                        "host scope created; public DNS lookup is still required".into(),
+                    ),
+                },
+            )
+            .await?;
+        Ok(())
+    }
+
+    fn published_host_scope(
+        &self,
+        apex: &str,
+        publication: &str,
+        file_name: &str,
+    ) -> (String, String) {
+        (
+            format!("_sdkwork-domain-proof.{file_name}.{publication}"),
+            format!("sdkwork-verification={file_name}"),
+        )
     }
 
     /// Writes the file to sdkwork-drive, answering the reference to record.
@@ -476,10 +599,10 @@ impl crate::DeployService {
         Ok(())
     }
 
-    /// 自检：按平台爬虫的视角取回 `https://<apex>/<fileName>`（失败再试
+    /// 自检：按平台爬虫的视角取回 `https://<publication>/<fileName>`（失败再试
     /// http），与保存内容逐字节比对。
     ///
-    /// https 命中即采信——各平台校验的都是 https 上的安全域名；https 不可达
+    /// 只查询已绑定发布主机，不能回退到区域根域。https 命中即采信——各平台校验的都是 https 上的安全域名；https 不可达
     /// 时再试 http，把"域名解析了但没配证书"与"根本没解析"区分开。内容不匹配
     /// 时两个方案都试完，操作员拿到的是两种协议各自的事实。
     pub(crate) async fn check_verification_file(
@@ -498,74 +621,79 @@ impl crate::DeployService {
             .repository
             .retrieve_dns_zone_verification_file(tenant_id, owner, zone_id, file_id)
             .await?;
+        let scope = self.published_host_scope(
+            &apex.apex_hostname,
+            &apex.publication_hostname,
+            &record.file_name,
+        );
         let checked_at = Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
 
-        let mut reachable: Option<(i32, &'static str, usize)> = None;
-        let mut best_rank = 0;
+        let mut reachable: Option<(i32, &str)> = None;
         let mut details: Vec<String> = Vec::new();
-        let targets: Vec<String> = if apex.publication_hostname == apex.apex_hostname {
-            vec![apex.apex_hostname.clone()]
-        } else {
-            vec![apex.publication_hostname.clone(), apex.apex_hostname.clone()]
-        };
-        let hosts = targets.iter().enumerate().map(|(index, host)| (usize::from(index == 0), index, host.as_str()));
-        for (rank, hostname_index, hostname) in hosts {
-            for (scheme, bias) in [("https", 1), ("http", 2)] {
-                if rank == 0 && best_rank > 0 {
-                    continue;
+        let target = apex.publication_hostname.as_str();
+        for scheme in ["https", "http"] {
+            let url = format!("{scheme}://{target}/{}", record.file_name);
+            let outcome = self.verification_probe.fetch_bytes(&url).await;
+            guard_probe_resolution(&outcome, target, &apex.apex_hostname)?;
+            match (outcome.status_code, outcome.body) {
+                (Some(status), Some(body)) if (200..300).contains(&status) => {
+                    if body == record.content.as_bytes() {
+                        return Ok(DomainVerificationFileCheckResponse {
+                            host_scope_txt: Some(
+                                sdkwork_deploy_contract::DomainVerificationHostScopeTxt {
+                                    record_name: scope.0.clone(),
+                                    record_value: scope.1.clone(),
+                                },
+                            ),
+                            file_name: match apex.txt_record_value.as_ref() {
+                                Some(_) => Some(record.id.clone()),
+                                None => None,
+                            },
+                            txt_record_name: apex.txt_record_name.clone(),
+                            txt_record_value: apex.txt_record_value.clone(),
+                            txt_expires_at: apex.txt_expires_at.clone(),
+                            hostname_id: record.hostname_id.clone(),
+                            hostname: Some(target.to_owned()),
+                            reachable: true,
+                            matched: true,
+                            status_code: Some(status),
+                            scheme: Some(scheme.to_owned()),
+                            detail: None,
+                            checked_at: checked_at.clone(),
+                        });
+                    }
+                    reachable = Some((status, scheme));
+                    details.push(format!(
+                            "{scheme}://{target}: reachable (HTTP {status}) but content differs from the stored file"
+                        ));
                 }
-                let _ = rank;
-                let rank = bias;
-                let url = format!("{scheme}://{hostname}/{}", record.file_name);
-                let outcome = self.verification_probe.fetch_bytes(&url).await;
-                guard_probe_resolution(&outcome, hostname, &apex.apex_hostname)?;
-                match (outcome.status_code, outcome.body) {
-                    (Some(status), Some(body)) if (200..300).contains(&status) => {
-                        if body == record.content.as_bytes() {
-                            return Ok(DomainVerificationFileCheckResponse {
-                                file_name: match apex.txt_record_value.as_ref() { Some(_) => Some(record.id.clone()), None => None },
-                                txt_record_name: apex.txt_record_name.clone(),
-                                txt_record_value: apex.txt_record_value.clone(),
-                                txt_expires_at: apex.txt_expires_at.clone(),
-                                hostname_id: record.hostname_id.clone(),
-                                hostname: Some(hostname.to_owned()),
-                                reachable: true,
-                                matched: true,
-                                status_code: Some(status),
-                                scheme: Some(scheme.to_owned()),
-                                detail: None,
-                                checked_at,
-                            });
-                        }
-                        if rank < best_rank || best_rank == 0 {
-                            reachable = Some((status, scheme, hostname_index));
-                            best_rank = rank;
-                        }
-                        details.push(format!(
-                        "{scheme}://{hostname}: reachable (HTTP {status}) but content differs from the stored file"
-                    ));
-                    }
-                    (Some(status), _) => {
-                        details.push(format!("{scheme}://{hostname}: HTTP {status}"));
-                    }
-                    (None, _) => {
-                        let error = outcome.error.unwrap_or_else(|| "request failed".to_owned());
-                        details.push(format!("{scheme}://{hostname}: {error}"));
-                    }
+                (Some(status), _) => {
+                    details.push(format!("{scheme}://{target}: HTTP {status}"));
+                }
+                (None, _) => {
+                    let error = outcome.error.unwrap_or_else(|| "request failed".to_owned());
+                    details.push(format!("{scheme}://{target}: {error}"));
                 }
             }
         }
         let (status_code, scheme, hostname) = reachable
-            .map(|(status, scheme, hostname_index)| {
+            .map(|(status, scheme)| {
                 (
                     Some(status),
                     Some(scheme.to_owned()),
-                    targets.get(hostname_index).cloned(),
+                    reachable.map(|_| target.to_owned()),
                 )
             })
             .unwrap_or((None, None, None));
         Ok(DomainVerificationFileCheckResponse {
-            file_name: match apex.txt_record_value.as_ref() { Some(_) => Some(record.id.clone()), None => None },
+            host_scope_txt: Some(sdkwork_deploy_contract::DomainVerificationHostScopeTxt {
+                record_name: scope.0,
+                record_value: scope.1,
+            }),
+            file_name: match apex.txt_record_value.as_ref() {
+                Some(_) => Some(record.id.clone()),
+                None => None,
+            },
             txt_record_name: apex.txt_record_name.clone(),
             txt_record_value: apex.txt_record_value.clone(),
             txt_expires_at: apex.txt_expires_at.clone(),
@@ -586,7 +714,11 @@ fn guard_probe_resolution(
     hostname: &str,
     apex: &str,
 ) -> DeployServiceResult<()> {
-    if outcome.error.as_deref().is_some_and(|e| e.contains("DNS error")) {
+    if outcome
+        .error
+        .as_deref()
+        .is_some_and(|e| e.contains("DNS error"))
+    {
         return Err(DeployServiceError::Internal(format!(
             "verification target DNS lookup failed for {hostname} ({apex})"
         )));

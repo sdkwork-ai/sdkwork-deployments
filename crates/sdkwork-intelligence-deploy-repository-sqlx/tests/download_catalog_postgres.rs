@@ -135,6 +135,18 @@ async fn download_catalog_round_trip_and_publication() {
     assert_eq!(published.revision, "2");
     assert!(published.published_at.is_some());
 
+    // The operator list carries the linked application id (`appId`) so a
+    // per-application console can find its catalog; this catalog is unlinked.
+    let summaries = repository
+        .list_download_catalogs(Some(TENANT))
+        .await
+        .expect("list catalogs");
+    let summary = summaries
+        .iter()
+        .find(|summary| summary.catalog_key == "demo-catalog")
+        .expect("catalog summary in list");
+    assert_eq!(summary.app_id, None);
+
     let public = repository
         .published_download_catalogs("demo-catalog")
         .await

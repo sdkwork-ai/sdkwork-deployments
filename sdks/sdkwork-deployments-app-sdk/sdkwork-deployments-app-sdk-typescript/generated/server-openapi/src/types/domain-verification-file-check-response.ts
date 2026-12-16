@@ -1,6 +1,15 @@
 export interface DomainVerificationFileCheckResponse {
+  /** Registered exact hostname id bound to this file, when applicable. */
+  hostnameId?: string;
   /** Host where the matching response was observed. */
   hostname?: string;
+  /** Local registry id when a TXT challenge binding is available. */
+  fileName?: string;
+  /** Exact issued DNS owner for the content ownership proof. */
+  txtRecordName?: string;
+  /** Expected value binding the published file to its registry id. */
+  txtRecordValue?: string;
+  txtExpiresAt?: string;
   /** 是否有任一协议取回了 2xx 响应 */
   reachable: boolean;
   /** 取回内容是否与保存的文件逐字节一致 */

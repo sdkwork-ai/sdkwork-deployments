@@ -3945,6 +3945,7 @@
             "AccessToken": []
           }
         ],
+        "x-sdkwork-permission": "deploy.downloads.read",
         "responses": {
           "200": {
             "description": "Success",
@@ -4005,6 +4006,7 @@
             "AccessToken": []
           }
         ],
+        "x-sdkwork-permission": "deploy.downloads.read",
         "parameters": [
           {
             "$ref": "#/components/parameters/DownloadCatalogKeyParam"
@@ -4065,6 +4067,7 @@
             "AccessToken": []
           }
         ],
+        "x-sdkwork-permission": "deploy.downloads.write",
         "x-sdkwork-idempotent": true,
         "parameters": [
           {
@@ -4141,6 +4144,7 @@
             "AccessToken": []
           }
         ],
+        "x-sdkwork-permission": "deploy.downloads.write",
         "parameters": [
           {
             "$ref": "#/components/parameters/DownloadCatalogKeyParam"
@@ -4203,6 +4207,7 @@
             "AccessToken": []
           }
         ],
+        "x-sdkwork-permission": "deploy.downloads.write",
         "x-sdkwork-idempotent": true,
         "parameters": [
           {
@@ -4280,6 +4285,7 @@
             "AccessToken": []
           }
         ],
+        "x-sdkwork-permission": "deploy.downloads.write",
         "parameters": [
           {
             "$ref": "#/components/parameters/DownloadCatalogKeyParam"
@@ -4323,6 +4329,7 @@
             "AccessToken": []
           }
         ],
+        "x-sdkwork-permission": "deploy.downloads.write",
         "x-sdkwork-idempotent": true,
         "parameters": [
           {
@@ -4403,6 +4410,7 @@
             "AccessToken": []
           }
         ],
+        "x-sdkwork-permission": "deploy.downloads.write",
         "parameters": [
           {
             "$ref": "#/components/parameters/DownloadCatalogKeyParam"
@@ -4449,6 +4457,7 @@
             "AccessToken": []
           }
         ],
+        "x-sdkwork-permission": "deploy.downloads.write",
         "x-sdkwork-idempotent": true,
         "parameters": [
           {
@@ -8755,6 +8764,9 @@
             "type": "string"
           },
           "catalogKey": {
+            "type": "string"
+          },
+          "appId": {
             "type": "string"
           },
           "productKey": {

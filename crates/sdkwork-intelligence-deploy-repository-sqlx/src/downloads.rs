@@ -60,6 +60,7 @@ fn map_catalog_summary(row: &PgRow) -> Result<DownloadCatalogSummaryDto, sqlx::E
     Ok(DownloadCatalogSummaryDto {
         id: row.try_get("uuid")?,
         catalog_key: row.try_get("catalog_key")?,
+        app_id: row.try_get::<Option<String>, _>("app_uuid")?,
         product_key: row.try_get("product_key")?,
         product_name: row.try_get("product_name")?,
         product_version: row.try_get("product_version")?,
@@ -449,9 +450,10 @@ impl DeployRepository {
         tenant_id: Option<i64>,
     ) -> DeployServiceResult<Vec<DownloadCatalogSummaryDto>> {
         let sql = format!(
-            "SELECT c.uuid, c.catalog_key, c.product_key, c.product_name, c.product_version,
-                    c.status, c.revision, c.published_at, c.updated_at, c.version
+            "SELECT c.uuid, c.catalog_key, a.uuid AS app_uuid, c.product_key, c.product_name,
+                    c.product_version, c.status, c.revision, c.published_at, c.updated_at, c.version
              FROM deploy_download_catalog c
+             LEFT JOIN deploy_app a ON a.id = c.app_id AND a.deleted_at IS NULL
              WHERE c.deleted_at IS NULL AND {}
              ORDER BY c.updated_at DESC, c.id DESC",
             optional_tenant_predicate("c.tenant_id", 1)

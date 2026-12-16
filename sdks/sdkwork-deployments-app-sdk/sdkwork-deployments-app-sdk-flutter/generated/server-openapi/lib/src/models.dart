@@ -4729,6 +4729,7 @@ class UpdateDomainZoneRequest {
 class DomainVerificationFileResponse {
   final String id;
   final String zoneId;
+  final String hostname;
   final String? hostnameId;
   final String platform;
   final String fileName;
@@ -4739,6 +4740,7 @@ class DomainVerificationFileResponse {
   DomainVerificationFileResponse({
     required this.id,
     required this.zoneId,
+    required this.hostname,
     this.hostnameId,
     required this.platform,
     required this.fileName,
@@ -4760,6 +4762,13 @@ class DomainVerificationFileResponse {
         final value = json['zoneId']?.toString();
         if (value == null) {
           throw FormatException('DomainVerificationFileResponse.zoneId is required');
+        }
+        return value;
+      })(),
+      hostname: (() {
+        final value = json['hostname']?.toString();
+        if (value == null) {
+          throw FormatException('DomainVerificationFileResponse.hostname is required');
         }
         return value;
       })(),
@@ -4806,6 +4815,7 @@ class DomainVerificationFileResponse {
     return <String, dynamic>{
       'id': id,
       'zoneId': zoneId,
+      'hostname': hostname,
       'hostnameId': hostnameId,
       'platform': platform,
       'fileName': fileName,
@@ -4871,7 +4881,12 @@ class CreateDomainVerificationFileRequest {
 }
 
 class DomainVerificationFileCheckResponse {
+  final String? hostnameId;
   final String? hostname;
+  final String? fileName;
+  final String? txtRecordName;
+  final String? txtRecordValue;
+  final String? txtExpiresAt;
   final bool reachable;
   final bool matched;
   final int? statusCode;
@@ -4880,7 +4895,12 @@ class DomainVerificationFileCheckResponse {
   final String checkedAt;
 
   DomainVerificationFileCheckResponse({
+    this.hostnameId,
     this.hostname,
+    this.fileName,
+    this.txtRecordName,
+    this.txtRecordValue,
+    this.txtExpiresAt,
     required this.reachable,
     required this.matched,
     this.statusCode,
@@ -4891,7 +4911,12 @@ class DomainVerificationFileCheckResponse {
 
   factory DomainVerificationFileCheckResponse.fromJson(Map<String, dynamic> json) {
     return DomainVerificationFileCheckResponse(
+      hostnameId: json['hostnameId']?.toString(),
       hostname: json['hostname']?.toString(),
+      fileName: json['fileName']?.toString(),
+      txtRecordName: json['txtRecordName']?.toString(),
+      txtRecordValue: json['txtRecordValue']?.toString(),
+      txtExpiresAt: json['txtExpiresAt']?.toString(),
       reachable: (() {
         final value = json['reachable'];
         if (value is! bool) {
@@ -4921,7 +4946,12 @@ class DomainVerificationFileCheckResponse {
 
   Map<String, dynamic> toJson() {
     return <String, dynamic>{
+      'hostnameId': hostnameId,
       'hostname': hostname,
+      'fileName': fileName,
+      'txtRecordName': txtRecordName,
+      'txtRecordValue': txtRecordValue,
+      'txtExpiresAt': txtExpiresAt,
       'reachable': reachable,
       'matched': matched,
       'statusCode': statusCode,

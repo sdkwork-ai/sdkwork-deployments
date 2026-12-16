@@ -91,14 +91,25 @@ async fn subdomain_files_keep_independent_bindings_and_scope_checks() {
         )
         .await
         .expect("DNS-only host");
-    let published_host_marker = format!("_sdkwork-domain-proof.mp.verify{suffix}.dev");
-    service.create_domain_zone_dns_record(
-        &ctx, &zone.id, &CreateDomainDnsRecordRequest {
-            record_type: "TXT".into(), host: format!("_sdkwork-domain-proof.mp.verify{suffix}.dev"),
-            record_value: "\"sdkwork-verification=MP_verify_tokentext.txt\"".into(),
-            ttl_seconds: Some(600), priority: None, record_line: None,
-        },
-    ).await.expect("published host marker");
+    let published_host_marker = format!("_sdkwork-domain-proof.MP_verify_tokentext.txt.{host}");
+    let published_host_relative = published_host_marker
+        .strip_suffix(&format!(".{apex}"))
+        .unwrap();
+    service
+        .create_domain_zone_dns_record(
+            &ctx,
+            &zone.id,
+            &CreateDomainDnsRecordRequest {
+                record_type: "TXT".into(),
+                host: published_host_relative.into(),
+                record_value: "\"sdkwork-verification=MP_verify_tokentext.txt\"".into(),
+                ttl_seconds: Some(600),
+                priority: None,
+                record_line: None,
+            },
+        )
+        .await
+        .expect("published host marker");
     let file = |name: &str,
                 content: &str,
                 hostname_id: Option<String>,
@@ -272,8 +283,15 @@ async fn subdomain_files_keep_independent_bindings_and_scope_checks() {
         .expect("raw byte verification");
     assert!(checked.matched);
     assert_eq!(checked.hostname.as_deref(), Some(host.as_str()));
-    assert!(checked.txt_record_name.is_none(), "an upload is not a DNS ownership claim");
-    assert_eq!(probe.paths.lock().expect("paths").len(), 1, "first success stops, no apex fallback");
+    assert!(
+        checked.txt_record_name.is_none(),
+        "an upload is not a DNS ownership claim"
+    );
+    assert_eq!(
+        probe.paths.lock().expect("paths").len(),
+        1,
+        "first success stops, no apex fallback"
+    );
     // Registered host has independent file and challenge state; an upload alone
     // is not ownership verification.
     let claims = service

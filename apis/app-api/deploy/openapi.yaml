@@ -11699,6 +11699,7 @@ components:
       required:
       - id
       - zoneId
+      - hostname
       - platform
       - fileName
       - content
@@ -11711,6 +11712,9 @@ components:
         zoneId:
           type: string
           format: uuid
+        hostname:
+          type: string
+          description: Authoritative publication host, derived from the file's scope. This is the apex for legacy zone-wide files and may be a DNS-only subdomain when hostnameId is absent.
         hostnameId:
           type: string
           format: uuid

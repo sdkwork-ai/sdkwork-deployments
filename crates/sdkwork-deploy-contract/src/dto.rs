@@ -2033,6 +2033,9 @@ pub struct DomainVerificationFileResponse {
     pub id: String,
     #[serde(rename = "zoneId")]
     pub zone_id: String,
+    /// Authoritative publication host; this may be the apex without a hostnameId.
+    #[serde(default)]
+    pub hostname: String,
     #[serde(rename = "hostnameId", skip_serializing_if = "Option::is_none")]
     pub hostname_id: Option<String>,
     /// Issuing platform wire code (`WECHAT_OFFICIAL_ACCOUNT`, …).
@@ -2076,6 +2079,14 @@ pub struct CreateDomainVerificationFileRequest {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct DomainVerificationFileCheckResponse {
+    /// Automatic record for exact-host binding of a DNS-only upload. Does not
+    /// replace the file and is not a platform ownership or review result.
+    #[serde(
+        rename = "hostScopeTxt",
+        skip_serializing_if = "Option::is_none",
+        default
+    )]
+    pub host_scope_txt: Option<DomainVerificationHostScopeTxt>,
     #[serde(rename = "fileName", skip_serializing_if = "Option::is_none")]
     pub file_name: Option<String>,
     #[serde(rename = "txtRecordName", skip_serializing_if = "Option::is_none")]
@@ -2100,6 +2111,14 @@ pub struct DomainVerificationFileCheckResponse {
     pub detail: Option<String>,
     #[serde(rename = "checkedAt")]
     pub checked_at: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DomainVerificationHostScopeTxt {
+    #[serde(rename = "recordName")]
+    pub record_name: String,
+    #[serde(rename = "recordValue")]
+    pub record_value: String,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

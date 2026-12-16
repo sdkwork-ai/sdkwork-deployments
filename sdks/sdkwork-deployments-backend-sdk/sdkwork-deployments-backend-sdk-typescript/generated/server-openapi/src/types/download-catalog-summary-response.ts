@@ -1,6 +1,7 @@
 export interface DownloadCatalogSummaryResponse {
   id: string;
   catalogKey: string;
+  appId?: string;
   productKey: string;
   productName: string;
   productVersion: string;

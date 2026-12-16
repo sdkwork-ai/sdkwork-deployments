@@ -1,6 +1,8 @@
 export interface DomainVerificationFileResponse {
   id: string;
   zoneId: string;
+  /** Authoritative publication host, derived from the file's scope. This is the apex for legacy zone-wide files and may be a DNS-only subdomain when hostnameId is absent. */
+  hostname: string;
   /** Exact registered hostname bound to the file; omit for zone-level publication. */
   hostnameId?: string;
   /** 签发平台。只用于控制台分组与审计，边缘按文件名应答 */

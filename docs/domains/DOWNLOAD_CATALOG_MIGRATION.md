@@ -24,7 +24,12 @@ operator can discard it after publishing the Deploy catalog.
 
 - `deploy_download_catalog`: one product catalog per
   `(tenant_id, organization_id, catalog_key)`; `status` gates public reads and
-  `revision` increments on every publish.
+  `revision` increments on every publish. `app_id` optionally links the catalog
+  to one deploy application (`deploy_app`); the operator list and retrieve
+  surfaces both project it as `appId`, so a per-application console can find the
+  catalog linked to its application without a retrieve per row. Operator routes
+  require `deploy.downloads.read` (list/retrieve) or `deploy.downloads.write`
+  (upsert/publish/delete).
 - `deploy_download_card`: the download page groups; `hidden` keeps a card out of
   the public projection without deleting it.
 - `deploy_download_item`: one installer per platform/architecture; a direct
@@ -94,8 +99,6 @@ console before the catalog is published.
 
 ## Known follow-ups
 
-- `deploy.downloads.read/write` are not yet in the IAM permission catalog; the
-  endpoints currently declare `x-sdkwork-permission: false`.
 - Installers that reference a Drive artifact (rather than a direct `href`) cannot
   be downloaded through the public artifact redirect until the deploy drive port
   exposes a presign/download URL resolver.

@@ -37,16 +37,22 @@ pub struct ApiAssembly {
 pub async fn public_domain_verification_file_router_with_pool(
     pool: DatabasePool,
 ) -> Result<Router, String> {
-    let repository = sdkwork_deploy_service_host::repository_from_pool(pool).await
+    let repository = sdkwork_deploy_service_host::repository_from_pool(pool)
+        .await
         .map_err(|error| format!("bootstrap public verification file reader: {error}"))?;
-    Ok(sdkwork_deploy_service_host::publication_router::router(repository))
+    Ok(sdkwork_deploy_service_host::publication_router::router(
+        repository,
+    ))
 }
 
 /// Verifies that the database-backed reader is part of the binary's link. The
 /// host must obtain it from this exact pool, not from another process or store.
 pub fn public_domain_verification_file_static_router<R>(repository: Arc<R>) -> Router
 where
-    R: sdkwork_intelligence_deploy_service::PublicVerificationRepositoryPort + Send + Sync + 'static,
+    R: sdkwork_intelligence_deploy_service::PublicVerificationRepositoryPort
+        + Send
+        + Sync
+        + 'static,
 {
     sdkwork_deploy_service_host::publication_router::router(repository)
 }
@@ -54,7 +60,8 @@ where
 pub async fn public_domain_verification_file_live_router_with_pool(
     pool: DatabasePool,
 ) -> Result<Router, String> {
-    let repository = sdkwork_deploy_service_host::repository_from_pool(pool).await
+    let repository = sdkwork_deploy_service_host::repository_from_pool(pool)
+        .await
         .map_err(|error| format!("bootstrap public verification file reader: {error}"))?;
     Ok(public_domain_verification_file_static_router(repository))
 }

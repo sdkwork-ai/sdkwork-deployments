@@ -19078,6 +19078,7 @@
         "required": [
           "id",
           "zoneId",
+          "hostname",
           "platform",
           "fileName",
           "content",
@@ -19092,6 +19093,10 @@
           "zoneId": {
             "type": "string",
             "format": "uuid"
+          },
+          "hostname": {
+            "type": "string",
+            "description": "Authoritative publication host, derived from the file's scope. This is the apex for legacy zone-wide files and may be a DNS-only subdomain when hostnameId is absent."
           },
           "hostnameId": {
             "type": "string",
@@ -19182,9 +19187,31 @@
           "checkedAt"
         ],
         "properties": {
+          "hostnameId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Registered exact hostname id bound to this file, when applicable."
+          },
           "hostname": {
             "type": "string",
             "description": "Host where the matching response was observed."
+          },
+          "fileName": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Local registry id when a TXT challenge binding is available."
+          },
+          "txtRecordName": {
+            "type": "string",
+            "description": "Exact issued DNS owner for the content ownership proof."
+          },
+          "txtRecordValue": {
+            "type": "string",
+            "description": "Expected value binding the published file to its registry id."
+          },
+          "txtExpiresAt": {
+            "type": "string",
+            "format": "date-time"
           },
           "reachable": {
             "type": "boolean",
@@ -19713,12 +19740,12 @@
           },
           "txtRecordValue": {
             "type": "string",
-            "format": "uuid",
-            "description": "Local proof registry identifier, never a platform verification secret."
+            "description": "Binding of the verification file to its local registry identifier; not a platform verification secret."
           },
           "txtExpiresAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "Expiry of the local TXT content challenge, when issued."
           },
           "dnsProvider": {
             "type": "string",

@@ -72,6 +72,8 @@ fn provision_command(
         // scope of its own. IAM now accepts an empty list, and a future need for
         // scoped access has to name its permissions explicitly.
         access_permissions: Vec::new(),
+        // Preserve the existing empty scope when IAM adds permission groups.
+        access_permission_groups: Vec::new(),
         runtime_config: serde_json::json!({}),
         deploy_application_id: Some(command.deploy_application_id.clone()),
         // The installation's ownership must agree with the application's own

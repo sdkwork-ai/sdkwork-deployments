@@ -246,6 +246,12 @@ pub struct DownloadCatalogSummaryDto {
     pub id: String,
     #[serde(rename = "catalogKey")]
     pub catalog_key: String,
+    /// Deploy application the catalog is linked to (`deploy_app.uuid`); absent
+    /// when the catalog is not associated with an application. The list surface
+    /// carries it so a per-application console can find its catalog without an
+    /// extra retrieve per row.
+    #[serde(rename = "appId", default, skip_serializing_if = "Option::is_none")]
+    pub app_id: Option<String>,
     #[serde(rename = "productKey")]
     pub product_key: String,
     #[serde(rename = "productName")]

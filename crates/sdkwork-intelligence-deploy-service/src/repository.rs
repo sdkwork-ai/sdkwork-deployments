@@ -608,6 +608,23 @@ pub trait DeployRepositoryPort:
         hostname_id: Option<i64>,
     ) -> DeployServiceResult<crate::verification_file::VerificationFileRecord>;
 
+    /// Persists a file against the exact host resolved for this upload.
+    async fn upsert_bound_verification_file(
+        &self,
+        _tenant_id: i64,
+        _owner: OwnershipReach,
+        _zone_id: &str,
+        _platform: &str,
+        _file_name: &str,
+        _content: &str,
+        _drive: Option<&crate::verification_file::VerificationFileDriveRef>,
+        _hostname: String,
+    ) -> DeployServiceResult<crate::verification_file::VerificationFileRecord> {
+        Err(DeployServiceError::Internal(
+            "bound verification publication is not implemented".into(),
+        ))
+    }
+
     /// Resolves an exact publication host using the caller's zone and ownership.
     /// An explicit hostnameId wins; otherwise the hostname is normalized, existing
     /// names reuse their id, and an unregistered exact DNS owner uses its optional

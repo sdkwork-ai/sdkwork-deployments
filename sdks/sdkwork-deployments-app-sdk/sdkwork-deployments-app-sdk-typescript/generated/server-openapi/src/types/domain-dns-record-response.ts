@@ -19,8 +19,9 @@ export interface DomainDnsRecordResponse {
   hostnameId?: string;
   /** When this TXT represents an issued verification-file content proof, its exact DNS owner. */
   txtRecordName?: string;
-  /** Local proof registry identifier, never a platform verification secret. */
+  /** Binding of the verification file to its local registry identifier; not a platform verification secret. */
   txtRecordValue?: string;
+  /** Expiry of the local TXT content challenge, when issued. */
   txtExpiresAt?: string;
   /** 快照读取自的服务商家族。 */
   dnsProvider: string;
