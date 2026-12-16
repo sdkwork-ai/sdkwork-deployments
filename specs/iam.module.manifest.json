@@ -2,24 +2,24 @@
   "schemaVersion": 1,
   "kind": "sdkwork.iam.module",
   "moduleId": "deployments",
-  "domain": "deployment",
+  "domain": "deploy",
   "owner": "sdkwork-deployments",
   "permissions": {
     "catalog": [
       {
         "code": "deploy.appCapabilities.approve",
         "description": "Decide a capability review, publishing the revision the reviewer read",
-        "group": "deployment.deployments_deploy_app_capabilities"
+        "group": "deploy.deployments_deploy_app_capabilities"
       },
       {
         "code": "deploy.appCapabilities.read",
         "description": "Read an application's capability document (working modes, scenes, models, market shelf, embeds)",
-        "group": "deployment.deployments_deploy_app_capabilities"
+        "group": "deploy.deployments_deploy_app_capabilities"
       },
       {
         "code": "deploy.appCapabilities.write",
         "description": "Replace an application's capability document and submit it for review",
-        "group": "deployment.deployments_deploy_app_capabilities"
+        "group": "deploy.deployments_deploy_app_capabilities"
       },
       {
         "code": "deploy.appDatabaseMigrations.read",
@@ -30,7 +30,7 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_app_database_migrations"
+        "group": "deploy.deployments_deploy_app_database_migrations"
       },
       {
         "code": "deploy.appDatabaseMigrations.write",
@@ -41,7 +41,7 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_app_database_migrations"
+        "group": "deploy.deployments_deploy_app_database_migrations"
       },
       {
         "code": "deploy.appDatabaseProfiles.read",
@@ -52,7 +52,7 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_app_database_profiles"
+        "group": "deploy.deployments_deploy_app_database_profiles"
       },
       {
         "code": "deploy.appDatabaseProfiles.write",
@@ -63,7 +63,7 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_app_database_profiles"
+        "group": "deploy.deployments_deploy_app_database_profiles"
       },
       {
         "code": "deploy.cdnDomains.read",
@@ -74,7 +74,7 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_cdn_domains"
+        "group": "deploy.deployments_deploy_cdn_domains"
       },
       {
         "code": "deploy.cdnDomains.write",
@@ -85,7 +85,7 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_cdn_domains"
+        "group": "deploy.deployments_deploy_cdn_domains"
       },
       {
         "code": "deploy.storageSnapshots.read",
@@ -96,7 +96,7 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_storage_snapshots"
+        "group": "deploy.deployments_deploy_storage_snapshots"
       },
       {
         "code": "deploy.appEnvironmentPromotions.read",
@@ -107,7 +107,7 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_app_environment_promotions"
+        "group": "deploy.deployments_deploy_app_environment_promotions"
       },
       {
         "code": "deploy.appEnvironmentPromotions.write",
@@ -118,7 +118,7 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_app_environment_promotions"
+        "group": "deploy.deployments_deploy_app_environment_promotions"
       },
       {
         "code": "deploy.appEnvironments.read",
@@ -129,7 +129,7 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_app_environments"
+        "group": "deploy.deployments_deploy_app_environments"
       },
       {
         "code": "deploy.appEnvironments.write",
@@ -140,12 +140,12 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_app_environments"
+        "group": "deploy.deployments_deploy_app_environments"
       },
       {
         "code": "deploy.apps.read",
         "description": "Read application lifecycle and availability state",
-        "group": "deployment.deployments_deploy_apps"
+        "group": "deploy.deployments_deploy_apps"
       },
       {
         "code": "deploy.apps.write",
@@ -156,12 +156,12 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_apps"
+        "group": "deploy.deployments_deploy_apps"
       },
       {
         "code": "deploy.artifacts.read",
         "description": "Read deployment package artifacts",
-        "group": "deployment.deployments_deploy_artifacts"
+        "group": "deploy.deployments_deploy_artifacts"
       },
       {
         "code": "deploy.artifacts.write",
@@ -172,12 +172,12 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_artifacts"
+        "group": "deploy.deployments_deploy_artifacts"
       },
       {
         "code": "deploy.auditLogs.read",
         "description": "Read publishing operator audit evidence",
-        "group": "deployment.deployments_deploy_audit_logs"
+        "group": "deploy.deployments_deploy_audit_logs"
       },
       {
         "code": "deploy.builds.read",
@@ -188,7 +188,7 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_builds"
+        "group": "deploy.deployments_deploy_builds"
       },
       {
         "code": "deploy.builds.write",
@@ -199,7 +199,7 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_builds"
+        "group": "deploy.deployments_deploy_builds"
       },
       {
         "code": "deploy.buildTemplates.read",
@@ -210,7 +210,7 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_build_templates"
+        "group": "deploy.deployments_deploy_build_templates"
       },
       {
         "code": "deploy.buildTemplates.write",
@@ -221,7 +221,7 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_build_templates"
+        "group": "deploy.deployments_deploy_build_templates"
       },
       {
         "code": "deploy.certificates.read",
@@ -232,7 +232,7 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_certificates"
+        "group": "deploy.deployments_deploy_certificates"
       },
       {
         "code": "deploy.certificates.write",
@@ -243,7 +243,7 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_certificates"
+        "group": "deploy.deployments_deploy_certificates"
       },
       {
         "code": "deploy.channelDirectUploadPlans.write",
@@ -254,7 +254,7 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_channel_direct_upload_plans"
+        "group": "deploy.deployments_deploy_channel_direct_upload_plans"
       },
       {
         "code": "deploy.channelReleases.read",
@@ -265,7 +265,7 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_channel_releases"
+        "group": "deploy.deployments_deploy_channel_releases"
       },
       {
         "code": "deploy.channelReleases.write",
@@ -276,7 +276,7 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_channel_releases"
+        "group": "deploy.deployments_deploy_channel_releases"
       },
       {
         "code": "deploy.channels.read",
@@ -287,7 +287,7 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_channels"
+        "group": "deploy.deployments_deploy_channels"
       },
       {
         "code": "deploy.channels.write",
@@ -298,7 +298,7 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_channels"
+        "group": "deploy.deployments_deploy_channels"
       },
       {
         "code": "deploy.cloudAccounts.read",
@@ -309,7 +309,7 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_cloud_accounts"
+        "group": "deploy.deployments_deploy_cloud_accounts"
       },
       {
         "code": "deploy.cloudAccounts.write",
@@ -320,12 +320,12 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_cloud_accounts"
+        "group": "deploy.deployments_deploy_cloud_accounts"
       },
       {
         "code": "deploy.clusters.read",
         "description": "Read node cluster inventory",
-        "group": "deployment.deployments_deploy_clusters"
+        "group": "deploy.deployments_deploy_clusters"
       },
       {
         "code": "deploy.clusters.write",
@@ -336,7 +336,7 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_clusters"
+        "group": "deploy.deployments_deploy_clusters"
       },
       {
         "code": "deploy.configs.read",
@@ -347,7 +347,7 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_configs"
+        "group": "deploy.deployments_deploy_configs"
       },
       {
         "code": "deploy.configs.write",
@@ -358,12 +358,12 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_configs"
+        "group": "deploy.deployments_deploy_configs"
       },
       {
         "code": "deploy.deployments.read",
         "description": "Read rollout history and deployment state",
-        "group": "deployment.deployments_deploy_deployments"
+        "group": "deploy.deployments_deploy_deployments"
       },
       {
         "code": "deploy.deployments.write",
@@ -374,7 +374,7 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_deployments"
+        "group": "deploy.deployments_deploy_deployments"
       },
       {
         "code": "deploy.domainZones.read",
@@ -385,7 +385,7 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_domain_zones"
+        "group": "deploy.deployments_deploy_domain_zones"
       },
       {
         "code": "deploy.domainZones.write",
@@ -396,12 +396,34 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_domain_zones"
+        "group": "deploy.deployments_deploy_domain_zones"
+      },
+      {
+        "code": "deploy.downloads.read",
+        "description": "read deploy.downloads",
+        "name": "deploy.downloads.read",
+        "resource": "deploy.downloads",
+        "action": "read",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null,
+        "group": "deploy.deployments_deploy_downloads"
+      },
+      {
+        "code": "deploy.downloads.write",
+        "description": "write deploy.downloads",
+        "name": "deploy.downloads.write",
+        "resource": "deploy.downloads",
+        "action": "write",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementCode": null,
+        "group": "deploy.deployments_deploy_downloads"
       },
       {
         "code": "deploy.healthChecks.read",
         "description": "Read health check policy and status",
-        "group": "deployment.deployments_deploy_health_checks"
+        "group": "deploy.deployments_deploy_health_checks"
       },
       {
         "code": "deploy.marketplaceScaffolds.read",
@@ -412,12 +434,12 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_marketplace_scaffolds"
+        "group": "deploy.deployments_deploy_marketplace_scaffolds"
       },
       {
         "code": "deploy.nginx.write",
         "description": "Write Nginx publishing gateway configuration",
-        "group": "deployment.deployments_deploy_nginx"
+        "group": "deploy.deployments_deploy_nginx"
       },
       {
         "code": "deploy.packages.read",
@@ -428,7 +450,7 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_packages"
+        "group": "deploy.deployments_deploy_packages"
       },
       {
         "code": "deploy.packages.write",
@@ -439,7 +461,7 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_packages"
+        "group": "deploy.deployments_deploy_packages"
       },
       {
         "code": "deploy.platformTargets.read",
@@ -450,7 +472,7 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_platform_targets"
+        "group": "deploy.deployments_deploy_platform_targets"
       },
       {
         "code": "deploy.platformTargets.write",
@@ -461,12 +483,12 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_platform_targets"
+        "group": "deploy.deployments_deploy_platform_targets"
       },
       {
         "code": "deploy.releases.read",
         "description": "Read immutable release versions",
-        "group": "deployment.deployments_deploy_releases"
+        "group": "deploy.deployments_deploy_releases"
       },
       {
         "code": "deploy.releases.write",
@@ -477,7 +499,7 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_releases"
+        "group": "deploy.deployments_deploy_releases"
       },
       {
         "code": "deploy.runtime.read",
@@ -488,7 +510,7 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_runtime"
+        "group": "deploy.deployments_deploy_runtime"
       },
       {
         "code": "deploy.runtime.write",
@@ -499,7 +521,7 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_runtime"
+        "group": "deploy.deployments_deploy_runtime"
       },
       {
         "code": "deploy.scaffoldCategories.read",
@@ -510,7 +532,7 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_scaffold_categories"
+        "group": "deploy.deployments_deploy_scaffold_categories"
       },
       {
         "code": "deploy.scaffoldCategories.write",
@@ -521,7 +543,7 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_scaffold_categories"
+        "group": "deploy.deployments_deploy_scaffold_categories"
       },
       {
         "code": "deploy.scaffolds.read",
@@ -532,7 +554,7 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_scaffolds"
+        "group": "deploy.deployments_deploy_scaffolds"
       },
       {
         "code": "deploy.scaffolds.write",
@@ -543,12 +565,12 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_scaffolds"
+        "group": "deploy.deployments_deploy_scaffolds"
       },
       {
         "code": "deploy.servers.read",
         "description": "Read host node inventory",
-        "group": "deployment.deployments_deploy_servers"
+        "group": "deploy.deployments_deploy_servers"
       },
       {
         "code": "deploy.servers.write",
@@ -559,7 +581,7 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_servers"
+        "group": "deploy.deployments_deploy_servers"
       },
       {
         "code": "deploy.signingIdentities.read",
@@ -570,7 +592,7 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_signing_identities"
+        "group": "deploy.deployments_deploy_signing_identities"
       },
       {
         "code": "deploy.signingIdentities.write",
@@ -581,7 +603,7 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_signing_identities"
+        "group": "deploy.deployments_deploy_signing_identities"
       },
       {
         "code": "deploy.sourceRepositories.read",
@@ -592,7 +614,7 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_source_repositories"
+        "group": "deploy.deployments_deploy_source_repositories"
       },
       {
         "code": "deploy.sourceRepositories.write",
@@ -603,7 +625,7 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_source_repositories"
+        "group": "deploy.deployments_deploy_source_repositories"
       },
       {
         "code": "deploy.updateTargets.read",
@@ -614,7 +636,7 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_update_targets"
+        "group": "deploy.deployments_deploy_update_targets"
       },
       {
         "code": "deploy.updateTargets.write",
@@ -625,7 +647,7 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_update_targets"
+        "group": "deploy.deployments_deploy_update_targets"
       },
       {
         "code": "deploy.uploadSessions.read",
@@ -636,7 +658,7 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_upload_sessions"
+        "group": "deploy.deployments_deploy_upload_sessions"
       },
       {
         "code": "deploy.uploadSessions.write",
@@ -647,7 +669,7 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_upload_sessions"
+        "group": "deploy.deployments_deploy_upload_sessions"
       },
       {
         "code": "deploy.usageEvents.read",
@@ -658,7 +680,7 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_usage_events"
+        "group": "deploy.deployments_deploy_usage_events"
       },
       {
         "code": "deploy.vm.dispatch",
@@ -669,7 +691,7 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_vm"
+        "group": "deploy.deployments_deploy_vm"
       },
       {
         "code": "deploy.vm.observe",
@@ -680,12 +702,12 @@
         "status": "active",
         "since": "1.1.0",
         "replacementCode": null,
-        "group": "deployment.deployments_deploy_vm"
+        "group": "deploy.deployments_deploy_vm"
       }
     ],
     "groups": [
       {
-        "code": "deployment.deployments_deploy_app_capabilities",
+        "code": "deploy.deployments_deploy_app_capabilities",
         "name": "Deploy AppCapabilities",
         "description": "Permission bundle owned by deployments for deploy.appCapabilities",
         "kind": "feature",
@@ -694,7 +716,7 @@
         "replacementGroup": null
       },
       {
-        "code": "deployment.deployments_deploy_app_database_migrations",
+        "code": "deploy.deployments_deploy_app_database_migrations",
         "name": "Deploy AppDatabaseMigrations",
         "description": "Permission bundle owned by deployments for deploy.appDatabaseMigrations",
         "kind": "feature",
@@ -703,7 +725,7 @@
         "replacementGroup": null
       },
       {
-        "code": "deployment.deployments_deploy_app_database_profiles",
+        "code": "deploy.deployments_deploy_app_database_profiles",
         "name": "Deploy AppDatabaseProfiles",
         "description": "Permission bundle owned by deployments for deploy.appDatabaseProfiles",
         "kind": "feature",
@@ -712,7 +734,7 @@
         "replacementGroup": null
       },
       {
-        "code": "deployment.deployments_deploy_app_environment_promotions",
+        "code": "deploy.deployments_deploy_app_environment_promotions",
         "name": "Deploy AppEnvironmentPromotions",
         "description": "Permission bundle owned by deployments for deploy.appEnvironmentPromotions",
         "kind": "feature",
@@ -721,7 +743,7 @@
         "replacementGroup": null
       },
       {
-        "code": "deployment.deployments_deploy_app_environments",
+        "code": "deploy.deployments_deploy_app_environments",
         "name": "Deploy AppEnvironments",
         "description": "Permission bundle owned by deployments for deploy.appEnvironments",
         "kind": "feature",
@@ -730,7 +752,7 @@
         "replacementGroup": null
       },
       {
-        "code": "deployment.deployments_deploy_apps",
+        "code": "deploy.deployments_deploy_apps",
         "name": "Deploy Apps",
         "description": "Permission bundle owned by deployments for deploy.apps",
         "kind": "feature",
@@ -739,7 +761,7 @@
         "replacementGroup": null
       },
       {
-        "code": "deployment.deployments_deploy_artifacts",
+        "code": "deploy.deployments_deploy_artifacts",
         "name": "Deploy Artifacts",
         "description": "Permission bundle owned by deployments for deploy.artifacts",
         "kind": "feature",
@@ -748,7 +770,7 @@
         "replacementGroup": null
       },
       {
-        "code": "deployment.deployments_deploy_audit_logs",
+        "code": "deploy.deployments_deploy_audit_logs",
         "name": "Deploy AuditLogs",
         "description": "Permission bundle owned by deployments for deploy.auditLogs",
         "kind": "feature",
@@ -757,7 +779,7 @@
         "replacementGroup": null
       },
       {
-        "code": "deployment.deployments_deploy_build_templates",
+        "code": "deploy.deployments_deploy_build_templates",
         "name": "Deploy BuildTemplates",
         "description": "Permission bundle owned by deployments for deploy.buildTemplates",
         "kind": "feature",
@@ -766,7 +788,7 @@
         "replacementGroup": null
       },
       {
-        "code": "deployment.deployments_deploy_builds",
+        "code": "deploy.deployments_deploy_builds",
         "name": "Deploy Builds",
         "description": "Permission bundle owned by deployments for deploy.builds",
         "kind": "feature",
@@ -775,7 +797,7 @@
         "replacementGroup": null
       },
       {
-        "code": "deployment.deployments_deploy_cdn_domains",
+        "code": "deploy.deployments_deploy_cdn_domains",
         "name": "Deploy CdnDomains",
         "description": "Permission bundle owned by deployments for deploy.cdnDomains",
         "kind": "feature",
@@ -784,7 +806,7 @@
         "replacementGroup": null
       },
       {
-        "code": "deployment.deployments_deploy_certificates",
+        "code": "deploy.deployments_deploy_certificates",
         "name": "Deploy Certificates",
         "description": "Permission bundle owned by deployments for deploy.certificates",
         "kind": "feature",
@@ -793,7 +815,7 @@
         "replacementGroup": null
       },
       {
-        "code": "deployment.deployments_deploy_channel_direct_upload_plans",
+        "code": "deploy.deployments_deploy_channel_direct_upload_plans",
         "name": "Deploy ChannelDirectUploadPlans",
         "description": "Permission bundle owned by deployments for deploy.channelDirectUploadPlans",
         "kind": "feature",
@@ -802,7 +824,7 @@
         "replacementGroup": null
       },
       {
-        "code": "deployment.deployments_deploy_channel_releases",
+        "code": "deploy.deployments_deploy_channel_releases",
         "name": "Deploy ChannelReleases",
         "description": "Permission bundle owned by deployments for deploy.channelReleases",
         "kind": "feature",
@@ -811,7 +833,7 @@
         "replacementGroup": null
       },
       {
-        "code": "deployment.deployments_deploy_channels",
+        "code": "deploy.deployments_deploy_channels",
         "name": "Deploy Channels",
         "description": "Permission bundle owned by deployments for deploy.channels",
         "kind": "feature",
@@ -820,7 +842,7 @@
         "replacementGroup": null
       },
       {
-        "code": "deployment.deployments_deploy_cloud_accounts",
+        "code": "deploy.deployments_deploy_cloud_accounts",
         "name": "Deploy CloudAccounts",
         "description": "Permission bundle owned by deployments for deploy.cloudAccounts",
         "kind": "feature",
@@ -829,7 +851,7 @@
         "replacementGroup": null
       },
       {
-        "code": "deployment.deployments_deploy_clusters",
+        "code": "deploy.deployments_deploy_clusters",
         "name": "Deploy Clusters",
         "description": "Permission bundle owned by deployments for deploy.clusters",
         "kind": "feature",
@@ -838,7 +860,7 @@
         "replacementGroup": null
       },
       {
-        "code": "deployment.deployments_deploy_configs",
+        "code": "deploy.deployments_deploy_configs",
         "name": "Deploy Configs",
         "description": "Permission bundle owned by deployments for deploy.configs",
         "kind": "feature",
@@ -847,7 +869,7 @@
         "replacementGroup": null
       },
       {
-        "code": "deployment.deployments_deploy_deployments",
+        "code": "deploy.deployments_deploy_deployments",
         "name": "Deploy Deployments",
         "description": "Permission bundle owned by deployments for deploy.deployments",
         "kind": "feature",
@@ -856,7 +878,7 @@
         "replacementGroup": null
       },
       {
-        "code": "deployment.deployments_deploy_domain_zones",
+        "code": "deploy.deployments_deploy_domain_zones",
         "name": "Deploy DomainZones",
         "description": "Permission bundle owned by deployments for deploy.domainZones",
         "kind": "feature",
@@ -865,7 +887,16 @@
         "replacementGroup": null
       },
       {
-        "code": "deployment.deployments_deploy_health_checks",
+        "code": "deploy.deployments_deploy_downloads",
+        "name": "Deploy Downloads",
+        "description": "Permission bundle owned by deployments for deploy.downloads",
+        "kind": "feature",
+        "status": "active",
+        "since": "1.1.0",
+        "replacementGroup": null
+      },
+      {
+        "code": "deploy.deployments_deploy_health_checks",
         "name": "Deploy HealthChecks",
         "description": "Permission bundle owned by deployments for deploy.healthChecks",
         "kind": "feature",
@@ -874,7 +905,7 @@
         "replacementGroup": null
       },
       {
-        "code": "deployment.deployments_deploy_marketplace_scaffolds",
+        "code": "deploy.deployments_deploy_marketplace_scaffolds",
         "name": "Deploy MarketplaceScaffolds",
         "description": "Permission bundle owned by deployments for deploy.marketplaceScaffolds",
         "kind": "feature",
@@ -883,7 +914,7 @@
         "replacementGroup": null
       },
       {
-        "code": "deployment.deployments_deploy_nginx",
+        "code": "deploy.deployments_deploy_nginx",
         "name": "Deploy Nginx",
         "description": "Permission bundle owned by deployments for deploy.nginx",
         "kind": "feature",
@@ -892,7 +923,7 @@
         "replacementGroup": null
       },
       {
-        "code": "deployment.deployments_deploy_packages",
+        "code": "deploy.deployments_deploy_packages",
         "name": "Deploy Packages",
         "description": "Permission bundle owned by deployments for deploy.packages",
         "kind": "feature",
@@ -901,7 +932,7 @@
         "replacementGroup": null
       },
       {
-        "code": "deployment.deployments_deploy_platform_targets",
+        "code": "deploy.deployments_deploy_platform_targets",
         "name": "Deploy PlatformTargets",
         "description": "Permission bundle owned by deployments for deploy.platformTargets",
         "kind": "feature",
@@ -910,7 +941,7 @@
         "replacementGroup": null
       },
       {
-        "code": "deployment.deployments_deploy_releases",
+        "code": "deploy.deployments_deploy_releases",
         "name": "Deploy Releases",
         "description": "Permission bundle owned by deployments for deploy.releases",
         "kind": "feature",
@@ -919,7 +950,7 @@
         "replacementGroup": null
       },
       {
-        "code": "deployment.deployments_deploy_runtime",
+        "code": "deploy.deployments_deploy_runtime",
         "name": "Deploy Runtime",
         "description": "Permission bundle owned by deployments for deploy.runtime",
         "kind": "feature",
@@ -928,7 +959,7 @@
         "replacementGroup": null
       },
       {
-        "code": "deployment.deployments_deploy_scaffold_categories",
+        "code": "deploy.deployments_deploy_scaffold_categories",
         "name": "Deploy ScaffoldCategories",
         "description": "Permission bundle owned by deployments for deploy.scaffoldCategories",
         "kind": "feature",
@@ -937,7 +968,7 @@
         "replacementGroup": null
       },
       {
-        "code": "deployment.deployments_deploy_scaffolds",
+        "code": "deploy.deployments_deploy_scaffolds",
         "name": "Deploy Scaffolds",
         "description": "Permission bundle owned by deployments for deploy.scaffolds",
         "kind": "feature",
@@ -946,7 +977,7 @@
         "replacementGroup": null
       },
       {
-        "code": "deployment.deployments_deploy_servers",
+        "code": "deploy.deployments_deploy_servers",
         "name": "Deploy Servers",
         "description": "Permission bundle owned by deployments for deploy.servers",
         "kind": "feature",
@@ -955,7 +986,7 @@
         "replacementGroup": null
       },
       {
-        "code": "deployment.deployments_deploy_signing_identities",
+        "code": "deploy.deployments_deploy_signing_identities",
         "name": "Deploy SigningIdentities",
         "description": "Permission bundle owned by deployments for deploy.signingIdentities",
         "kind": "feature",
@@ -964,7 +995,7 @@
         "replacementGroup": null
       },
       {
-        "code": "deployment.deployments_deploy_source_repositories",
+        "code": "deploy.deployments_deploy_source_repositories",
         "name": "Deploy SourceRepositories",
         "description": "Permission bundle owned by deployments for deploy.sourceRepositories",
         "kind": "feature",
@@ -973,7 +1004,7 @@
         "replacementGroup": null
       },
       {
-        "code": "deployment.deployments_deploy_storage_snapshots",
+        "code": "deploy.deployments_deploy_storage_snapshots",
         "name": "Deploy StorageSnapshots",
         "description": "Permission bundle owned by deployments for deploy.storageSnapshots",
         "kind": "feature",
@@ -982,7 +1013,7 @@
         "replacementGroup": null
       },
       {
-        "code": "deployment.deployments_deploy_update_targets",
+        "code": "deploy.deployments_deploy_update_targets",
         "name": "Deploy UpdateTargets",
         "description": "Permission bundle owned by deployments for deploy.updateTargets",
         "kind": "feature",
@@ -991,7 +1022,7 @@
         "replacementGroup": null
       },
       {
-        "code": "deployment.deployments_deploy_upload_sessions",
+        "code": "deploy.deployments_deploy_upload_sessions",
         "name": "Deploy UploadSessions",
         "description": "Permission bundle owned by deployments for deploy.uploadSessions",
         "kind": "feature",
@@ -1000,7 +1031,7 @@
         "replacementGroup": null
       },
       {
-        "code": "deployment.deployments_deploy_usage_events",
+        "code": "deploy.deployments_deploy_usage_events",
         "name": "Deploy UsageEvents",
         "description": "Permission bundle owned by deployments for deploy.usageEvents",
         "kind": "feature",
@@ -1009,7 +1040,7 @@
         "replacementGroup": null
       },
       {
-        "code": "deployment.deployments_deploy_vm",
+        "code": "deploy.deployments_deploy_vm",
         "name": "Deploy Vm",
         "description": "Permission bundle owned by deployments for deploy.vm",
         "kind": "feature",
