@@ -11785,6 +11785,8 @@ components:
       - matched
       - checkedAt
       properties:
+        hostScopeTxt:
+          $ref: '#/components/schemas/DomainVerificationHostScopeTxt'
         hostnameId:
           type: string
           format: uuid
@@ -11824,6 +11826,19 @@ components:
         checkedAt:
           type: string
           description: 自检时间
+    DomainVerificationHostScopeTxt:
+      type: object
+      additionalProperties: false
+      required:
+      - recordName
+      - recordValue
+      properties:
+        recordName:
+          type: string
+          description: Expected host-scoped TXT owner reported by self-check. This value does not publish a record.
+        recordValue:
+          type: string
+          description: Expected TXT value reported by self-check. This value does not publish a record.
     DomainZoneResponse:
       type: object
       additionalProperties: false

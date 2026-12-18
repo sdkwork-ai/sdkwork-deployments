@@ -1,4 +1,7 @@
+import type { DomainVerificationHostScopeTxt } from './domain-verification-host-scope-txt';
+
 export interface DomainVerificationFileCheckResponse {
+  hostScopeTxt?: DomainVerificationHostScopeTxt;
   /** Registered exact hostname id bound to this file, when applicable. */
   hostnameId?: string;
   /** Host where the matching response was observed. */

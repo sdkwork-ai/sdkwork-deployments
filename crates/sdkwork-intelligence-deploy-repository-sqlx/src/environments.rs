@@ -80,7 +80,7 @@ impl DeployRepository {
              JOIN deploy_app a ON a.id = e.app_id
              LEFT JOIN deploy_release r ON r.id = e.current_release_id
              WHERE e.tenant_id = $1 AND e.app_id = $2 AND e.deleted_at IS NULL
-             ORDER BY e.created_at ASC, e.id ASC LIMIT $3 OFFSET $4",
+             ORDER BY e.created_at DESC, e.id DESC LIMIT $3 OFFSET $4",
         )
         .bind(tenant_id)
         .bind(app_internal_id)

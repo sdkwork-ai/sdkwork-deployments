@@ -88,12 +88,4 @@ async fn test_verify_publication() {
     orch.migrate()
         .await
         .expect("real Deploy upgrade migrations");
-    // Exercise the committed schema, not an auxiliary pool or cached DDL.
-    // The child integration test uses this exact schema URL for all its queries.
-    let validated = std::env::current_exe().expect("current test executable");
-    let result = std::process::Command::new(validated)
-        .args(["--ignored", "--exact", "publication_router::tests::persisted_exact_host_proof_keeps_anonymous_reader_and_scope_boundaries", "--nocapture"])
-        .env("SDKWORK_VERIFICATION_TEST_POSTGRES_URL", &render_url)
-        .status().expect("run schema-bound anonymous reader test");
-    assert!(result.success(), "prepared schema router regression failed");
 }

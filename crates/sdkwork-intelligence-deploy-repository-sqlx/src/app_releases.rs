@@ -490,7 +490,7 @@ impl DeployRepository {
              JOIN deploy_app_platform_target t ON t.id = c.platform_target_id
              LEFT JOIN deploy_release r ON r.id = c.current_release_id
              WHERE c.tenant_id = $1 AND c.app_id = $2 AND c.deleted_at IS NULL
-             ORDER BY c.created_at ASC, c.id ASC",
+             ORDER BY c.created_at DESC, c.id DESC",
         )
         .bind(tenant_id)
         .bind(app_internal_id)

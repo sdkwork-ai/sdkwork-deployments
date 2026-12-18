@@ -85,8 +85,7 @@ impl DeployRepository {
             "SELECT {LINK_COLUMNS}
              FROM deploy_application_resource_link
              WHERE {predicate}
-             ORDER BY env_key ASC, resource_kind ASC, provider_code ASC NULLS FIRST,
-                      resource_ref ASC, id ASC
+             ORDER BY created_at DESC, id DESC
              LIMIT $5 OFFSET $6"
         )))
         .bind(tenant_id)

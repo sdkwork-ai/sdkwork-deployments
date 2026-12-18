@@ -85,7 +85,7 @@ impl DeployRepository {
              FROM deploy_app_database_profile p
              JOIN deploy_app a ON a.id = p.app_id
              WHERE p.tenant_id = $1 AND p.app_id = $2 AND p.deleted_at IS NULL
-             ORDER BY p.updated_at DESC, p.id DESC LIMIT $3 OFFSET $4",
+             ORDER BY p.created_at DESC, p.id DESC LIMIT $3 OFFSET $4",
         )
         .bind(tenant_id)
         .bind(app_internal_id)

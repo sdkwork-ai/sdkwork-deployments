@@ -631,7 +631,7 @@ impl DeployRepository {
             "SELECT {APP_SELECT}
              FROM deploy_app a
              WHERE {predicate}
-             ORDER BY a.tenant_id, a.created_at DESC, a.id DESC LIMIT $6 OFFSET $7"
+             ORDER BY a.created_at DESC, a.id DESC LIMIT $6 OFFSET $7"
         )))
         .bind(tenant_filter)
         .bind(ownership_scope)
@@ -1245,7 +1245,7 @@ impl DeployRepository {
              JOIN deploy_app a ON a.id = t.app_id
              LEFT JOIN deploy_build_recipe bt ON bt.id = t.build_template_id
              WHERE t.tenant_id = $1 AND t.app_id = $2 AND t.deleted_at IS NULL
-             ORDER BY t.created_at ASC, t.id ASC",
+             ORDER BY t.created_at DESC, t.id DESC",
         )
         .bind(tenant_id)
         .bind(app_internal_id)
@@ -1369,7 +1369,7 @@ impl DeployRepository {
              FROM deploy_source_repository r
              JOIN deploy_app a ON a.id = r.app_id
              WHERE r.tenant_id = $1 AND r.app_id = $2 AND r.deleted_at IS NULL
-             ORDER BY r.created_at ASC, r.id ASC",
+             ORDER BY r.created_at DESC, r.id DESC",
         )
         .bind(tenant_id)
         .bind(app_internal_id)

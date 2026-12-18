@@ -4881,6 +4881,7 @@ class CreateDomainVerificationFileRequest {
 }
 
 class DomainVerificationFileCheckResponse {
+  final DomainVerificationHostScopeTxt? hostScopeTxt;
   final String? hostnameId;
   final String? hostname;
   final String? fileName;
@@ -4895,6 +4896,7 @@ class DomainVerificationFileCheckResponse {
   final String checkedAt;
 
   DomainVerificationFileCheckResponse({
+    this.hostScopeTxt,
     this.hostnameId,
     this.hostname,
     this.fileName,
@@ -4911,6 +4913,10 @@ class DomainVerificationFileCheckResponse {
 
   factory DomainVerificationFileCheckResponse.fromJson(Map<String, dynamic> json) {
     return DomainVerificationFileCheckResponse(
+      hostScopeTxt: (() {
+        final map = _sdkworkAsMap(json['hostScopeTxt']);
+        return map == null ? null : DomainVerificationHostScopeTxt.fromJson(map);
+      })(),
       hostnameId: json['hostnameId']?.toString(),
       hostname: json['hostname']?.toString(),
       fileName: json['fileName']?.toString(),
@@ -4946,6 +4952,7 @@ class DomainVerificationFileCheckResponse {
 
   Map<String, dynamic> toJson() {
     return <String, dynamic>{
+      'hostScopeTxt': hostScopeTxt?.toJson(),
       'hostnameId': hostnameId,
       'hostname': hostname,
       'fileName': fileName,
@@ -4958,6 +4965,42 @@ class DomainVerificationFileCheckResponse {
       'scheme': scheme,
       'detail': detail,
       'checkedAt': checkedAt,
+    };
+  }
+}
+
+class DomainVerificationHostScopeTxt {
+  final String recordName;
+  final String recordValue;
+
+  DomainVerificationHostScopeTxt({
+    required this.recordName,
+    required this.recordValue
+  });
+
+  factory DomainVerificationHostScopeTxt.fromJson(Map<String, dynamic> json) {
+    return DomainVerificationHostScopeTxt(
+      recordName: (() {
+        final value = json['recordName']?.toString();
+        if (value == null) {
+          throw FormatException('DomainVerificationHostScopeTxt.recordName is required');
+        }
+        return value;
+      })(),
+      recordValue: (() {
+        final value = json['recordValue']?.toString();
+        if (value == null) {
+          throw FormatException('DomainVerificationHostScopeTxt.recordValue is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'recordName': recordName,
+      'recordValue': recordValue,
     };
   }
 }

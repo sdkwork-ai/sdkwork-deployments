@@ -81,6 +81,7 @@ export type { UpdateDomainZoneRequest } from './update-domain-zone-request';
 export type { DomainVerificationFileResponse } from './domain-verification-file-response';
 export type { CreateDomainVerificationFileRequest } from './create-domain-verification-file-request';
 export type { DomainVerificationFileCheckResponse } from './domain-verification-file-check-response';
+export type { DomainVerificationHostScopeTxt } from './domain-verification-host-scope-txt';
 export type { DomainZoneResponse } from './domain-zone-response';
 export type { CloudAccountResponse } from './cloud-account-response';
 export type { CreateCloudAccountRequest } from './create-cloud-account-request';

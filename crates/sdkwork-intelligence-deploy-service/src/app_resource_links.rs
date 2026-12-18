@@ -39,7 +39,7 @@ use sdkwork_deploy_contract::{
     UpsertAppResourceLinkRequest,
 };
 
-/// The account bindings of one application, in stable order.
+/// The account bindings of one application, newest first (`created_at DESC, id DESC`).
 #[derive(Clone, Debug)]
 pub struct ListAppResourceLinksCommand {
     pub tenant_id: i64,

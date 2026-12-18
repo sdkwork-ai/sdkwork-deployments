@@ -192,6 +192,206 @@ mod tests {
 
     #[tokio::test]
     #[ignore = "requires a domain fixture database prepared by test_verify_publication"]
+    async fn persisted_file_scope_follows_registration_and_host_deletion() {
+        use sdkwork_deploy_contract::{
+            CreateDomainHostnameRequest, CreateDomainZoneRequest, DeployServiceErrorKind,
+        };
+        use sdkwork_intelligence_deploy_service::{
+            VerificationFileProbePort, VerificationProbeOutcome,
+        };
+        struct MatchingBytes(std::sync::Mutex<Vec<String>>);
+        #[async_trait::async_trait]
+        impl VerificationFileProbePort for MatchingBytes {
+            async fn fetch_bytes(&self, url: &str) -> VerificationProbeOutcome {
+                self.0
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .push(url.to_owned());
+                VerificationProbeOutcome {
+                    status_code: Some(200),
+                    body: Some(b"probe-body".to_vec()),
+                    error: None,
+                }
+            }
+        }
+        let url = std::env::var("SDKWORK_VERIFICATION_TEST_POSTGRES_URL")
+            .expect("schema-scoped test database URL");
+        let pool = sqlx::PgPool::connect(&url).await.expect("schema pool");
+        let repository = Arc::new(DeployRepository::new(
+            pool.clone(),
+            SnowflakeIdGenerator::new(4).expect("ids"),
+            [11; 32],
+        ));
+        let probe = Arc::new(MatchingBytes(std::sync::Mutex::new(Vec::new())));
+        let service = DeployService::new(
+            repository.clone()
+                as Arc<dyn sdkwork_intelligence_deploy_service::DeployRepositoryPort>,
+            Arc::new(sdkwork_deploy_drive_port::MemoryDeployDrivePort),
+        )
+        .with_verification_file_probe(probe.clone());
+        let ctx = DeployAppRequestContext {
+            tenant_id: 171,
+            actor_id: Some(181),
+            permissions: vec![PERM_MANAGE_ALL_OWNERSHIP.into()],
+            ..Default::default()
+        };
+        let apex = format!(
+            "v{}.example",
+            sdkwork_database_id::uuid_v4().replace('-', "")
+        );
+        let zone = service
+            .create_domain_zone(
+                &ctx,
+                &CreateDomainZoneRequest {
+                    apex_hostname: apex.clone(),
+                    display_name: None,
+                    dns_provider: None,
+                    provider_zone_ref: None,
+                    provider_account_id: None,
+                },
+            )
+            .await
+            .expect("owned zone");
+        let www = format!("www.{apex}");
+        let file_name = "MP_verify_scope.txt";
+        let upload = |host: String| CreateDomainVerificationFileRequest {
+            platform: "WECHAT_OFFICIAL_ACCOUNT".into(),
+            file_name: file_name.into(),
+            content: "probe-body".into(),
+            hostname_id: None,
+            hostname: Some(host),
+        };
+        let original = service
+            .create_domain_zone_verification_file(&ctx, &zone.id, &upload(www.clone()))
+            .await
+            .expect("DNS-only file");
+        assert_eq!(
+            original.hostname_id, None,
+            "publication must not create a hostname"
+        );
+        assert_eq!(original.hostname, www);
+        assert_eq!(
+            service
+                .list_domain_hostnames(&ctx, &zone.id, 1, 32)
+                .await
+                .expect("host list")
+                .total,
+            1,
+            "only the apex"
+        );
+        let read_file = |host: String| Request::get(format!("/app/v3/api/domain_verification_files/{file_name}"))
+            .header("Host", host).body(Body::empty()).unwrap();
+        assert_eq!(router(repository.clone()).oneshot(read_file(www.clone())).await.expect("DNS-only before proof").status(),
+            StatusCode::NOT_FOUND, "an unproved DNS row must not expose its content anonymously");
+        assert_eq!(router(repository.clone()).oneshot(read_file(apex.clone())).await.expect("apex without proof").status(),
+            StatusCode::NOT_FOUND, "a proof uploaded for www must never fall back to the apex");
+        let txt_before: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM deploy_domain_dns_record d JOIN deploy_dns_zone z ON z.id = d.zone_id WHERE z.uuid = $1")
+            .bind(&zone.id).fetch_one(&pool).await.expect("TXT count");
+        let before = probe.0.lock().unwrap_or_else(|e| e.into_inner()).len();
+        let checked = service
+            .check_domain_zone_verification_file(&ctx, &zone.id, &original.id)
+            .await
+            .expect("DNS-only self-check");
+        assert!(checked.matched && checked.reachable);
+        assert_eq!(checked.hostname.as_deref(), Some(www.as_str()));
+        assert_eq!(checked.status_code, Some(200));
+        assert_eq!(checked.file_name, None);
+        assert_eq!(checked.txt_record_value, None);
+        let scope = checked
+            .host_scope_txt
+            .as_ref()
+            .expect("self-check reports a host-scoped TXT value without writing it");
+        assert_eq!(
+            scope.record_name,
+            format!("_sdkwork-domain-proof.{file_name}.{www}")
+        );
+        assert_eq!(
+            scope.record_value,
+            "sdkwork-verification=MP_verify_scope.txt"
+        );
+        assert!(probe.0.lock().unwrap_or_else(|e| e.into_inner())[before..]
+            .contains(&format!("https://{www}/{file_name}")));
+        let txt_after: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM deploy_domain_dns_record d JOIN deploy_dns_zone z ON z.id = d.zone_id WHERE z.uuid = $1")
+            .bind(&zone.id).fetch_one(&pool).await.expect("TXT count after probing");
+        assert_eq!(
+            txt_before, txt_after,
+            "probe is read-only; publication metadata is not a new DNS row"
+        );
+        let registered = service
+            .create_domain_hostname(
+                &ctx,
+                &zone.id,
+                &CreateDomainHostnameRequest {
+                    relative_name: "www".into(),
+                },
+            )
+            .await
+            .expect("register the exact existing DNS name");
+        assert_eq!(registered.hostname, www);
+        let promoted = service
+            .list_domain_zone_verification_files(&ctx, &zone.id)
+            .await
+            .expect("list after registration")
+            .items
+            .into_iter()
+            .find(|item| item.id == original.id)
+            .expect("file survives");
+        assert_eq!(promoted.hostname, www);
+        assert_eq!(
+            promoted.hostname_id.as_deref(),
+            Some(registered.id.as_str())
+        );
+        assert_eq!(
+            promoted.content, "probe-body",
+            "registering a hostname does not overwrite the file"
+        );
+        let anonymous = router(repository.clone()).oneshot(read_file(www.clone())).await.expect("registered host publication");
+        assert_eq!(anonymous.status(), StatusCode::OK, "registered exact host exposes only its own bytes");
+        assert_eq!(to_bytes(anonymous.into_body(), 32).await.expect("anonymous body").as_ref(), b"probe-body");
+        assert_eq!(router(repository.clone()).oneshot(read_file(apex.clone())).await.expect("apex remains isolated").status(),
+            StatusCode::NOT_FOUND);
+        let checked_after = service.check_domain_zone_verification_file(&ctx, &zone.id, &original.id).await
+            .expect("self-check uses the same registered publication host");
+        assert!(checked_after.matched);
+        assert_eq!(checked_after.hostname.as_deref(), Some(www.as_str()));
+        service
+            .delete_domain_hostname(&ctx, &zone.id, &registered.id)
+            .await
+            .expect("delete the exact host");
+        let stale = router(repository.clone()).oneshot(read_file(www.clone())).await.expect("anonymous response after delete");
+        assert_eq!(stale.status(), StatusCode::NOT_FOUND, "deleting the registered host retires publication");
+        let remaining = service
+            .list_domain_zone_verification_files(&ctx, &zone.id)
+            .await.expect("an inactive scope must not make the zone listing fail");
+        assert!(!remaining.items.iter().any(|item| item.id == original.id), "a retired binding is not shown as an active publication");
+        assert!(service
+            .list_domain_hostnames(&ctx, &zone.id, 1, 32)
+            .await
+            .expect("host list after deletion")
+            .items
+            .iter()
+            .all(|host| host.id != registered.id));
+        assert_eq!(router(repository.clone()).oneshot(read_file(www.clone())).await.expect("anonymous after delete still retired").status(),
+            StatusCode::NOT_FOUND);
+        assert_eq!(
+            service
+                .check_domain_zone_verification_file(&ctx, &zone.id, &original.id)
+                .await
+                .unwrap_err()
+                .kind(),
+            DeployServiceErrorKind::NotFound,
+            "self-check does not silently restore an unregistered host scope"
+        );
+        // The operator can still remove a hidden legacy record by its id.
+        service.delete_domain_zone_verification_file(&ctx, &zone.id, &original.id).await
+            .expect("retired proof can be explicitly deleted");
+        assert!(service.list_domain_zone_verification_files(&ctx, &zone.id).await
+            .expect("empty zone listing after explicit delete").items.is_empty());
+        pool.close().await;
+    }
+
+    #[tokio::test]
+    #[ignore = "requires a domain fixture database prepared by test_verify_publication"]
     async fn persisted_exact_host_proof_keeps_anonymous_reader_and_scope_boundaries() {
         let url = std::env::var("SDKWORK_VERIFICATION_TEST_POSTGRES_URL")
             .expect("run the migration fixture before the anonymous-reader assertion");
@@ -234,6 +434,19 @@ mod tests {
             .await
             .expect("DNS-only upload");
         assert_eq!(uploaded.hostname_id, None);
+        assert_eq!(uploaded.hostname, "www.api.example.com");
+        let listed = service
+            .list_domain_zone_verification_files(&context, &zone)
+            .await
+            .expect("operator can reload saved files");
+        assert_eq!(
+            listed
+                .items
+                .iter()
+                .find(|item| item.id == uploaded.id)
+                .map(|item| item.hostname.as_str()),
+            Some("www.api.example.com")
+        );
         let app = router(repository.clone());
         let read = |host: &'static str| {
             app.clone().oneshot(

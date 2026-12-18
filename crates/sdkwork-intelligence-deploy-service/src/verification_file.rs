@@ -263,32 +263,30 @@ impl crate::DeployService {
         owner: sdkwork_deploy_contract::OwnershipReach,
         zone_id: &str,
     ) -> DeployServiceResult<DomainVerificationFilePage> {
-        let apex = self
-            .repository
-            .retrieve_domain_zone(tenant_id, owner, zone_id)
-            .await?
-            .apex_hostname;
         let records = self
             .repository
             .list_dns_zone_verification_files(tenant_id, owner, zone_id)
             .await?;
-        let mut targets = std::collections::HashMap::new();
-        for record in &records {
-            let hostname = self
-                .repository
-                .retrieve_domain_verification_target(tenant_id, owner, zone_id, &record.id)
-                .await?
-                .map(|target| target.publication_hostname)
-                .unwrap_or_else(|| apex.clone());
-            targets.insert(record.id.clone(), hostname);
+        if records.is_empty() {
+            return Ok(DomainVerificationFilePage { items: Vec::new(), total: 0, page: 1, page_size: 1 });
         }
-        let items: Vec<DomainVerificationFileResponse> = records
-            .into_iter()
-            .map(|record| {
-                let hostname = targets.remove(&record.id).unwrap_or_else(|| apex.clone());
-                to_response(zone_id, hostname, record)
-            })
-            .collect();
+        // Skip a retired host's row, not the other files in this zone.
+        let mut items = Vec::with_capacity(records.len());
+        for record in records {
+            // Projection only: the target also enforces anonymous publication
+            // gates. A deleted hostname may still have recoverable bytes and
+            // must not make every sibling file unlistable, nor rebind to apex.
+            match self.repository.retrieve_domain_verification_target(tenant_id, owner, zone_id, &record.id).await {
+                Ok(Some(target)) => items.push(to_response(zone_id, target.publication_hostname, record)),
+                Ok(None) => {}
+                Err(error) if error.kind() == sdkwork_deploy_contract::DeployServiceErrorKind::NotFound => {
+                    // The host is no longer active. Do not turn its retained
+                    // TXT-derived bytes into an apex or DNS-only publication.
+                    continue;
+                }
+                Err(error) => return Err(error),
+            }
+        }
         let total = items.len() as i64;
         let page_size = items.len().max(1) as i32;
         Ok(DomainVerificationFilePage {
