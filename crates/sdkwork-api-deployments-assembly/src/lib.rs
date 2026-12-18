@@ -15,6 +15,10 @@ pub use bootstrap::{
     public_domain_verification_file_static_router, ApiAssembly, DomainCertificateBlocks,
 };
 
+// SDKWORK-ASSEMBLY-LIB-CUSTOM: gateway hosts mount the public domain
+// verification file router (exported in the bootstrap block above) ahead
+// of the API contribution.
+
 // SDKWORK-ASSEMBLY-LIB-CUSTOM: hosts that embed this assembly in one process
 // (an all-in-one gateway) have no certificate worker binary, so they start the
 // issuance loop through this entry point instead of a container.
