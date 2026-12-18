@@ -10,7 +10,9 @@ pub use bootstrap::{
     assemble_api_router, assemble_api_router_with_pool, assemble_business_routes,
     assemble_domain_certificate_blocks, assemble_same_origin_contribution_with_pool,
     ensure_database_lifecycle_from_env, migrate_database_from_env, web_module,
-    web_module_with_pool, ApiAssembly, DomainCertificateBlocks,
+    web_module_with_pool, public_domain_verification_file_live_router_with_pool,
+    public_domain_verification_file_router_with_pool,
+    public_domain_verification_file_static_router, ApiAssembly, DomainCertificateBlocks,
 };
 
 // SDKWORK-ASSEMBLY-LIB-CUSTOM: gateway hosts mount the public domain
