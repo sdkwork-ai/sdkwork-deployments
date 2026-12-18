@@ -16,8 +16,8 @@ pub use bootstrap::{
 };
 
 // SDKWORK-ASSEMBLY-LIB-CUSTOM: gateway hosts mount the public domain
-// verification file router ahead of the API contribution.
-pub use bootstrap::public_domain_verification_file_router_with_pool;
+// verification file router (exported in the bootstrap block above) ahead
+// of the API contribution.
 
 // SDKWORK-ASSEMBLY-LIB-CUSTOM: hosts that embed this assembly in one process
 // (an all-in-one gateway) have no certificate worker binary, so they start the
