@@ -2185,7 +2185,7 @@ impl DeployRepository {
             "WITH candidate AS (
                  SELECT a.id, a.status
                    FROM deploy_certificate_archive a
-                  WHERE a.status IN ('PENDING', 'STORING', 'FAILED')
+                  WHERE a.status IN ('PENDING', 'STORING')
                     AND (a.next_attempt_at IS NULL
                          OR a.next_attempt_at <= CAST($1 AS TIMESTAMPTZ))
                     AND ($2::VARCHAR(36) IS NULL

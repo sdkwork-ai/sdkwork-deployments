@@ -58,6 +58,18 @@ pub const CERTIFICATE_ARCHIVE_TIMEOUT: &str = "CERTIFICATE_ARCHIVE_TIMEOUT";
 /// The stable code recorded when archiving is switched off on this deployment.
 pub const CERTIFICATE_ARCHIVE_DISABLED: &str = "CERTIFICATE_ARCHIVE_DISABLED";
 
+/// The stable code recorded when a legacy archive row requests a bundle policy
+/// that cannot be served by the edge.
+pub const CERTIFICATE_ARCHIVE_POLICY_UNSUPPORTED: &str =
+    "CERTIFICATE_ARCHIVE_POLICY_UNSUPPORTED";
+
+/// The stable code recorded when an already-exhausted row is claimed once more.
+pub const CERTIFICATE_ARCHIVE_ATTEMPTS_EXHAUSTED: &str =
+    "CERTIFICATE_ARCHIVE_ATTEMPTS_EXHAUSTED";
+
+/// The database check constraint admits `attempt_count` in `0..=100`.
+const CERTIFICATE_ARCHIVE_DB_MAX_ATTEMPTS: i32 = 100;
+
 /// The `updatedBy` a state file carries when archiving wrote it.
 ///
 /// Distinguishes "the platform activated this version" from a human's toggle, so
@@ -69,6 +81,9 @@ pub const CERTIFICATE_STATE_UPDATED_BY_ARCHIVE: &str = "system:certificate-archi
 pub enum CertificateArchiveAttempt {
     /// No archive store is installed. The version's row was written `SKIPPED`.
     Disabled,
+    /// A legacy row requested a policy this build cannot produce; the row was
+    /// settled as `SKIPPED` and will not be claimed again.
+    Skipped,
     /// Nothing was due: another worker holds the row, or its backoff has not run.
     NotDue,
     /// The files and the manifest are in Drive.
@@ -85,7 +100,7 @@ pub enum CertificateArchiveAttempt {
 impl CertificateArchiveAttempt {
     /// Whether the pass did nothing and should stay out of the log.
     pub fn is_quiet(self) -> bool {
-        matches!(self, Self::NotDue | Self::Disabled)
+        matches!(self, Self::NotDue | Self::Disabled | Self::Skipped)
     }
 
     /// The status a version in this outcome reports afterwards.
@@ -94,7 +109,7 @@ impl CertificateArchiveAttempt {
     /// `NotDue` reports `PENDING` because a row nobody could claim is still queued.
     pub fn archive_status(self) -> CertificateArchiveStatus {
         match self {
-            Self::Disabled => CertificateArchiveStatus::Skipped,
+            Self::Disabled | Self::Skipped => CertificateArchiveStatus::Skipped,
             Self::NotDue | Self::Failed { .. } => CertificateArchiveStatus::Pending,
             Self::Archived => CertificateArchiveStatus::Archived,
             Self::Exhausted { .. } => CertificateArchiveStatus::Failed,
@@ -176,6 +191,28 @@ impl DeployService {
         };
         let tenant_id = claim.tenant_id;
         let version_uuid = claim.certificate_version_uuid.clone();
+        if ArchiveBundleKind::from_db(&claim.bundle_kind) != Some(ArchiveBundleKind::Full) {
+            tracing::warn!(
+                certificate = %claim.certificate_uuid,
+                certificate_version = %version_uuid,
+                bundle_kind = %claim.bundle_kind,
+                "certificate archive row skipped because its legacy bundle policy is unsupported"
+            );
+            self.repository
+                .skip_certificate_archive(
+                    tenant_id,
+                    &version_uuid,
+                    CERTIFICATE_ARCHIVE_POLICY_UNSUPPORTED,
+                )
+                .await?;
+            return Ok(Some(CertificateArchiveAttempt::Skipped));
+        }
+        if claim.attempt_count >= self.certificate_archive_retry.max_attempts {
+            let attempt = self
+                .record_archive_failure(&claim, CERTIFICATE_ARCHIVE_ATTEMPTS_EXHAUSTED)
+                .await?;
+            return Ok(Some(attempt));
+        }
         let outcome =
             tokio::time::timeout(attempt_timeout, self.upload_archive(store.as_ref(), &claim))
                 .await;
@@ -343,7 +380,7 @@ impl DeployService {
     ) -> DeployServiceResult<CertificateArchiveAttempt> {
         // `attempt_count` on the claim is the value before this attempt, so the
         // attempt that just failed is one more than that.
-        let attempts = claim.attempt_count.saturating_add(1);
+        let attempts = next_archive_attempt_count(claim.attempt_count);
         let decision = self.certificate_archive_retry.after_failure(attempts);
         let (status, next_attempt_at, attempt) = match decision {
             ArchiveRetryDecision::Retry { delay_seconds } => (
@@ -597,6 +634,12 @@ impl DeployService {
     }
 }
 
+fn next_archive_attempt_count(current: i32) -> i32 {
+    current
+        .saturating_add(1)
+        .min(CERTIFICATE_ARCHIVE_DB_MAX_ATTEMPTS)
+}
+
 /// The RFC 3339 instant `seconds` from now, in the rendering every stored timestamp
 /// here uses.
 fn rfc3339_after(seconds: i64) -> String {
@@ -662,6 +705,7 @@ mod tests {
     fn a_quiet_pass_is_the_two_states_that_changed_nothing() {
         assert!(CertificateArchiveAttempt::NotDue.is_quiet());
         assert!(CertificateArchiveAttempt::Disabled.is_quiet());
+        assert!(CertificateArchiveAttempt::Skipped.is_quiet());
         assert!(!CertificateArchiveAttempt::Archived.is_quiet());
         assert!(!CertificateArchiveAttempt::Failed {
             attempt_count: 1,
@@ -696,8 +740,21 @@ mod tests {
             CertificateArchiveStatus::Skipped
         );
         assert_eq!(
+            CertificateArchiveAttempt::Skipped.archive_status(),
+            CertificateArchiveStatus::Skipped
+        );
+        assert_eq!(
             CertificateArchiveAttempt::NotDue.archive_status(),
             CertificateArchiveStatus::Pending
         );
+    }
+
+    #[test]
+    fn failed_attempt_counts_never_cross_the_database_constraint() {
+        assert_eq!(next_archive_attempt_count(0), 1);
+        assert_eq!(next_archive_attempt_count(4), 5);
+        assert_eq!(next_archive_attempt_count(99), 100);
+        assert_eq!(next_archive_attempt_count(100), 100);
+        assert_eq!(next_archive_attempt_count(i32::MAX), 100);
     }
 }
