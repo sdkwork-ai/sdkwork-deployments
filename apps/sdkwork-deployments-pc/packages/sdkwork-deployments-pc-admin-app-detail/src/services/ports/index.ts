@@ -17,6 +17,8 @@
  * A member that is `undefined` means "not offered by this host": the page simply
  * does not render that control or that meter.
  */
+import type { ReactNode } from "react";
+
 import type { DeployApplicationDetailRecord } from "../../types/application-detail";
 import type {
   ApplicationUsageSnapshot,
@@ -85,4 +87,22 @@ export interface DeploymentApplicationDetailCapabilityPort {
   openKindCorrection?: (appId: string) => void;
   /** Source and remix. */
   openSource?: (appId: string) => void;
+}
+
+/**
+ * A host-supplied view on the detail page.
+ *
+ * The surface owns the tab chrome and its three deployment-domain views. A
+ * console that needs to show an additional domain (for example an IAM-owned SSO
+ * policy) contributes that view here, so it sits beside the built-in views
+ * instead of being stacked below the page. `value` must stay unique across the
+ * page and must not reuse the built-in `overview`, `usage`, or `release` views.
+ */
+export interface DeploymentApplicationDetailTab {
+  /** Stable tab value, unique within the detail page. */
+  value: string;
+  /** Localized tab label; the host supplies the copy for its own domain. */
+  label: ReactNode;
+  /** Tab body; rendered while the tab is selected. */
+  content: ReactNode;
 }

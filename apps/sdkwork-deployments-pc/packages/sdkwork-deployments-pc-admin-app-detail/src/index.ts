@@ -17,6 +17,7 @@ export type {
   DeploymentApplicationDetailDataSource,
   DeploymentApplicationDetailPermissionPort,
   DeploymentApplicationDetailReadQuery,
+  DeploymentApplicationDetailTab,
   DeploymentApplicationUsageRead,
 } from "./services/ports";
 

@@ -138,6 +138,11 @@
         "name": "DeploymentApplicationDetailCapabilityPort",
         "export": "src/index.ts",
         "purpose": "Open the console-owned commands instead of re-implementing a write."
+      },
+      {
+        "name": "DeploymentApplicationDetailTab",
+        "export": "src/index.ts",
+        "purpose": "Host-supplied views rendered as tabs beside the deployment-domain views."
       }
     ]
   },

@@ -8,6 +8,7 @@ import {
   DeploymentApplicationDetailPage,
   type DeploymentApplicationDetailCapabilityPort,
   type DeploymentApplicationDetailDataSource,
+  type DeploymentApplicationDetailTab,
   type DeployApplicationDetailRecord,
   type DeploymentApplicationUsageRead,
 } from "../src";
@@ -204,6 +205,7 @@ function createDataSource(
 
 function renderDetail(
   props: {
+    additionalTabs?: readonly DeploymentApplicationDetailTab[];
     capabilities?: DeploymentApplicationDetailCapabilityPort;
     dataSource?: DeploymentApplicationDetailDataSource;
     onBack?: () => void;
@@ -215,6 +217,7 @@ function renderDetail(
       <DeploymentApplicationDetailPage
         appId={APP_UUID}
         backTo="/applications"
+        {...(props.additionalTabs ? { additionalTabs: props.additionalTabs } : {})}
         {...(props.capabilities ? { capabilities: props.capabilities } : {})}
         dataSource={props.dataSource ?? createDataSource()}
         {...(props.onBack ? { onBack: props.onBack } : {})}
@@ -317,6 +320,28 @@ describe("deployment application detail surface", () => {
     expect(screen.getAllByText("skyline.example.com").length).toBeGreaterThan(0);
     // The release row prints the build number beside the version.
     expect(screen.getAllByText(/1\.4\.0/).length).toBeGreaterThan(0);
+  });
+
+  it("renders a host-supplied view as a tab beside the built-in views", async () => {
+    renderDetail({
+      additionalTabs: [
+        {
+          value: "sso",
+          label: "SSO 登录",
+          content: <div data-testid="host-tab-content">单点登录设置</div>,
+        },
+      ],
+    });
+
+    await screen.findAllByText("Skyline Analytics");
+    const hostTab = screen.getByRole("tab", { name: "SSO 登录" });
+    // The host view is part of the view selector, not a card under the page,
+    // and its body mounts only after the operator selects it.
+    expect(screen.queryByTestId("host-tab-content")).toBeNull();
+    await openView("SSO 登录");
+    expect(await screen.findByTestId("host-tab-content")).toBeTruthy();
+    expect(hostTab.getAttribute("data-application-view")).toBe("sso");
+    expect(screen.getByRole("tab", { name: "概览" }).getAttribute("aria-selected")).toBe("false");
   });
 
   it("opens host commands through the capability port, not a hard-wired route", async () => {

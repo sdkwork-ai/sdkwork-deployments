@@ -82,6 +82,7 @@ import type {
   DeploymentApplicationDetailCapabilityPort,
   DeploymentApplicationDetailDataSource,
   DeploymentApplicationDetailPermissionPort,
+  DeploymentApplicationDetailTab,
 } from "../services/ports";
 
 /**
@@ -89,8 +90,9 @@ import type {
  *
  * One deployment application is one resource, so the page reads like a resource
  * page and not like a report: a calm header that says what the application is,
- * three views that separate the questions an operator actually asks, and
- * nothing rendered twice.
+ * three built-in views that separate the questions an operator actually asks,
+ * and nothing rendered twice. A host may add views of its own through
+ * `additionalTabs`, which sit beside these views rather than below the page.
  *
  * 1. **overview** — the resource sheet (address, storage, packages), the
  *    observability band (requests, egress, API calls, trend), and the quiet fact
@@ -117,6 +119,7 @@ import type {
  * installation renders as "not connected" with its reason — never as a zero.
  */
 export function DeploymentApplicationDetailPage({
+  additionalTabs,
   appId,
   backTo = "",
   capabilities,
@@ -124,6 +127,8 @@ export function DeploymentApplicationDetailPage({
   onBack,
   permissions,
 }: {
+  /** Host-owned views that sit beside the three deployment-domain views. */
+  additionalTabs?: readonly DeploymentApplicationDetailTab[];
   /** Deploy application uuid (`AppResponse.id`) — never the decimal id. */
   appId: string;
   /** Value the copy-link action puts on the clipboard; the host supplies it. */
@@ -317,6 +322,15 @@ export function DeploymentApplicationDetailPage({
           <TabsTrigger data-application-view="release" value="release">
             {messages.tabs.release}
           </TabsTrigger>
+          {additionalTabs?.map((tab) => (
+            <TabsTrigger
+              data-application-view={tab.value}
+              key={tab.value}
+              value={tab.value}
+            >
+              {tab.label}
+            </TabsTrigger>
+          ))}
         </TabsList>
 
         <TabsContent className={TAB_CONTENT_CLASS} value="overview">
@@ -363,6 +377,12 @@ export function DeploymentApplicationDetailPage({
             <DeliveryHistorySection delivery={delivery} messages={messages} />
           </div>
         </TabsContent>
+
+        {additionalTabs?.map((tab) => (
+          <TabsContent className={TAB_CONTENT_CLASS} key={tab.value} value={tab.value}>
+            {tab.content}
+          </TabsContent>
+        ))}
       </Tabs>
     </div>
   );

@@ -8,8 +8,8 @@ releases, deployments).
 ## Page structure
 
 One deployment application is one resource, so the surface reads as a resource
-page and not as a report. It renders three views over one fact sheet and one
-usage read, so switching views never re-queries:
+page and not as a report. It renders three built-in views over one fact sheet
+and one usage read, so switching built-in views never re-queries:
 
 1. **overview** — the resource sheet (address, storage, packages), the
    observability band (requests, egress, API calls, trend), and the fact sheet;
@@ -19,7 +19,9 @@ usage read, so switching views never re-queries:
    release/deployment history.
 
 Host-owned commands live in the header's overflow menu; the header itself keeps
-only the back control, the identity block, refresh, and configuration.
+only the back control, the identity block, refresh, and configuration. A host
+that needs an additional view contributes it through `additionalTabs`; it sits
+beside the built-in views rather than below the page.
 
 Canonical SDKWork standards remain authoritative; this file only records what is
 specific to this capability.
@@ -60,6 +62,9 @@ fallback:
 - `DeploymentApplicationDetailCapabilityPort` — a command the host did not
   supply is not rendered, so exactly one implementation of each write exists in
   the product.
+- `DeploymentApplicationDetailTab` (`additionalTabs`) — host-supplied views
+  rendered as tabs beside the built-in views. Only the selected view's body
+  mounts, and a view the host does not supply is absent.
 
 ## Verification
 
