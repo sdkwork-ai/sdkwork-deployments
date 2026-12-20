@@ -216,6 +216,8 @@ pub const SCAFFOLD_VERSIONS: &str = "/app/v3/api/scaffolds/{scaffoldUuid}/versio
 // -- download catalog (public) -------------------------------------------------
 
 pub const DOWNLOAD_CATALOG: &str = "/app/v3/api/downloads/catalog/{catalogKey}";
+/// Portal download configuration document for one published catalog.
+pub const DOWNLOAD_CONFIG_DOCUMENT: &str = "/app/v3/api/downloads/config/{catalogKey}";
 pub const DOWNLOAD_CONFIG: &str = "/app/v3/api/downloads/config";
 pub const DOWNLOAD_FEED: &str =
     "/app/v3/api/downloads/feed/{productKey}/{platform}/{architecture}/{channelFile}";

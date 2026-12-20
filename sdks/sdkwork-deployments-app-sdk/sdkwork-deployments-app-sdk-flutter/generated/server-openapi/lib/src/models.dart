@@ -13560,6 +13560,226 @@ class DownloadActionDocument {
   }
 }
 
+class DownloadConfigDocument {
+  final int schemaVersion;
+  final DownloadConfigReleaseDocument release;
+  final List<DownloadConfigArtifactDocument> artifacts;
+
+  DownloadConfigDocument({
+    required this.schemaVersion,
+    required this.release,
+    required this.artifacts
+  });
+
+  factory DownloadConfigDocument.fromJson(Map<String, dynamic> json) {
+    return DownloadConfigDocument(
+      schemaVersion: (() {
+        final value = json['schemaVersion'];
+        if (value is! int) {
+          throw FormatException('DownloadConfigDocument.schemaVersion is required');
+        }
+        return value;
+      })(),
+      release: (() {
+        final map = _sdkworkAsMap(json['release']);
+        if (map == null) {
+          throw FormatException('DownloadConfigDocument.release is required');
+        }
+        return DownloadConfigReleaseDocument.fromJson(map);
+      })(),
+      artifacts: (() {
+        final list = _sdkworkAsList(json['artifacts']);
+        if (list == null) {
+          throw FormatException('DownloadConfigDocument.artifacts is required');
+        }
+        return list
+            .map((item) => (() {
+        final map = _sdkworkAsMap(item);
+        return map == null ? null : DownloadConfigArtifactDocument.fromJson(map);
+      })())
+            .whereType<DownloadConfigArtifactDocument>()
+            .toList();
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'schemaVersion': schemaVersion,
+      'release': release.toJson(),
+      'artifacts': artifacts.map((item) => item.toJson()).toList(),
+    };
+  }
+}
+
+class DownloadConfigReleaseDocument {
+  final String version;
+  final String channel;
+  final String releasedAt;
+  final String downloadBaseUrl;
+
+  DownloadConfigReleaseDocument({
+    required this.version,
+    required this.channel,
+    required this.releasedAt,
+    required this.downloadBaseUrl
+  });
+
+  factory DownloadConfigReleaseDocument.fromJson(Map<String, dynamic> json) {
+    return DownloadConfigReleaseDocument(
+      version: (() {
+        final value = json['version']?.toString();
+        if (value == null) {
+          throw FormatException('DownloadConfigReleaseDocument.version is required');
+        }
+        return value;
+      })(),
+      channel: (() {
+        final value = json['channel']?.toString();
+        if (value == null) {
+          throw FormatException('DownloadConfigReleaseDocument.channel is required');
+        }
+        return value;
+      })(),
+      releasedAt: (() {
+        final value = json['releasedAt']?.toString();
+        if (value == null) {
+          throw FormatException('DownloadConfigReleaseDocument.releasedAt is required');
+        }
+        return value;
+      })(),
+      downloadBaseUrl: (() {
+        final value = json['downloadBaseUrl']?.toString();
+        if (value == null) {
+          throw FormatException('DownloadConfigReleaseDocument.downloadBaseUrl is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'version': version,
+      'channel': channel,
+      'releasedAt': releasedAt,
+      'downloadBaseUrl': downloadBaseUrl,
+    };
+  }
+}
+
+class DownloadConfigArtifactDocument {
+  final String id;
+  final String os;
+  final String arch;
+  final String format;
+  final String pkgName;
+  final String sha256;
+  final String url;
+  final String deliveryType;
+  final String? deviceForm;
+  final String? installChannel;
+  final String? qrUrl;
+  final String? notes;
+
+  DownloadConfigArtifactDocument({
+    required this.id,
+    required this.os,
+    required this.arch,
+    required this.format,
+    required this.pkgName,
+    required this.sha256,
+    required this.url,
+    required this.deliveryType,
+    this.deviceForm,
+    this.installChannel,
+    this.qrUrl,
+    this.notes
+  });
+
+  factory DownloadConfigArtifactDocument.fromJson(Map<String, dynamic> json) {
+    return DownloadConfigArtifactDocument(
+      id: (() {
+        final value = json['id']?.toString();
+        if (value == null) {
+          throw FormatException('DownloadConfigArtifactDocument.id is required');
+        }
+        return value;
+      })(),
+      os: (() {
+        final value = json['os']?.toString();
+        if (value == null) {
+          throw FormatException('DownloadConfigArtifactDocument.os is required');
+        }
+        return value;
+      })(),
+      arch: (() {
+        final value = json['arch']?.toString();
+        if (value == null) {
+          throw FormatException('DownloadConfigArtifactDocument.arch is required');
+        }
+        return value;
+      })(),
+      format: (() {
+        final value = json['format']?.toString();
+        if (value == null) {
+          throw FormatException('DownloadConfigArtifactDocument.format is required');
+        }
+        return value;
+      })(),
+      pkgName: (() {
+        final value = json['pkgName']?.toString();
+        if (value == null) {
+          throw FormatException('DownloadConfigArtifactDocument.pkgName is required');
+        }
+        return value;
+      })(),
+      sha256: (() {
+        final value = json['sha256']?.toString();
+        if (value == null) {
+          throw FormatException('DownloadConfigArtifactDocument.sha256 is required');
+        }
+        return value;
+      })(),
+      url: (() {
+        final value = json['url']?.toString();
+        if (value == null) {
+          throw FormatException('DownloadConfigArtifactDocument.url is required');
+        }
+        return value;
+      })(),
+      deliveryType: (() {
+        final value = json['deliveryType']?.toString();
+        if (value == null) {
+          throw FormatException('DownloadConfigArtifactDocument.deliveryType is required');
+        }
+        return value;
+      })(),
+      deviceForm: json['deviceForm']?.toString(),
+      installChannel: json['installChannel']?.toString(),
+      qrUrl: json['qrUrl']?.toString(),
+      notes: json['notes']?.toString()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'id': id,
+      'os': os,
+      'arch': arch,
+      'format': format,
+      'pkgName': pkgName,
+      'sha256': sha256,
+      'url': url,
+      'deliveryType': deliveryType,
+      'deviceForm': deviceForm,
+      'installChannel': installChannel,
+      'qrUrl': qrUrl,
+      'notes': notes,
+    };
+  }
+}
+
 class DownloadUpdateConfigDocument {
   final String schemaVersion;
   final String catalogKey;
@@ -13779,6 +13999,888 @@ class DownloadUpdateSettingsDocument {
       'checkIntervalMinutes': checkIntervalMinutes,
       'rolloutPercentage': rolloutPercentage,
       'releaseNotesUrl': releaseNotesUrl,
+    };
+  }
+}
+
+class DownloadPublicationRequest {
+  final DownloadCatalogUpsertRequest catalog;
+  final String cardKey;
+  final DownloadCardUpsertRequest card;
+  final List<DownloadPublicationItem> items;
+
+  DownloadPublicationRequest({
+    required this.catalog,
+    required this.cardKey,
+    required this.card,
+    required this.items
+  });
+
+  factory DownloadPublicationRequest.fromJson(Map<String, dynamic> json) {
+    return DownloadPublicationRequest(
+      catalog: (() {
+        final map = _sdkworkAsMap(json['catalog']);
+        if (map == null) {
+          throw FormatException('DownloadPublicationRequest.catalog is required');
+        }
+        return DownloadCatalogUpsertRequest.fromJson(map);
+      })(),
+      cardKey: (() {
+        final value = json['cardKey']?.toString();
+        if (value == null) {
+          throw FormatException('DownloadPublicationRequest.cardKey is required');
+        }
+        return value;
+      })(),
+      card: (() {
+        final map = _sdkworkAsMap(json['card']);
+        if (map == null) {
+          throw FormatException('DownloadPublicationRequest.card is required');
+        }
+        return DownloadCardUpsertRequest.fromJson(map);
+      })(),
+      items: (() {
+        final list = _sdkworkAsList(json['items']);
+        if (list == null) {
+          throw FormatException('DownloadPublicationRequest.items is required');
+        }
+        return list
+            .map((item) => (() {
+        final map = _sdkworkAsMap(item);
+        return map == null ? null : DownloadPublicationItem.fromJson(map);
+      })())
+            .whereType<DownloadPublicationItem>()
+            .toList();
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'catalog': catalog.toJson(),
+      'cardKey': cardKey,
+      'card': card.toJson(),
+      'items': items.map((item) => item.toJson()).toList(),
+    };
+  }
+}
+
+class DownloadPublicationItem {
+  final String itemKey;
+  final DownloadItemUpsertRequest item;
+  final DownloadUpdateUpsertRequest? update;
+
+  DownloadPublicationItem({
+    required this.itemKey,
+    required this.item,
+    this.update
+  });
+
+  factory DownloadPublicationItem.fromJson(Map<String, dynamic> json) {
+    return DownloadPublicationItem(
+      itemKey: (() {
+        final value = json['itemKey']?.toString();
+        if (value == null) {
+          throw FormatException('DownloadPublicationItem.itemKey is required');
+        }
+        return value;
+      })(),
+      item: (() {
+        final map = _sdkworkAsMap(json['item']);
+        if (map == null) {
+          throw FormatException('DownloadPublicationItem.item is required');
+        }
+        return DownloadItemUpsertRequest.fromJson(map);
+      })(),
+      update: (() {
+        final map = _sdkworkAsMap(json['update']);
+        return map == null ? null : DownloadUpdateUpsertRequest.fromJson(map);
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'itemKey': itemKey,
+      'item': item.toJson(),
+      'update': update?.toJson(),
+    };
+  }
+}
+
+class DownloadUpdateResponse {
+  final bool enabled;
+  final String provider;
+  final String? feedUrl;
+  final String? githubOwner;
+  final String? githubRepo;
+  final String? channelId;
+  final String channelKey;
+  final String? channelFile;
+  final List<String> allowedChannels;
+  final bool allowPrerelease;
+  final bool allowDowngrade;
+  final String? minimumSupportedVersion;
+  final int checkIntervalMinutes;
+  final int rolloutPercentage;
+  final String? releaseNotesUrl;
+
+  DownloadUpdateResponse({
+    required this.enabled,
+    required this.provider,
+    this.feedUrl,
+    this.githubOwner,
+    this.githubRepo,
+    this.channelId,
+    required this.channelKey,
+    this.channelFile,
+    required this.allowedChannels,
+    required this.allowPrerelease,
+    required this.allowDowngrade,
+    this.minimumSupportedVersion,
+    required this.checkIntervalMinutes,
+    required this.rolloutPercentage,
+    this.releaseNotesUrl
+  });
+
+  factory DownloadUpdateResponse.fromJson(Map<String, dynamic> json) {
+    return DownloadUpdateResponse(
+      enabled: (() {
+        final value = json['enabled'];
+        if (value is! bool) {
+          throw FormatException('DownloadUpdateResponse.enabled is required');
+        }
+        return value;
+      })(),
+      provider: (() {
+        final value = json['provider']?.toString();
+        if (value == null) {
+          throw FormatException('DownloadUpdateResponse.provider is required');
+        }
+        return value;
+      })(),
+      feedUrl: json['feedUrl']?.toString(),
+      githubOwner: json['githubOwner']?.toString(),
+      githubRepo: json['githubRepo']?.toString(),
+      channelId: json['channelId']?.toString(),
+      channelKey: (() {
+        final value = json['channelKey']?.toString();
+        if (value == null) {
+          throw FormatException('DownloadUpdateResponse.channelKey is required');
+        }
+        return value;
+      })(),
+      channelFile: json['channelFile']?.toString(),
+      allowedChannels: (() {
+        final list = _sdkworkAsList(json['allowedChannels']);
+        if (list == null) {
+          throw FormatException('DownloadUpdateResponse.allowedChannels is required');
+        }
+        return list
+            .map((item) => item?.toString())
+            .whereType<String>()
+            .toList();
+      })(),
+      allowPrerelease: (() {
+        final value = json['allowPrerelease'];
+        if (value is! bool) {
+          throw FormatException('DownloadUpdateResponse.allowPrerelease is required');
+        }
+        return value;
+      })(),
+      allowDowngrade: (() {
+        final value = json['allowDowngrade'];
+        if (value is! bool) {
+          throw FormatException('DownloadUpdateResponse.allowDowngrade is required');
+        }
+        return value;
+      })(),
+      minimumSupportedVersion: json['minimumSupportedVersion']?.toString(),
+      checkIntervalMinutes: (() {
+        final value = json['checkIntervalMinutes'];
+        if (value is! int) {
+          throw FormatException('DownloadUpdateResponse.checkIntervalMinutes is required');
+        }
+        return value;
+      })(),
+      rolloutPercentage: (() {
+        final value = json['rolloutPercentage'];
+        if (value is! int) {
+          throw FormatException('DownloadUpdateResponse.rolloutPercentage is required');
+        }
+        return value;
+      })(),
+      releaseNotesUrl: json['releaseNotesUrl']?.toString()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'enabled': enabled,
+      'provider': provider,
+      'feedUrl': feedUrl,
+      'githubOwner': githubOwner,
+      'githubRepo': githubRepo,
+      'channelId': channelId,
+      'channelKey': channelKey,
+      'channelFile': channelFile,
+      'allowedChannels': allowedChannels.map((item) => item).toList(),
+      'allowPrerelease': allowPrerelease,
+      'allowDowngrade': allowDowngrade,
+      'minimumSupportedVersion': minimumSupportedVersion,
+      'checkIntervalMinutes': checkIntervalMinutes,
+      'rolloutPercentage': rolloutPercentage,
+      'releaseNotesUrl': releaseNotesUrl,
+    };
+  }
+}
+
+class DownloadUpdateUpsertRequest {
+  final bool? enabled;
+  final String? provider;
+  final String? feedUrl;
+  final String? githubOwner;
+  final String? githubRepo;
+  final String? channelId;
+  final String? channelKey;
+  final String? channelFile;
+  final List<String>? allowedChannels;
+  final bool? allowPrerelease;
+  final bool? allowDowngrade;
+  final String? minimumSupportedVersion;
+  final int? checkIntervalMinutes;
+  final int? rolloutPercentage;
+  final String? releaseNotesUrl;
+
+  DownloadUpdateUpsertRequest({
+    this.enabled,
+    this.provider,
+    this.feedUrl,
+    this.githubOwner,
+    this.githubRepo,
+    this.channelId,
+    this.channelKey,
+    this.channelFile,
+    this.allowedChannels,
+    this.allowPrerelease,
+    this.allowDowngrade,
+    this.minimumSupportedVersion,
+    this.checkIntervalMinutes,
+    this.rolloutPercentage,
+    this.releaseNotesUrl
+  });
+
+  factory DownloadUpdateUpsertRequest.fromJson(Map<String, dynamic> json) {
+    return DownloadUpdateUpsertRequest(
+      enabled: json['enabled'] is bool ? json['enabled'] : null,
+      provider: json['provider']?.toString(),
+      feedUrl: json['feed_url']?.toString(),
+      githubOwner: json['github_owner']?.toString(),
+      githubRepo: json['github_repo']?.toString(),
+      channelId: json['channel_id']?.toString(),
+      channelKey: json['channel_key']?.toString(),
+      channelFile: json['channel_file']?.toString(),
+      allowedChannels: (() {
+        final list = _sdkworkAsList(json['allowed_channels']);
+        if (list == null) {
+          return null;
+        }
+        return list
+            .map((item) => item?.toString())
+            .whereType<String>()
+            .toList();
+      })(),
+      allowPrerelease: json['allow_prerelease'] is bool ? json['allow_prerelease'] : null,
+      allowDowngrade: json['allow_downgrade'] is bool ? json['allow_downgrade'] : null,
+      minimumSupportedVersion: json['minimum_supported_version']?.toString(),
+      checkIntervalMinutes: json['check_interval_minutes'] is int ? json['check_interval_minutes'] : null,
+      rolloutPercentage: json['rollout_percentage'] is int ? json['rollout_percentage'] : null,
+      releaseNotesUrl: json['release_notes_url']?.toString()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'enabled': enabled,
+      'provider': provider,
+      'feed_url': feedUrl,
+      'github_owner': githubOwner,
+      'github_repo': githubRepo,
+      'channel_id': channelId,
+      'channel_key': channelKey,
+      'channel_file': channelFile,
+      'allowed_channels': allowedChannels?.map((item) => item).toList(),
+      'allow_prerelease': allowPrerelease,
+      'allow_downgrade': allowDowngrade,
+      'minimum_supported_version': minimumSupportedVersion,
+      'check_interval_minutes': checkIntervalMinutes,
+      'rollout_percentage': rolloutPercentage,
+      'release_notes_url': releaseNotesUrl,
+    };
+  }
+}
+
+class DownloadItemResponse {
+  final String id;
+  final String itemKey;
+  final String platform;
+  final String architecture;
+  final String label;
+  final String? fileName;
+  final String? version;
+  final String? releaseTag;
+  final String? packageId;
+  final String? artifactId;
+  final Map<String, dynamic>? downloadSource;
+  final String? sizeBytes;
+  final String? checksumSha256;
+  final bool primaryAction;
+  final bool disabled;
+  final String? unavailableLabel;
+  final int sortOrder;
+  final DownloadUpdateResponse? update;
+
+  DownloadItemResponse({
+    required this.id,
+    required this.itemKey,
+    required this.platform,
+    required this.architecture,
+    required this.label,
+    this.fileName,
+    this.version,
+    this.releaseTag,
+    this.packageId,
+    this.artifactId,
+    this.downloadSource,
+    this.sizeBytes,
+    this.checksumSha256,
+    required this.primaryAction,
+    required this.disabled,
+    this.unavailableLabel,
+    required this.sortOrder,
+    this.update
+  });
+
+  factory DownloadItemResponse.fromJson(Map<String, dynamic> json) {
+    return DownloadItemResponse(
+      id: (() {
+        final value = json['id']?.toString();
+        if (value == null) {
+          throw FormatException('DownloadItemResponse.id is required');
+        }
+        return value;
+      })(),
+      itemKey: (() {
+        final value = json['itemKey']?.toString();
+        if (value == null) {
+          throw FormatException('DownloadItemResponse.itemKey is required');
+        }
+        return value;
+      })(),
+      platform: (() {
+        final value = json['platform']?.toString();
+        if (value == null) {
+          throw FormatException('DownloadItemResponse.platform is required');
+        }
+        return value;
+      })(),
+      architecture: (() {
+        final value = json['architecture']?.toString();
+        if (value == null) {
+          throw FormatException('DownloadItemResponse.architecture is required');
+        }
+        return value;
+      })(),
+      label: (() {
+        final value = json['label']?.toString();
+        if (value == null) {
+          throw FormatException('DownloadItemResponse.label is required');
+        }
+        return value;
+      })(),
+      fileName: json['fileName']?.toString(),
+      version: json['version']?.toString(),
+      releaseTag: json['releaseTag']?.toString(),
+      packageId: json['packageId']?.toString(),
+      artifactId: json['artifactId']?.toString(),
+      downloadSource: _sdkworkAsMap(json['downloadSource']),
+      sizeBytes: json['sizeBytes']?.toString(),
+      checksumSha256: json['checksumSha256']?.toString(),
+      primaryAction: (() {
+        final value = json['primaryAction'];
+        if (value is! bool) {
+          throw FormatException('DownloadItemResponse.primaryAction is required');
+        }
+        return value;
+      })(),
+      disabled: (() {
+        final value = json['disabled'];
+        if (value is! bool) {
+          throw FormatException('DownloadItemResponse.disabled is required');
+        }
+        return value;
+      })(),
+      unavailableLabel: json['unavailableLabel']?.toString(),
+      sortOrder: (() {
+        final value = json['sortOrder'];
+        if (value is! int) {
+          throw FormatException('DownloadItemResponse.sortOrder is required');
+        }
+        return value;
+      })(),
+      update: (() {
+        final map = _sdkworkAsMap(json['update']);
+        return map == null ? null : DownloadUpdateResponse.fromJson(map);
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'id': id,
+      'itemKey': itemKey,
+      'platform': platform,
+      'architecture': architecture,
+      'label': label,
+      'fileName': fileName,
+      'version': version,
+      'releaseTag': releaseTag,
+      'packageId': packageId,
+      'artifactId': artifactId,
+      'downloadSource': downloadSource,
+      'sizeBytes': sizeBytes,
+      'checksumSha256': checksumSha256,
+      'primaryAction': primaryAction,
+      'disabled': disabled,
+      'unavailableLabel': unavailableLabel,
+      'sortOrder': sortOrder,
+      'update': update?.toJson(),
+    };
+  }
+}
+
+class DownloadItemUpsertRequest {
+  final String? platform;
+  final String? architecture;
+  final String? label;
+  final String? fileName;
+  final String? version;
+  final String? releaseTag;
+  final String? packageId;
+  final String? artifactId;
+  final Map<String, dynamic>? downloadSource;
+  final String? sizeBytes;
+  final String? checksumSha256;
+  final bool? primaryAction;
+  final bool? disabled;
+  final String? unavailableLabel;
+  final int? sortOrder;
+
+  DownloadItemUpsertRequest({
+    this.platform,
+    this.architecture,
+    this.label,
+    this.fileName,
+    this.version,
+    this.releaseTag,
+    this.packageId,
+    this.artifactId,
+    this.downloadSource,
+    this.sizeBytes,
+    this.checksumSha256,
+    this.primaryAction,
+    this.disabled,
+    this.unavailableLabel,
+    this.sortOrder
+  });
+
+  factory DownloadItemUpsertRequest.fromJson(Map<String, dynamic> json) {
+    return DownloadItemUpsertRequest(
+      platform: json['platform']?.toString(),
+      architecture: json['architecture']?.toString(),
+      label: json['label']?.toString(),
+      fileName: json['file_name']?.toString(),
+      version: json['version']?.toString(),
+      releaseTag: json['release_tag']?.toString(),
+      packageId: json['package_id']?.toString(),
+      artifactId: json['artifact_id']?.toString(),
+      downloadSource: _sdkworkAsMap(json['download_source']),
+      sizeBytes: json['size_bytes']?.toString(),
+      checksumSha256: json['checksum_sha256']?.toString(),
+      primaryAction: json['primary_action'] is bool ? json['primary_action'] : null,
+      disabled: json['disabled'] is bool ? json['disabled'] : null,
+      unavailableLabel: json['unavailable_label']?.toString(),
+      sortOrder: json['sort_order'] is int ? json['sort_order'] : null
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'platform': platform,
+      'architecture': architecture,
+      'label': label,
+      'file_name': fileName,
+      'version': version,
+      'release_tag': releaseTag,
+      'package_id': packageId,
+      'artifact_id': artifactId,
+      'download_source': downloadSource,
+      'size_bytes': sizeBytes,
+      'checksum_sha256': checksumSha256,
+      'primary_action': primaryAction,
+      'disabled': disabled,
+      'unavailable_label': unavailableLabel,
+      'sort_order': sortOrder,
+    };
+  }
+}
+
+class DownloadCardResponse {
+  final String id;
+  final String cardKey;
+  final String title;
+  final String? description;
+  final String? icon;
+  final String? tone;
+  final String? kind;
+  final String? badge;
+  final String primaryStrategy;
+  final bool hidden;
+  final int sortOrder;
+  final List<DownloadItemResponse>? items;
+
+  DownloadCardResponse({
+    required this.id,
+    required this.cardKey,
+    required this.title,
+    this.description,
+    this.icon,
+    this.tone,
+    this.kind,
+    this.badge,
+    required this.primaryStrategy,
+    required this.hidden,
+    required this.sortOrder,
+    this.items
+  });
+
+  factory DownloadCardResponse.fromJson(Map<String, dynamic> json) {
+    return DownloadCardResponse(
+      id: (() {
+        final value = json['id']?.toString();
+        if (value == null) {
+          throw FormatException('DownloadCardResponse.id is required');
+        }
+        return value;
+      })(),
+      cardKey: (() {
+        final value = json['cardKey']?.toString();
+        if (value == null) {
+          throw FormatException('DownloadCardResponse.cardKey is required');
+        }
+        return value;
+      })(),
+      title: (() {
+        final value = json['title']?.toString();
+        if (value == null) {
+          throw FormatException('DownloadCardResponse.title is required');
+        }
+        return value;
+      })(),
+      description: json['description']?.toString(),
+      icon: json['icon']?.toString(),
+      tone: json['tone']?.toString(),
+      kind: json['kind']?.toString(),
+      badge: json['badge']?.toString(),
+      primaryStrategy: (() {
+        final value = json['primaryStrategy']?.toString();
+        if (value == null) {
+          throw FormatException('DownloadCardResponse.primaryStrategy is required');
+        }
+        return value;
+      })(),
+      hidden: (() {
+        final value = json['hidden'];
+        if (value is! bool) {
+          throw FormatException('DownloadCardResponse.hidden is required');
+        }
+        return value;
+      })(),
+      sortOrder: (() {
+        final value = json['sortOrder'];
+        if (value is! int) {
+          throw FormatException('DownloadCardResponse.sortOrder is required');
+        }
+        return value;
+      })(),
+      items: (() {
+        final list = _sdkworkAsList(json['items']);
+        if (list == null) {
+          return null;
+        }
+        return list
+            .map((item) => (() {
+        final map = _sdkworkAsMap(item);
+        return map == null ? null : DownloadItemResponse.fromJson(map);
+      })())
+            .whereType<DownloadItemResponse>()
+            .toList();
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'id': id,
+      'cardKey': cardKey,
+      'title': title,
+      'description': description,
+      'icon': icon,
+      'tone': tone,
+      'kind': kind,
+      'badge': badge,
+      'primaryStrategy': primaryStrategy,
+      'hidden': hidden,
+      'sortOrder': sortOrder,
+      'items': items?.map((item) => item.toJson()).toList(),
+    };
+  }
+}
+
+class DownloadCardUpsertRequest {
+  final String? title;
+  final String? description;
+  final String? icon;
+  final String? tone;
+  final String? kind;
+  final String? badge;
+  final String? primaryStrategy;
+  final bool? hidden;
+  final int? sortOrder;
+
+  DownloadCardUpsertRequest({
+    this.title,
+    this.description,
+    this.icon,
+    this.tone,
+    this.kind,
+    this.badge,
+    this.primaryStrategy,
+    this.hidden,
+    this.sortOrder
+  });
+
+  factory DownloadCardUpsertRequest.fromJson(Map<String, dynamic> json) {
+    return DownloadCardUpsertRequest(
+      title: json['title']?.toString(),
+      description: json['description']?.toString(),
+      icon: json['icon']?.toString(),
+      tone: json['tone']?.toString(),
+      kind: json['kind']?.toString(),
+      badge: json['badge']?.toString(),
+      primaryStrategy: json['primary_strategy']?.toString(),
+      hidden: json['hidden'] is bool ? json['hidden'] : null,
+      sortOrder: json['sort_order'] is int ? json['sort_order'] : null
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'title': title,
+      'description': description,
+      'icon': icon,
+      'tone': tone,
+      'kind': kind,
+      'badge': badge,
+      'primary_strategy': primaryStrategy,
+      'hidden': hidden,
+      'sort_order': sortOrder,
+    };
+  }
+}
+
+class DownloadCatalogResponse {
+  final String id;
+  final String? appId;
+  final String catalogKey;
+  final String productKey;
+  final String productName;
+  final String productVersion;
+  final String defaultChannelKey;
+  final String status;
+  final String revision;
+  final String? publishedAt;
+  final String createdAt;
+  final String updatedAt;
+  final String version;
+  final List<DownloadCardResponse>? cards;
+
+  DownloadCatalogResponse({
+    required this.id,
+    this.appId,
+    required this.catalogKey,
+    required this.productKey,
+    required this.productName,
+    required this.productVersion,
+    required this.defaultChannelKey,
+    required this.status,
+    required this.revision,
+    this.publishedAt,
+    required this.createdAt,
+    required this.updatedAt,
+    required this.version,
+    this.cards
+  });
+
+  factory DownloadCatalogResponse.fromJson(Map<String, dynamic> json) {
+    return DownloadCatalogResponse(
+      id: (() {
+        final value = json['id']?.toString();
+        if (value == null) {
+          throw FormatException('DownloadCatalogResponse.id is required');
+        }
+        return value;
+      })(),
+      appId: json['appId']?.toString(),
+      catalogKey: (() {
+        final value = json['catalogKey']?.toString();
+        if (value == null) {
+          throw FormatException('DownloadCatalogResponse.catalogKey is required');
+        }
+        return value;
+      })(),
+      productKey: (() {
+        final value = json['productKey']?.toString();
+        if (value == null) {
+          throw FormatException('DownloadCatalogResponse.productKey is required');
+        }
+        return value;
+      })(),
+      productName: (() {
+        final value = json['productName']?.toString();
+        if (value == null) {
+          throw FormatException('DownloadCatalogResponse.productName is required');
+        }
+        return value;
+      })(),
+      productVersion: (() {
+        final value = json['productVersion']?.toString();
+        if (value == null) {
+          throw FormatException('DownloadCatalogResponse.productVersion is required');
+        }
+        return value;
+      })(),
+      defaultChannelKey: (() {
+        final value = json['defaultChannelKey']?.toString();
+        if (value == null) {
+          throw FormatException('DownloadCatalogResponse.defaultChannelKey is required');
+        }
+        return value;
+      })(),
+      status: (() {
+        final value = json['status']?.toString();
+        if (value == null) {
+          throw FormatException('DownloadCatalogResponse.status is required');
+        }
+        return value;
+      })(),
+      revision: (() {
+        final value = json['revision']?.toString();
+        if (value == null) {
+          throw FormatException('DownloadCatalogResponse.revision is required');
+        }
+        return value;
+      })(),
+      publishedAt: json['publishedAt']?.toString(),
+      createdAt: (() {
+        final value = json['createdAt']?.toString();
+        if (value == null) {
+          throw FormatException('DownloadCatalogResponse.createdAt is required');
+        }
+        return value;
+      })(),
+      updatedAt: (() {
+        final value = json['updatedAt']?.toString();
+        if (value == null) {
+          throw FormatException('DownloadCatalogResponse.updatedAt is required');
+        }
+        return value;
+      })(),
+      version: (() {
+        final value = json['version']?.toString();
+        if (value == null) {
+          throw FormatException('DownloadCatalogResponse.version is required');
+        }
+        return value;
+      })(),
+      cards: (() {
+        final list = _sdkworkAsList(json['cards']);
+        if (list == null) {
+          return null;
+        }
+        return list
+            .map((item) => (() {
+        final map = _sdkworkAsMap(item);
+        return map == null ? null : DownloadCardResponse.fromJson(map);
+      })())
+            .whereType<DownloadCardResponse>()
+            .toList();
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'id': id,
+      'appId': appId,
+      'catalogKey': catalogKey,
+      'productKey': productKey,
+      'productName': productName,
+      'productVersion': productVersion,
+      'defaultChannelKey': defaultChannelKey,
+      'status': status,
+      'revision': revision,
+      'publishedAt': publishedAt,
+      'createdAt': createdAt,
+      'updatedAt': updatedAt,
+      'version': version,
+      'cards': cards?.map((item) => item.toJson()).toList(),
+    };
+  }
+}
+
+class DownloadCatalogUpsertRequest {
+  final String? appId;
+  final String? productKey;
+  final String? productName;
+  final String? productVersion;
+  final String? defaultChannelKey;
+
+  DownloadCatalogUpsertRequest({
+    this.appId,
+    this.productKey,
+    this.productName,
+    this.productVersion,
+    this.defaultChannelKey
+  });
+
+  factory DownloadCatalogUpsertRequest.fromJson(Map<String, dynamic> json) {
+    return DownloadCatalogUpsertRequest(
+      appId: json['app_id']?.toString(),
+      productKey: json['product_key']?.toString(),
+      productName: json['product_name']?.toString(),
+      productVersion: json['product_version']?.toString(),
+      defaultChannelKey: json['default_channel_key']?.toString()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'app_id': appId,
+      'product_key': productKey,
+      'product_name': productName,
+      'product_version': productVersion,
+      'default_channel_key': defaultChannelKey,
     };
   }
 }
@@ -21531,6 +22633,46 @@ class DownloadCatalogPublicRetrieveResponse {
   }
 }
 
+class DownloadConfigPublicRetrieveResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  DownloadConfigPublicRetrieveResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory DownloadConfigPublicRetrieveResponse.fromJson(Map<String, dynamic> json) {
+    return DownloadConfigPublicRetrieveResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('DownloadConfigPublicRetrieveResponse.code is required');
+        }
+        return value;
+      })(),
+      data: json['data'],
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('DownloadConfigPublicRetrieveResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
 class DownloadConfigRetrieveResponse {
   final int code;
   final dynamic data;
@@ -21556,6 +22698,46 @@ class DownloadConfigRetrieveResponse {
         final value = json['traceId']?.toString();
         if (value == null) {
           throw FormatException('DownloadConfigRetrieveResponse.traceId is required');
+        }
+        return value;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
+    };
+  }
+}
+
+class DownloadPublicationsPublishResponse {
+  final int code;
+  final dynamic data;
+  final String traceId;
+
+  DownloadPublicationsPublishResponse({
+    required this.code,
+    required this.data,
+    required this.traceId
+  });
+
+  factory DownloadPublicationsPublishResponse.fromJson(Map<String, dynamic> json) {
+    return DownloadPublicationsPublishResponse(
+      code: (() {
+        final value = json['code'];
+        if (value is! int) {
+          throw FormatException('DownloadPublicationsPublishResponse.code is required');
+        }
+        return value;
+      })(),
+      data: json['data'],
+      traceId: (() {
+        final value = json['traceId']?.toString();
+        if (value == null) {
+          throw FormatException('DownloadPublicationsPublishResponse.traceId is required');
         }
         return value;
       })()

@@ -1,5 +1,18 @@
 # Deploy API Changelog
 
+## 2026-12-21 - Portal download configuration projection (additive)
+
+`GET /app/v3/api/downloads/config/{catalogKey}` (`downloadConfig.public.retrieve`) returns one
+published catalog projected onto the portal `config/downloads.config.json` structure
+(`schemaVersion: 1`, `release`, `artifacts`). It is anonymous, like the catalog read, and the
+existing `/app/v3/api/downloads/catalog/{catalogKey}` document is unchanged.
+
+The projection (`PublicDownloadConfigDocument::from_catalog`) owns the catalog -> portal mapping:
+`product.version/channel` become `release.version/channel`, every installer action becomes one
+artifact with `os`, `arch`, `format`, `pkgName`, `sha256`, `url` and `deliveryType`; `harmonyos`
+uses the card kind to select `harmonyos_pc` / `harmonyos_mobile`; a mini-program card's `generic`
+action becomes the `miniprogram` QR entry. Container surfaces and disabled installers are omitted.
+
 ## 2026-11-29 — Package immutable Drive version reference (additive)
 
 Package registration and retrieval now carry optional `driveNodeVersionId` in

@@ -176,6 +176,39 @@ async fn anonymous_config_returns_the_update_settings() {
 }
 
 #[tokio::test]
+async fn portal_config_document_matches_the_downloads_config_structure() {
+    let response = app()
+        .oneshot(public_request("/app/v3/api/downloads/config/demo"))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = response.into_body().collect().await.unwrap().to_bytes();
+    let payload: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(payload["data"]["schemaVersion"], 1);
+    assert_eq!(payload["data"]["release"]["version"], "1.0.0");
+    assert_eq!(payload["data"]["release"]["channel"], "nightly");
+    assert_eq!(
+        payload["data"]["release"]["releasedAt"],
+        "2026-11-10T00:00:00.000Z"
+    );
+    assert_eq!(payload["data"]["release"]["downloadBaseUrl"], "");
+    let artifact = &payload["data"]["artifacts"][0];
+    assert_eq!(artifact["id"], "win-x64");
+    assert_eq!(artifact["os"], "windows");
+    assert_eq!(artifact["arch"], "x64");
+    assert_eq!(artifact["format"], ".exe");
+    assert_eq!(artifact["pkgName"], "Demo.exe");
+    assert_eq!(artifact["sha256"], "");
+    assert_eq!(
+        artifact["url"],
+        "https://deploy.example.com/app/v3/api/downloads/artifact/item-1"
+    );
+    assert_eq!(artifact["deliveryType"], "binary");
+    assert!(payload["data"].get("product").is_none());
+    assert!(payload["data"].get("cards").is_none());
+}
+
+#[tokio::test]
 async fn feed_is_raw_yaml_with_a_cacheable_response() {
     let response = app()
         .oneshot(public_request(

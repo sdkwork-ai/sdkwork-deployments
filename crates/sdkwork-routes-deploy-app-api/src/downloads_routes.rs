@@ -22,7 +22,7 @@ use axum::{
 };
 use sdkwork_deploy_contract::{
     DeployDownloadsReadApi, PublicDownloadArtifactQuery, PublicDownloadCatalogQuery,
-    PublicDownloadFeedQuery, PublicDownloadUpdateQuery,
+    PublicDownloadConfigDocument, PublicDownloadFeedQuery, PublicDownloadUpdateQuery,
 };
 use sdkwork_deploy_feed::render_yaml;
 use sdkwork_routes_deploy_common::{finish_api_json, ok_json};
@@ -41,6 +41,10 @@ pub struct DownloadsReadState {
 pub fn build_downloads_public_router(api: Arc<dyn DeployDownloadsReadApi>) -> Router {
     Router::new()
         .route(paths::DOWNLOAD_CATALOG, get(public_download_catalog))
+        .route(
+            paths::DOWNLOAD_CONFIG_DOCUMENT,
+            get(public_download_config_document),
+        )
         .route(paths::DOWNLOAD_CONFIG, get(public_download_config))
         .route(paths::DOWNLOAD_FEED, get(public_download_feed))
         .route(paths::DOWNLOAD_ARTIFACT, get(public_download_artifact))
@@ -107,6 +111,35 @@ async fn public_download_config(
                 })
                 .await?;
             ok_json(document)
+        }
+        .await,
+    )
+}
+
+/// The portal download configuration (`downloads.config.json` structure) of one published
+/// catalog.
+///
+/// The Deployments catalog remains the single installer authority; this projection exposes its
+/// fields in the schedule the portal download page consumes, so the page normalizes one
+/// document shape whether it is inline in the application runtime settings or linked here.
+async fn public_download_config_document(
+    ctx: WebRequestContext,
+    State(state): State<DownloadsReadState>,
+    Path(catalog_key): Path<String>,
+    headers: HeaderMap,
+) -> Response {
+    finish_api_json(
+        &ctx,
+        async {
+            let document = state
+                .api
+                .public_download_catalog(&PublicDownloadCatalogQuery {
+                    catalog_key,
+                    locale: None,
+                    base_url: request_base(&headers),
+                })
+                .await?;
+            ok_json(PublicDownloadConfigDocument::from_catalog(&document))
         }
         .await,
     )

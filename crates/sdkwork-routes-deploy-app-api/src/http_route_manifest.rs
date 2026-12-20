@@ -911,6 +911,12 @@ const HTTP_ROUTES: &[HttpRoute] = &[
     ),
     HttpRoute::public(
         HttpMethod::Get,
+        "/app/v3/api/downloads/config/{catalogKey}",
+        "downloads",
+        "downloadConfig.public.retrieve",
+    ),
+    HttpRoute::public(
+        HttpMethod::Get,
         "/app/v3/api/downloads/config",
         "downloads",
         "downloadConfig.retrieve",

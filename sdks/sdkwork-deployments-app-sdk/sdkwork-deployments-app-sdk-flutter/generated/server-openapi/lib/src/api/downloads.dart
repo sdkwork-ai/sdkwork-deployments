@@ -20,6 +20,15 @@ class DownloadsApi {
     })();
   }
 
+  /// Published download configuration in the portal downloads.config.json structure
+  Future<DownloadConfigPublicRetrieveResponse?> downloadConfigPublicRetrieve(String catalogKey) async {
+    final response = await _client.request('GET', ApiPaths.appPath('/downloads/config/${serializePathParameter(catalogKey, const PathParameterSpec('catalogKey', 'simple', false))}'), skipAuth: true);
+    return (() {
+      final map = sdkworkResponseAsMap(response);
+      return map == null ? null : DownloadConfigPublicRetrieveResponse.fromJson(map);
+    })();
+  }
+
   /// Update configuration for one installer, read by desktop clients
   Future<DownloadConfigRetrieveResponse?> downloadConfigRetrieve(String productKey, String platform, String architecture, [String? channel]) async {
     final query = buildQueryString([
@@ -32,6 +41,22 @@ class DownloadsApi {
     return (() {
       final map = sdkworkResponseAsMap(response);
       return map == null ? null : DownloadConfigRetrieveResponse.fromJson(map);
+    })();
+  }
+
+  /// Upsert a complete download catalog snapshot and publish it
+  Future<DownloadPublicationsPublishResponse?> downloadPublicationsPublish(String catalogKey, DownloadPublicationRequest body, String idempotencyKey) async {
+    final requestHeaders = buildRequestHeaders(
+      <String, HeaderParameterSpec>{
+        'Idempotency-Key': HeaderParameterSpec(idempotencyKey, 'simple', false, null),
+      },
+      <String, HeaderParameterSpec>{},
+    );
+    final payload = body.toJson();
+    final response = await _client.post(ApiPaths.appPath('/download_publications/${serializePathParameter(catalogKey, const PathParameterSpec('catalogKey', 'simple', false))}'), body: payload, headers: requestHeaders, contentType: 'application/json');
+    return (() {
+      final map = sdkworkResponseAsMap(response);
+      return map == null ? null : DownloadPublicationsPublishResponse.fromJson(map);
     })();
   }
 }
@@ -239,3 +264,75 @@ String encodeQueryValue(String value, bool allowReserved) {
 }
 
 String urlEncode(String value) => Uri.encodeQueryComponent(value);
+class HeaderParameterSpec {
+  final dynamic value;
+  final String style;
+  final bool explode;
+  final String? contentType;
+
+  HeaderParameterSpec(this.value, this.style, this.explode, this.contentType);
+}
+
+Map<String, String>? buildRequestHeaders(
+  Map<String, HeaderParameterSpec> headers, [
+  Map<String, HeaderParameterSpec> cookies = const {},
+]) {
+  final requestHeaders = <String, String>{};
+
+  headers.forEach((name, parameter) {
+    final serialized = serializeParameterValue(parameter);
+    if (serialized != null) {
+      requestHeaders[name] = serialized;
+    }
+  });
+
+  final cookieHeader = buildCookieHeader(cookies);
+  if (cookieHeader != null && cookieHeader.isNotEmpty) {
+    requestHeaders['Cookie'] = requestHeaders.containsKey('Cookie')
+        ? '${requestHeaders['Cookie']}; $cookieHeader'
+        : cookieHeader;
+  }
+
+  return requestHeaders.isEmpty ? null : requestHeaders;
+}
+
+String? buildCookieHeader(Map<String, HeaderParameterSpec> cookies) {
+  final pairs = <String>[];
+  cookies.forEach((name, parameter) {
+    final serialized = serializeParameterValue(parameter);
+    if (serialized != null) {
+      pairs.add('${Uri.encodeComponent(name)}=${Uri.encodeComponent(serialized)}');
+    }
+  });
+  return pairs.isEmpty ? null : pairs.join('; ');
+}
+
+String? serializeParameterValue(HeaderParameterSpec? parameter) {
+  final value = parameter?.value;
+  if (value == null) return null;
+  if (parameter!.contentType != null && parameter.contentType!.trim().isNotEmpty) {
+    return jsonEncode(value);
+  }
+  if (value is DateTime) return value.toIso8601String();
+  if (value is Iterable) {
+    return value
+        .where((item) => item != null)
+        .map((item) => item.toString())
+        .whereType<String>()
+        .join(',');
+  }
+  if (value is Map) {
+    final serialized = <String>[];
+    value.forEach((key, item) {
+      if (item == null) return;
+      if (parameter.explode) {
+        serialized.add('$key=$item');
+      } else {
+        serialized.add(key.toString());
+        serialized.add(item.toString());
+      }
+    });
+    return serialized.join(',');
+  }
+  return value.toString();
+}

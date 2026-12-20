@@ -7812,6 +7812,38 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
+  /app/v3/api/downloads/config/{catalogKey}:
+    get:
+      operationId: downloadConfig.public.retrieve
+      summary: Published download configuration in the portal downloads.config.json structure
+      description: 'Anonymous surface: only PUBLISHED catalogs are reachable, hidden cards and disabled installers are omitted, and no tenant identifier is returned. The document has the same structure as the portal config/downloads.config.json (schemaVersion 1, release, artifacts), so the download page normalizes one shape.'
+      tags:
+      - downloads
+      security: []
+      x-sdkwork-auth-mode: anonymous
+      x-sdkwork-permission: false
+      parameters:
+      - $ref: '#/components/parameters/DownloadCatalogKeyParam'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/SdkWorkApiResponse'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/DownloadConfigDocument'
+        '404':
+          description: Resource not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
   /app/v3/api/downloads/config:
     get:
       operationId: downloadConfig.retrieve
@@ -16636,6 +16668,108 @@ components:
         disabled:
           type: boolean
         unavailableLabel:
+          type: string
+    DownloadConfigDocument:
+      type: object
+      additionalProperties: false
+      description: 'Portal download configuration, structurally identical to the portal config/downloads.config.json (schemaVersion 1, release, artifacts).'
+      required:
+      - schemaVersion
+      - release
+      - artifacts
+      properties:
+        schemaVersion:
+          type: integer
+          minimum: 1
+          maximum: 1
+        release:
+          $ref: '#/components/schemas/DownloadConfigReleaseDocument'
+        artifacts:
+          type: array
+          items:
+            $ref: '#/components/schemas/DownloadConfigArtifactDocument'
+    DownloadConfigReleaseDocument:
+      type: object
+      additionalProperties: false
+      required:
+      - version
+      - channel
+      - releasedAt
+      - downloadBaseUrl
+      properties:
+        version:
+          type: string
+        channel:
+          type: string
+        releasedAt:
+          type: string
+        downloadBaseUrl:
+          type: string
+    DownloadConfigArtifactDocument:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - os
+      - arch
+      - format
+      - pkgName
+      - sha256
+      - url
+      - deliveryType
+      properties:
+        id:
+          type: string
+        os:
+          type: string
+          enum:
+          - macos
+          - windows
+          - harmonyos_pc
+          - harmonyos_mobile
+          - linux
+          - ios
+          - android
+          - miniprogram
+        arch:
+          type: string
+          enum:
+          - arm64
+          - x64
+          - universal
+        format:
+          type: string
+        pkgName:
+          type: string
+        sha256:
+          type: string
+        url:
+          type: string
+        deliveryType:
+          type: string
+          enum:
+          - binary
+          - store
+          - qr
+        deviceForm:
+          type: string
+          enum:
+          - phone
+          - tablet
+          - all
+          - desktop
+        installChannel:
+          type: string
+          enum:
+          - store
+          - tablet
+          - direct
+          - beta
+          - enterprise
+          - qr
+        qrUrl:
+          type: string
+        notes:
           type: string
     DownloadUpdateConfigDocument:
       type: object

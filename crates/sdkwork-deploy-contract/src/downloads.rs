@@ -529,6 +529,166 @@ pub struct PublicDownloadAction {
     pub unavailable_label: String,
 }
 
+/// Portal download configuration document.
+///
+/// The structure is byte-compatible with the portal's `config/downloads.config.json`:
+/// `schemaVersion: 1`, a `release` block, and one `artifacts` entry per installer. The
+/// rendering portal normalizes exactly this shape, so the backend never hands the
+/// download page a second, drifting document format.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct PublicDownloadConfigDocument {
+    #[serde(rename = "schemaVersion")]
+    pub schema_version: u32,
+    pub release: PublicDownloadConfigRelease,
+    pub artifacts: Vec<PublicDownloadConfigArtifact>,
+}
+
+/// Release block shared by every artifact of one portal download configuration.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct PublicDownloadConfigRelease {
+    pub version: String,
+    pub channel: String,
+    #[serde(rename = "releasedAt")]
+    pub released_at: String,
+    #[serde(rename = "downloadBaseUrl")]
+    pub download_base_url: String,
+}
+
+/// One installer of a portal download configuration (`DownloadArtifact` in the portal).
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct PublicDownloadConfigArtifact {
+    pub id: String,
+    pub os: String,
+    pub arch: String,
+    pub format: String,
+    #[serde(rename = "pkgName")]
+    pub pkg_name: String,
+    pub sha256: String,
+    pub url: String,
+    #[serde(rename = "deliveryType")]
+    pub delivery_type: String,
+    #[serde(rename = "deviceForm", default, skip_serializing_if = "Option::is_none")]
+    pub device_form: Option<String>,
+    #[serde(rename = "installChannel", default, skip_serializing_if = "Option::is_none")]
+    pub install_channel: Option<String>,
+    #[serde(rename = "qrUrl", default, skip_serializing_if = "Option::is_none")]
+    pub qr_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notes: Option<String>,
+}
+
+impl PublicDownloadConfigDocument {
+    /// Projects one published Deployments catalog onto the portal download configuration.
+    ///
+    /// Only the platforms the portal can present survive; container surfaces and unknown
+    /// platform ids are skipped. `harmonyos` becomes `harmonyos_pc` on a desktop card and
+    /// `harmonyos_mobile` on a mobile card; a `generic` action inside a mini-program card
+    /// becomes the portal's `miniprogram` QR entry. The installer URL is passed through
+    /// exactly as published.
+    pub fn from_catalog(catalog: &PublicDownloadCatalogDocument) -> Self {
+        let mut artifacts = Vec::new();
+        for card in &catalog.cards {
+            for action in &card.actions {
+                if action.disabled {
+                    continue;
+                }
+                let Some(os) = portal_download_os(&card.kind, &action.platform) else {
+                    continue;
+                };
+                let arch = match action.architecture.as_str() {
+                    "arm64" | "x64" | "universal" => action.architecture.clone(),
+                    _ => "universal".to_owned(),
+                };
+                let pkg_name = if action.file_name.is_empty() {
+                    action.id.clone()
+                } else {
+                    action.file_name.clone()
+                };
+                let is_mini_program = os == "miniprogram";
+                artifacts.push(PublicDownloadConfigArtifact {
+                    id: action.id.clone(),
+                    os: os.to_owned(),
+                    arch,
+                    format: portal_download_format(&action.file_name),
+                    pkg_name,
+                    sha256: action.sha256.clone().unwrap_or_default().to_ascii_lowercase(),
+                    url: action.href.clone(),
+                    delivery_type: if is_mini_program {
+                        "qr".to_owned()
+                    } else {
+                        "binary".to_owned()
+                    },
+                    device_form: None,
+                    install_channel: if is_mini_program {
+                        Some("qr".to_owned())
+                    } else {
+                        None
+                    },
+                    qr_url: if is_mini_program && !action.href.is_empty() {
+                        Some(action.href.clone())
+                    } else {
+                        None
+                    },
+                    notes: None,
+                });
+            }
+        }
+
+        PublicDownloadConfigDocument {
+            schema_version: 1,
+            release: PublicDownloadConfigRelease {
+                version: catalog.product.version.clone(),
+                channel: catalog.product.channel.clone(),
+                released_at: catalog.generated_at.clone(),
+                download_base_url: String::new(),
+            },
+            artifacts,
+        }
+    }
+}
+
+fn is_mini_program_kind(kind: &str) -> bool {
+    matches!(
+        kind.trim().to_ascii_lowercase().as_str(),
+        "mini-program" | "mini_program" | "mini program" | "miniprogram"
+    )
+}
+
+fn portal_download_os(card_kind: &str, platform: &str) -> Option<&'static str> {
+    match platform.trim().to_ascii_lowercase().as_str() {
+        "windows" => Some("windows"),
+        "macos" => Some("macos"),
+        "linux" => Some("linux"),
+        "android" => Some("android"),
+        "ios" => Some("ios"),
+        "harmonyos" => Some(if card_kind.eq_ignore_ascii_case("mobile") {
+            "harmonyos_mobile"
+        } else {
+            "harmonyos_pc"
+        }),
+        "generic" | "" => {
+            if is_mini_program_kind(card_kind) {
+                Some("miniprogram")
+            } else {
+                None
+            }
+        }
+        _ => None,
+    }
+}
+
+fn portal_download_format(file_name: &str) -> String {
+    let name = file_name.trim();
+    let Some(index) = name.rfind('.') else {
+        return String::new();
+    };
+    let extension = &name[index + 1..];
+    if extension.is_empty() || !extension.chars().all(|ch| ch.is_ascii_alphanumeric()) {
+        return String::new();
+    }
+    format!(".{extension}")
+}
+
 /// The document a desktop client reads before checking for updates.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct DownloadUpdateConfigDocument {
@@ -725,4 +885,111 @@ pub trait DeployDownloadsReadApi: Send + Sync {
         &self,
         query: &PublicDownloadArtifactQuery,
     ) -> DeployServiceResult<DownloadArtifactTarget>;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn action(id: &str, platform: &str, architecture: &str, file_name: &str) -> PublicDownloadAction {
+        PublicDownloadAction {
+            id: id.to_owned(),
+            label: id.to_owned(),
+            platform: platform.to_owned(),
+            architecture: architecture.to_owned(),
+            href: format!("https://cdn.example.com/{id}"),
+            file_name: file_name.to_owned(),
+            version: String::new(),
+            release_tag: String::new(),
+            size_bytes: None,
+            sha256: Some("AB".repeat(32)),
+            primary: false,
+            disabled: false,
+            unavailable_label: String::new(),
+        }
+    }
+
+    fn card(id: &str, kind: &str, actions: Vec<PublicDownloadAction>) -> PublicDownloadCard {
+        PublicDownloadCard {
+            id: id.to_owned(),
+            title: id.to_owned(),
+            description: String::new(),
+            icon: String::new(),
+            tone: String::new(),
+            kind: kind.to_owned(),
+            badge: String::new(),
+            primary_action_strategy: "detected-platform".to_owned(),
+            actions,
+        }
+    }
+
+    #[test]
+    fn portal_download_config_projection() {
+        let catalog = PublicDownloadCatalogDocument {
+            schema_version: "2026-05-18.sdkwork-download-catalog.v1".to_owned(),
+            generated_at: "2026-12-20T00:00:00Z".to_owned(),
+            product: PublicDownloadProduct {
+                id: "app.sdkwork.birdcoder2-portal".to_owned(),
+                name: "Portal".to_owned(),
+                version: "0.2.2".to_owned(),
+                channel: "stable".to_owned(),
+            },
+            cards: vec![
+                card(
+                    "desktop",
+                    "desktop",
+                    vec![
+                        action("win-x64", "windows", "x64", "Portal-0.2.2-win-x64.exe"),
+                        action("harmony-pc", "harmonyos", "arm64", "Portal.hap"),
+                    ],
+                ),
+                card(
+                    "mobile",
+                    "mobile",
+                    vec![
+                        action("harmony-phone", "harmonyos", "arm64", "Portal-phone.hap"),
+                        action("ios", "ios", "arm64", ""),
+                    ],
+                ),
+                card(
+                    "mini",
+                    "mini-program",
+                    vec![action("wechat", "generic", "universal", "")],
+                ),
+                card(
+                    "container",
+                    "container",
+                    vec![action("docker", "docker", "x64", "portal.tar")],
+                ),
+            ],
+        };
+
+        let config = PublicDownloadConfigDocument::from_catalog(&catalog);
+        assert_eq!(config.schema_version, 1);
+        assert_eq!(config.release.version, "0.2.2");
+        assert_eq!(config.release.channel, "stable");
+        assert_eq!(config.release.released_at, "2026-12-20T00:00:00Z");
+        assert_eq!(config.release.download_base_url, "");
+        let ids: Vec<&str> = config.artifacts.iter().map(|item| item.id.as_str()).collect();
+        assert_eq!(ids, vec!["win-x64", "harmony-pc", "harmony-phone", "ios", "wechat"]);
+        let win = &config.artifacts[0];
+        assert_eq!(win.os, "windows");
+        assert_eq!(win.format, ".exe");
+        assert_eq!(win.pkg_name, "Portal-0.2.2-win-x64.exe");
+        assert_eq!(win.delivery_type, "binary");
+        assert_eq!(win.sha256, "ab".repeat(32));
+        assert_eq!(config.artifacts[1].os, "harmonyos_pc");
+        assert_eq!(config.artifacts[2].os, "harmonyos_mobile");
+        assert_eq!(config.artifacts[3].pkg_name, "ios");
+        assert_eq!(config.artifacts[3].format, "");
+        let mini = &config.artifacts[4];
+        assert_eq!(mini.os, "miniprogram");
+        assert_eq!(mini.delivery_type, "qr");
+        assert_eq!(mini.install_channel.as_deref(), Some("qr"));
+        assert_eq!(mini.qr_url.as_deref(), Some("https://cdn.example.com/wechat"));
+        let json = serde_json::to_value(&config).unwrap();
+        assert_eq!(json["schemaVersion"], 1);
+        assert_eq!(json["artifacts"][0]["pkgName"], "Portal-0.2.2-win-x64.exe");
+        assert_eq!(json["artifacts"][4]["deliveryType"], "qr");
+    }
 }
