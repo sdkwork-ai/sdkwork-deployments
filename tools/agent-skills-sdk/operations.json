@@ -1,4 +1,32 @@
 {
+  "app:acmeAccountEnvironment.retrieve": {
+    "api": "app",
+    "operationId": "acmeAccountEnvironment.retrieve",
+    "method": "GET",
+    "path": "/app/v3/api/acme_account_environment",
+    "summary": "读取签发引擎实际生效的 CA 配置"
+  },
+  "app:acmeAccounts.create": {
+    "api": "app",
+    "operationId": "acmeAccounts.create",
+    "method": "POST",
+    "path": "/app/v3/api/acme_accounts",
+    "summary": "为租户登记一个证书颁发机构账号"
+  },
+  "app:acmeAccounts.list": {
+    "api": "app",
+    "operationId": "acmeAccounts.list",
+    "method": "GET",
+    "path": "/app/v3/api/acme_accounts",
+    "summary": "列出租户的证书颁发机构账号"
+  },
+  "app:acmeAccounts.update": {
+    "api": "app",
+    "operationId": "acmeAccounts.update",
+    "method": "PATCH",
+    "path": "/app/v3/api/acme_accounts/{accountId}",
+    "summary": "修改证书颁发机构账号的状态或联系邮箱"
+  },
   "app:appDatabaseMigrations.create": {
     "api": "app",
     "operationId": "appDatabaseMigrations.create",
@@ -419,6 +447,41 @@
     "path": "/app/v3/api/build_templates/{buildTemplateId}",
     "summary": "Retrieve a build template"
   },
+  "app:cdnDomains.create": {
+    "api": "app",
+    "operationId": "cdnDomains.create",
+    "method": "POST",
+    "path": "/app/v3/api/apps/{appId}/cdn_domains",
+    "summary": "Bind a CDN subdomain to an app"
+  },
+  "app:cdnDomains.list": {
+    "api": "app",
+    "operationId": "cdnDomains.list",
+    "method": "GET",
+    "path": "/app/v3/api/apps/{appId}/cdn_domains",
+    "summary": "List the CDN subdomain mappings of an app"
+  },
+  "app:cdnDomains.update": {
+    "api": "app",
+    "operationId": "cdnDomains.update",
+    "method": "PATCH",
+    "path": "/app/v3/api/apps/{appId}/cdn_domains/{cdnDomainId}",
+    "summary": "Update a CDN subdomain mapping lifecycle"
+  },
+  "app:certificates.account.update": {
+    "api": "app",
+    "operationId": "certificates.account.update",
+    "method": "PATCH",
+    "path": "/app/v3/api/certificates/{certificateId}/account",
+    "summary": "将证书迁到另一个 CA 账号"
+  },
+  "app:certificates.activation.update": {
+    "api": "app",
+    "operationId": "certificates.activation.update",
+    "method": "PATCH",
+    "path": "/app/v3/api/certificates/{certificateId}/activation",
+    "summary": "开启或关闭证书的域名解析"
+  },
   "app:certificates.archive.retry": {
     "api": "app",
     "operationId": "certificates.archive.retry",
@@ -432,6 +495,13 @@
     "method": "GET",
     "path": "/app/v3/api/certificates/{certificateId}/artifact",
     "summary": "下载证书公开材料 ZIP"
+  },
+  "app:certificates.challenge.check": {
+    "api": "app",
+    "operationId": "certificates.challenge.check",
+    "method": "POST",
+    "path": "/app/v3/api/certificates/{certificateId}/challenge/check",
+    "summary": "校验人工 DNS-01 记录是否生效（只读）"
   },
   "app:certificates.challenge.verify": {
     "api": "app",
@@ -495,6 +565,27 @@
     "method": "GET",
     "path": "/app/v3/api/certificates/{certificateId}",
     "summary": "获取证书详情"
+  },
+  "app:certificates.revoke": {
+    "api": "app",
+    "operationId": "certificates.revoke",
+    "method": "POST",
+    "path": "/app/v3/api/certificates/{certificateId}/revoke",
+    "summary": "在颁发机构吊销证书"
+  },
+  "app:certificates.revoked.list": {
+    "api": "app",
+    "operationId": "certificates.revoked.list",
+    "method": "GET",
+    "path": "/app/v3/api/certificates/revoked",
+    "summary": "列出已吊销的证书"
+  },
+  "app:certificates.update": {
+    "api": "app",
+    "operationId": "certificates.update",
+    "method": "PATCH",
+    "path": "/app/v3/api/certificates/{certificateId}",
+    "summary": "修改托管证书的可编辑设置"
   },
   "app:channelDirectUploadPlans.create": {
     "api": "app",
@@ -605,14 +696,14 @@
     "api": "app",
     "operationId": "deployments.vmDispatch.create",
     "method": "POST",
-    "path": "/app/v3/api/apps/{appId}/deployments/{deploymentId}/vm-dispatch",
+    "path": "/app/v3/api/apps/{appId}/deployments/{deploymentId}/vm_dispatch",
     "summary": "Resolve and authorize one VM deployment target"
   },
   "app:deployments.vmObservations.create": {
     "api": "app",
     "operationId": "deployments.vmObservations.create",
     "method": "POST",
-    "path": "/app/v3/api/apps/{appId}/deployments/{deploymentId}/vm-observations",
+    "path": "/app/v3/api/apps/{appId}/deployments/{deploymentId}/vm_observations",
     "summary": "Record a fenced VM deployment execution observation"
   },
   "app:domainZones.create": {
@@ -670,6 +761,13 @@
     "method": "PATCH",
     "path": "/app/v3/api/domain_zones/{zoneId}/dns_records/{recordId}",
     "summary": "Replace a resolution record in place through the Zone's cloud account"
+  },
+  "app:domainZones.dnsRecords.verify": {
+    "api": "app",
+    "operationId": "domainZones.dnsRecords.verify",
+    "method": "POST",
+    "path": "/app/v3/api/domain_zones/{zoneId}/dns_records/{recordId}/verify",
+    "summary": "Ask public DNS whether a stored resolution record answers"
   },
   "app:domainZones.hostnameClaims.ensure": {
     "api": "app",
@@ -796,6 +894,13 @@
     "method": "GET",
     "path": "/app/v3/api/downloads/feed/{productKey}/{platform}/{architecture}/{channelFile}",
     "summary": "electron-updater channel file generated from the published release"
+  },
+  "app:downloadPublications.publish": {
+    "api": "app",
+    "operationId": "downloadPublications.publish",
+    "method": "POST",
+    "path": "/app/v3/api/download_publications/{catalogKey}",
+    "summary": "Upsert a complete download catalog snapshot and publish it"
   },
   "app:marketplace.scaffolds.install": {
     "api": "app",
@@ -986,6 +1091,97 @@
     "path": "/app/v3/api/apps/{appId}/source_repositories/{sourceRepositoryId}",
     "summary": "Retrieve a source repository"
   },
+  "app:storageSnapshots.list": {
+    "api": "app",
+    "operationId": "storageSnapshots.list",
+    "method": "GET",
+    "path": "/app/v3/api/apps/{appId}/storage_snapshots",
+    "summary": "List daily resident-storage snapshots of an app"
+  },
+  "app:updateConfig.retrieve": {
+    "api": "app",
+    "operationId": "updateConfig.retrieve",
+    "method": "GET",
+    "path": "/app/v3/api/updates/config",
+    "summary": "Public update configuration for one client identity"
+  },
+  "app:updateDownload.redirect": {
+    "api": "app",
+    "operationId": "updateDownload.redirect",
+    "method": "GET",
+    "path": "/app/v3/api/updates/download/{productKey}/{platform}/{architecture}/{channel}",
+    "summary": "Stable redirect to the installer or store page for one update target"
+  },
+  "app:updateFeed.retrieve": {
+    "api": "app",
+    "operationId": "updateFeed.retrieve",
+    "method": "GET",
+    "path": "/app/v3/api/updates/feed/{productKey}/{platform}/{architecture}/{channelFile}",
+    "summary": "electron-updater manifest for one application update target"
+  },
+  "app:updateTargets.delete": {
+    "api": "app",
+    "operationId": "updateTargets.delete",
+    "method": "DELETE",
+    "path": "/app/v3/api/apps/{appId}/update_targets/{platform}/{architecture}",
+    "summary": "Delete one update target"
+  },
+  "app:updateTargets.list": {
+    "api": "app",
+    "operationId": "updateTargets.list",
+    "method": "GET",
+    "path": "/app/v3/api/apps/{appId}/update_targets",
+    "summary": "List one application's update targets"
+  },
+  "app:updateTargets.release.publish": {
+    "api": "app",
+    "operationId": "updateTargets.release.publish",
+    "method": "POST",
+    "path": "/app/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/releases/publish",
+    "summary": "Publish one version on the target's current or stated channel"
+  },
+  "app:updateTargets.releases.list": {
+    "api": "app",
+    "operationId": "updateTargets.releases.list",
+    "method": "GET",
+    "path": "/app/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/releases",
+    "summary": "List one target's release history, newest first"
+  },
+  "app:updateTargets.releases.rollback": {
+    "api": "app",
+    "operationId": "updateTargets.releases.rollback",
+    "method": "POST",
+    "path": "/app/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/releases/{version}/rollback",
+    "summary": "Roll one target back to an earlier published version"
+  },
+  "app:updateTargets.retrieve": {
+    "api": "app",
+    "operationId": "updateTargets.retrieve",
+    "method": "GET",
+    "path": "/app/v3/api/apps/{appId}/update_targets/{platform}/{architecture}",
+    "summary": "Read one update target"
+  },
+  "app:updateTargets.rollout.publish": {
+    "api": "app",
+    "operationId": "updateTargets.rollout.publish",
+    "method": "POST",
+    "path": "/app/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/rollout/publish",
+    "summary": "Change rollout percentage or state without publishing a version"
+  },
+  "app:updateTargets.summary.retrieve": {
+    "api": "app",
+    "operationId": "updateTargets.summary.retrieve",
+    "method": "GET",
+    "path": "/app/v3/api/apps/{appId}/update_targets/summary",
+    "summary": "Per-platform update rollup rendered on the application list row"
+  },
+  "app:updateTargets.update": {
+    "api": "app",
+    "operationId": "updateTargets.update",
+    "method": "PUT",
+    "path": "/app/v3/api/apps/{appId}/update_targets/{platform}/{architecture}",
+    "summary": "Create the target when absent and patch the supplied fields otherwise"
+  },
   "app:uploadSessions.cancel": {
     "api": "app",
     "operationId": "uploadSessions.cancel",
@@ -1041,6 +1237,69 @@
     "method": "GET",
     "path": "/backend/v3/api/apps",
     "summary": "获取应用台账列表"
+  },
+  "backend:apps.updateTarget.delete": {
+    "api": "backend",
+    "operationId": "apps.updateTarget.delete",
+    "method": "DELETE",
+    "path": "/backend/v3/api/apps/{appId}/update_targets/{platform}/{architecture}",
+    "summary": "Delete one update target"
+  },
+  "backend:apps.updateTarget.list": {
+    "api": "backend",
+    "operationId": "apps.updateTarget.list",
+    "method": "GET",
+    "path": "/backend/v3/api/apps/{appId}/update_targets",
+    "summary": "List one application's update targets"
+  },
+  "backend:apps.updateTarget.releases.list": {
+    "api": "backend",
+    "operationId": "apps.updateTarget.releases.list",
+    "method": "GET",
+    "path": "/backend/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/releases",
+    "summary": "List one target's release history, newest first"
+  },
+  "backend:apps.updateTarget.releases.publish": {
+    "api": "backend",
+    "operationId": "apps.updateTarget.releases.publish",
+    "method": "POST",
+    "path": "/backend/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/releases/publish",
+    "summary": "Publish one version on the target's current or stated channel"
+  },
+  "backend:apps.updateTarget.releases.rollback": {
+    "api": "backend",
+    "operationId": "apps.updateTarget.releases.rollback",
+    "method": "POST",
+    "path": "/backend/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/releases/{version}/rollback",
+    "summary": "Roll one target back to an earlier published version"
+  },
+  "backend:apps.updateTarget.retrieve": {
+    "api": "backend",
+    "operationId": "apps.updateTarget.retrieve",
+    "method": "GET",
+    "path": "/backend/v3/api/apps/{appId}/update_targets/{platform}/{architecture}",
+    "summary": "Read one update target"
+  },
+  "backend:apps.updateTarget.update": {
+    "api": "backend",
+    "operationId": "apps.updateTarget.update",
+    "method": "PUT",
+    "path": "/backend/v3/api/apps/{appId}/update_targets/{platform}/{architecture}",
+    "summary": "Create the target when absent and patch the supplied fields otherwise"
+  },
+  "backend:apps.updateTargetsRollout.publish": {
+    "api": "backend",
+    "operationId": "apps.updateTargetsRollout.publish",
+    "method": "POST",
+    "path": "/backend/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/rollout/publish",
+    "summary": "Change rollout percentage or state without publishing a version"
+  },
+  "backend:apps.updateTargetsSummary.retrieve": {
+    "api": "backend",
+    "operationId": "apps.updateTargetsSummary.retrieve",
+    "method": "GET",
+    "path": "/backend/v3/api/apps/{appId}/update_targets/summary",
+    "summary": "Per-platform update rollup rendered on the application list row"
   },
   "backend:auditLogs.list": {
     "api": "backend",

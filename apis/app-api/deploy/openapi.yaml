@@ -7955,6 +7955,70 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
+  /app/v3/api/download_publications/{catalogKey}:
+    post:
+      operationId: downloadPublications.publish
+      summary: Upsert a complete download catalog snapshot and publish it
+      description: >-
+        Protected release/download command. Upserts the catalog, its card, each
+        installer with its optional update configuration, then publishes the
+        catalog. Tenant and operator come from the verified credential, never from
+        the request body.
+      tags:
+      - downloads
+      security:
+      - AuthToken: []
+        AccessToken: []
+      x-sdkwork-auth-mode: dual-token
+      x-sdkwork-permission: deploy.downloads.write
+      x-sdkwork-idempotent: true
+      parameters:
+      - $ref: '#/components/parameters/DownloadCatalogKeyParam'
+      - $ref: '#/components/parameters/IdempotencyKeyParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DownloadPublicationRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/SdkWorkApiResponse'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/DownloadCatalogResponse'
+        '400':
+          description: Invalid request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: Authentication required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: Permission denied
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '422':
+          description: 校验错误
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
   /app/v3/api/apps/{appId}/capability:
     parameters:
     - name: appId
@@ -16652,6 +16716,390 @@ components:
           type: integer
         releaseNotesUrl:
           type: string
+    DownloadPublicationRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - catalog
+      - cardKey
+      - card
+      - items
+      properties:
+        catalog:
+          $ref: '#/components/schemas/DownloadCatalogUpsertRequest'
+        cardKey:
+          type: string
+        card:
+          $ref: '#/components/schemas/DownloadCardUpsertRequest'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DownloadPublicationItem'
+    DownloadPublicationItem:
+      type: object
+      additionalProperties: false
+      required:
+      - itemKey
+      - item
+      properties:
+        itemKey:
+          type: string
+        item:
+          $ref: '#/components/schemas/DownloadItemUpsertRequest'
+        update:
+          $ref: '#/components/schemas/DownloadUpdateUpsertRequest'
+    DownloadUpdateResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - enabled
+      - provider
+      - channelKey
+      - allowedChannels
+      - allowPrerelease
+      - allowDowngrade
+      - checkIntervalMinutes
+      - rolloutPercentage
+      properties:
+        enabled:
+          type: boolean
+        provider:
+          type: string
+          enum:
+          - deployments
+          - generic
+          - github
+          - none
+        feedUrl:
+          type: string
+        githubOwner:
+          type: string
+        githubRepo:
+          type: string
+        channelId:
+          type: string
+        channelKey:
+          type: string
+          enum:
+          - nightly
+          - stable
+        channelFile:
+          type: string
+        allowedChannels:
+          type: array
+          items:
+            type: string
+            enum:
+            - nightly
+            - stable
+        allowPrerelease:
+          type: boolean
+        allowDowngrade:
+          type: boolean
+        minimumSupportedVersion:
+          type: string
+        checkIntervalMinutes:
+          type: integer
+        rolloutPercentage:
+          type: integer
+          minimum: 0
+          maximum: 100
+        releaseNotesUrl:
+          type: string
+    DownloadUpdateUpsertRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        enabled:
+          type: boolean
+        provider:
+          type: string
+          enum:
+          - deployments
+          - generic
+          - github
+          - none
+        feed_url:
+          type: string
+        github_owner:
+          type: string
+        github_repo:
+          type: string
+        channel_id:
+          type: string
+        channel_key:
+          type: string
+          enum:
+          - nightly
+          - stable
+        channel_file:
+          type: string
+        allowed_channels:
+          type: array
+          items:
+            type: string
+            enum:
+            - nightly
+            - stable
+        allow_prerelease:
+          type: boolean
+        allow_downgrade:
+          type: boolean
+        minimum_supported_version:
+          type: string
+        check_interval_minutes:
+          type: integer
+          minimum: 1
+          maximum: 1440
+        rollout_percentage:
+          type: integer
+          minimum: 0
+          maximum: 100
+        release_notes_url:
+          type: string
+    DownloadItemResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - itemKey
+      - platform
+      - architecture
+      - label
+      - primaryAction
+      - disabled
+      - sortOrder
+      properties:
+        id:
+          type: string
+        itemKey:
+          type: string
+        platform:
+          type: string
+        architecture:
+          type: string
+        label:
+          type: string
+        fileName:
+          type: string
+        version:
+          type: string
+        releaseTag:
+          type: string
+        packageId:
+          type: string
+        artifactId:
+          type: string
+        downloadSource:
+          type: object
+          additionalProperties: true
+        sizeBytes:
+          type: string
+          format: int64
+          pattern: ^-?[0-9]+$
+          x-sdkwork-int64-string: true
+        checksumSha256:
+          type: string
+        primaryAction:
+          type: boolean
+        disabled:
+          type: boolean
+        unavailableLabel:
+          type: string
+        sortOrder:
+          type: integer
+        update:
+          $ref: '#/components/schemas/DownloadUpdateResponse'
+    DownloadItemUpsertRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        platform:
+          type: string
+          enum:
+          - windows
+          - macos
+          - linux
+          - android
+          - ios
+          - harmonyos
+          - docker
+          - helm
+          - generic
+        architecture:
+          type: string
+          enum:
+          - x64
+          - arm64
+          - universal
+        label:
+          type: string
+        file_name:
+          type: string
+        version:
+          type: string
+        release_tag:
+          type: string
+        package_id:
+          type: string
+        artifact_id:
+          type: string
+        download_source:
+          type: object
+          additionalProperties: true
+        size_bytes:
+          type: string
+          format: int64
+          pattern: ^-?[0-9]+$
+          x-sdkwork-int64-string: true
+        checksum_sha256:
+          type: string
+        primary_action:
+          type: boolean
+        disabled:
+          type: boolean
+        unavailable_label:
+          type: string
+        sort_order:
+          type: integer
+    DownloadCardResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - cardKey
+      - title
+      - primaryStrategy
+      - hidden
+      - sortOrder
+      properties:
+        id:
+          type: string
+        cardKey:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        icon:
+          type: string
+        tone:
+          type: string
+        kind:
+          type: string
+        badge:
+          type: string
+        primaryStrategy:
+          type: string
+          enum:
+          - detected-platform
+          - first-available
+        hidden:
+          type: boolean
+        sortOrder:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DownloadItemResponse'
+    DownloadCardUpsertRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        icon:
+          type: string
+        tone:
+          type: string
+        kind:
+          type: string
+        badge:
+          type: string
+        primary_strategy:
+          type: string
+          enum:
+          - detected-platform
+          - first-available
+        hidden:
+          type: boolean
+        sort_order:
+          type: integer
+    DownloadCatalogResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - catalogKey
+      - productKey
+      - productName
+      - productVersion
+      - defaultChannelKey
+      - status
+      - revision
+      - createdAt
+      - updatedAt
+      - version
+      properties:
+        id:
+          type: string
+        appId:
+          type: string
+        catalogKey:
+          type: string
+        productKey:
+          type: string
+        productName:
+          type: string
+        productVersion:
+          type: string
+        defaultChannelKey:
+          type: string
+          enum:
+          - nightly
+          - stable
+        status:
+          type: string
+          enum:
+          - DRAFT
+          - PUBLISHED
+          - ARCHIVED
+        revision:
+          type: string
+          format: int64
+          pattern: ^-?[0-9]+$
+          x-sdkwork-int64-string: true
+        publishedAt:
+          type: string
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+        version:
+          type: string
+        cards:
+          type: array
+          items:
+            $ref: '#/components/schemas/DownloadCardResponse'
+    DownloadCatalogUpsertRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        app_id:
+          type: string
+        product_key:
+          type: string
+        product_name:
+          type: string
+        product_version:
+          type: string
+        default_channel_key:
+          type: string
+          enum:
+          - nightly
+          - stable
     FactoryReadinessCheck:
       type: object
       additionalProperties: false

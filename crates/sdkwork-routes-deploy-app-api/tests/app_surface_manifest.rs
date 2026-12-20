@@ -22,19 +22,22 @@ use async_trait::async_trait;
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode};
 use sdkwork_deploy_contract::{
-    DeployAppApi, DeployDownloadsReadApi, DeployServiceError, DeployServiceResult,
-    DeployUpdateTargetsApi, DeployUpdateTargetsReadApi, DownloadArtifactTarget,
-    DownloadFeedDocument, DownloadUpdateConfigDocument, ListUpdateTargetsQuery,
-    PublicDownloadArtifactQuery, PublicDownloadCatalogDocument, PublicDownloadCatalogQuery,
-    PublicDownloadFeedQuery, PublicDownloadUpdateQuery, PublicUpdateDownloadQuery,
-    PublicUpdateFeedQuery, PublicUpdateTargetQuery, PublishUpdateReleaseRequest,
-    RollbackUpdateReleaseRequest, UpdateAppSummaryDto, UpdateDownloadTarget, UpdateReleaseDto,
-    UpdateReleasePage, UpdateRolloutRequest, UpdateTargetDocument, UpdateTargetDto,
-    UpdateTargetPage, UpsertUpdateTargetRequest,
+    DeployAppApi, DeployBackendRequestContext, DeployDownloadsApi, DeployDownloadsReadApi,
+    DeployServiceError, DeployServiceResult, DeployUpdateTargetsApi, DeployUpdateTargetsReadApi,
+    DownloadArtifactTarget, DownloadCardDto, DownloadCatalogDto, DownloadCatalogSummaryDto,
+    DownloadFeedDocument, DownloadItemDto, DownloadUpdateConfigDocument, DownloadUpdateDto,
+    ListUpdateTargetsQuery, PublicDownloadArtifactQuery, PublicDownloadCatalogDocument,
+    PublicDownloadCatalogQuery, PublicDownloadFeedQuery, PublicDownloadUpdateQuery,
+    PublicUpdateDownloadQuery, PublicUpdateFeedQuery, PublicUpdateTargetQuery,
+    PublishUpdateReleaseRequest, RollbackUpdateReleaseRequest, UpdateAppSummaryDto,
+    UpdateDownloadTarget, UpdateReleaseDto, UpdateReleasePage, UpdateRolloutRequest,
+    UpdateTargetDocument, UpdateTargetDto, UpdateTargetPage, UpsertDownloadCardRequest,
+    UpsertDownloadCatalogRequest, UpsertDownloadItemRequest, UpsertDownloadUpdateRequest,
+    UpsertUpdateTargetRequest,
 };
 use sdkwork_routes_deploy_app_api::{
-    app_route_manifest, build_downloads_public_router, build_router_with_shared_app_api,
-    build_update_targets_app_router, build_updates_public_router,
+    app_route_manifest, build_download_publications_app_router, build_downloads_public_router,
+    build_router_with_shared_app_api, build_update_targets_app_router, build_updates_public_router,
 };
 use sdkwork_web_core::HttpMethod;
 use std::sync::Arc;
@@ -75,6 +78,92 @@ impl DeployDownloadsReadApi for StubDownloads {
     }
 }
 
+#[async_trait]
+impl DeployDownloadsApi for StubDownloads {
+    async fn list_download_catalogs(
+        &self,
+        _context: &DeployBackendRequestContext,
+    ) -> DeployServiceResult<Vec<DownloadCatalogSummaryDto>> {
+        Err(DeployServiceError::Internal("download stub".to_owned()))
+    }
+
+    async fn retrieve_download_catalog(
+        &self,
+        _context: &DeployBackendRequestContext,
+        _catalog_key: &str,
+    ) -> DeployServiceResult<DownloadCatalogDto> {
+        Err(DeployServiceError::Internal("download stub".to_owned()))
+    }
+
+    async fn upsert_download_catalog(
+        &self,
+        _context: &DeployBackendRequestContext,
+        _catalog_key: &str,
+        _request: &UpsertDownloadCatalogRequest,
+    ) -> DeployServiceResult<DownloadCatalogDto> {
+        Err(DeployServiceError::Internal("download stub".to_owned()))
+    }
+
+    async fn publish_download_catalog(
+        &self,
+        _context: &DeployBackendRequestContext,
+        _catalog_key: &str,
+    ) -> DeployServiceResult<DownloadCatalogDto> {
+        Err(DeployServiceError::Internal("download stub".to_owned()))
+    }
+
+    async fn upsert_download_card(
+        &self,
+        _context: &DeployBackendRequestContext,
+        _catalog_key: &str,
+        _card_key: &str,
+        _request: &UpsertDownloadCardRequest,
+    ) -> DeployServiceResult<DownloadCardDto> {
+        Err(DeployServiceError::Internal("download stub".to_owned()))
+    }
+
+    async fn delete_download_card(
+        &self,
+        _context: &DeployBackendRequestContext,
+        _catalog_key: &str,
+        _card_key: &str,
+    ) -> DeployServiceResult<()> {
+        Err(DeployServiceError::Internal("download stub".to_owned()))
+    }
+
+    async fn upsert_download_item(
+        &self,
+        _context: &DeployBackendRequestContext,
+        _catalog_key: &str,
+        _card_key: &str,
+        _item_key: &str,
+        _request: &UpsertDownloadItemRequest,
+    ) -> DeployServiceResult<DownloadItemDto> {
+        Err(DeployServiceError::Internal("download stub".to_owned()))
+    }
+
+    async fn delete_download_item(
+        &self,
+        _context: &DeployBackendRequestContext,
+        _catalog_key: &str,
+        _card_key: &str,
+        _item_key: &str,
+    ) -> DeployServiceResult<()> {
+        Err(DeployServiceError::Internal("download stub".to_owned()))
+    }
+
+    async fn upsert_download_update(
+        &self,
+        _context: &DeployBackendRequestContext,
+        _catalog_key: &str,
+        _card_key: &str,
+        _item_key: &str,
+        _request: &UpsertDownloadUpdateRequest,
+    ) -> DeployServiceResult<DownloadUpdateDto> {
+        Err(DeployServiceError::Internal("download stub".to_owned()))
+    }
+}
+
 fn http_method(method: HttpMethod) -> Method {
     match method {
         HttpMethod::Get => Method::GET,
@@ -103,6 +192,9 @@ fn concrete_path(path: &str) -> String {
 async fn probe(method: Method, path: &str) -> StatusCode {
     let router = build_router_with_shared_app_api(Arc::new(StubAppApi))
         .merge(build_downloads_public_router(Arc::new(StubDownloads)))
+        .merge(build_download_publications_app_router(Arc::new(
+            StubDownloads,
+        )))
         // The application update surface is contributed by its own routers, so the
         // probe must mount them too — the same reason the downloads block is
         // merged above. Without this, every update route reports a false 404.

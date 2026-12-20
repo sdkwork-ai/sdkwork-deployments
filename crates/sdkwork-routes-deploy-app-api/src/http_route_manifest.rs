@@ -928,6 +928,12 @@ const HTTP_ROUTES: &[HttpRoute] = &[
         "downloadArtifact.redirect",
     ),
     HttpRoute::dual_token(
+        HttpMethod::Post,
+        "/app/v3/api/download_publications/{catalogKey}",
+        "downloads",
+        "downloadPublications.publish",
+    ).with_required_permission("deploy.downloads.write").with_idempotent(true),
+    HttpRoute::dual_token(
         HttpMethod::Get,
         "/app/v3/api/apps/{appId}/capability",
         "app",

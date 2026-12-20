@@ -268,7 +268,12 @@ impl crate::DeployService {
             .list_dns_zone_verification_files(tenant_id, owner, zone_id)
             .await?;
         if records.is_empty() {
-            return Ok(DomainVerificationFilePage { items: Vec::new(), total: 0, page: 1, page_size: 1 });
+            return Ok(DomainVerificationFilePage {
+                items: Vec::new(),
+                total: 0,
+                page: 1,
+                page_size: 1,
+            });
         }
         // Skip a retired host's row, not the other files in this zone.
         let mut items = Vec::with_capacity(records.len());
@@ -276,10 +281,19 @@ impl crate::DeployService {
             // Projection only: the target also enforces anonymous publication
             // gates. A deleted hostname may still have recoverable bytes and
             // must not make every sibling file unlistable, nor rebind to apex.
-            match self.repository.retrieve_domain_verification_target(tenant_id, owner, zone_id, &record.id).await {
-                Ok(Some(target)) => items.push(to_response(zone_id, target.publication_hostname, record)),
+            match self
+                .repository
+                .retrieve_domain_verification_target(tenant_id, owner, zone_id, &record.id)
+                .await
+            {
+                Ok(Some(target)) => {
+                    items.push(to_response(zone_id, target.publication_hostname, record))
+                }
                 Ok(None) => {}
-                Err(error) if error.kind() == sdkwork_deploy_contract::DeployServiceErrorKind::NotFound => {
+                Err(error)
+                    if error.kind()
+                        == sdkwork_deploy_contract::DeployServiceErrorKind::NotFound =>
+                {
                     // The host is no longer active. Do not turn its retained
                     // TXT-derived bytes into an apex or DNS-only publication.
                     continue;

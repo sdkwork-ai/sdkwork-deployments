@@ -9,6 +9,10 @@ credential-entry only and accepts the public application access token.
 
 | Surface | Operation | Method | Path | Summary |
 | --- | --- | --- | --- | --- |
+| app | `acmeAccountEnvironment.retrieve` | GET | `/app/v3/api/acme_account_environment` | 读取签发引擎实际生效的 CA 配置 |
+| app | `acmeAccounts.create` | POST | `/app/v3/api/acme_accounts` | 为租户登记一个证书颁发机构账号 |
+| app | `acmeAccounts.list` | GET | `/app/v3/api/acme_accounts` | 列出租户的证书颁发机构账号 |
+| app | `acmeAccounts.update` | PATCH | `/app/v3/api/acme_accounts/{accountId}` | 修改证书颁发机构账号的状态或联系邮箱 |
 | app | `appDatabaseMigrations.create` | POST | `/app/v3/api/apps/{appId}/database_profiles/{profileId}/migrations` | Add a versioned migration definition to a database profile |
 | app | `appDatabaseMigrations.list` | GET | `/app/v3/api/apps/{appId}/database_profiles/{profileId}/migrations` | List versioned migration definitions of a database profile |
 | app | `appDatabaseMigrations.retrieve` | GET | `/app/v3/api/apps/{appId}/database_profiles/{profileId}/migrations/{migrationId}` | Retrieve a versioned migration definition |
@@ -69,6 +73,9 @@ credential-entry only and accepts the public application access token.
 | app | `buildTemplates.create` | POST | `/app/v3/api/build_templates` | Create a governed build template |
 | app | `buildTemplates.list` | GET | `/app/v3/api/build_templates` | List tenant build templates |
 | app | `buildTemplates.retrieve` | GET | `/app/v3/api/build_templates/{buildTemplateId}` | Retrieve a build template |
+| app | `cdnDomains.create` | POST | `/app/v3/api/apps/{appId}/cdn_domains` | Bind a CDN subdomain to an app |
+| app | `cdnDomains.list` | GET | `/app/v3/api/apps/{appId}/cdn_domains` | List the CDN subdomain mappings of an app |
+| app | `cdnDomains.update` | PATCH | `/app/v3/api/apps/{appId}/cdn_domains/{cdnDomainId}` | Update a CDN subdomain mapping lifecycle |
 | app | `channelDirectUploadPlans.create` | POST | `/app/v3/api/apps/{appId}/channel_direct_upload_plans` | Plan a direct-mode miniprogram-ci upload |
 | app | `channelReleases.create` | POST | `/app/v3/api/apps/{appId}/channel_releases` | Create a draft WeChat channel release record |
 | app | `channelReleases.list` | GET | `/app/v3/api/apps/{appId}/channel_releases` | List WeChat channel release records |
@@ -82,8 +89,9 @@ credential-entry only and accepts the public application access token.
 | app | `deployments.create` | POST | `/app/v3/api/apps/{appId}/deployments` | Create a deployment against a typed target |
 | app | `deployments.list` | GET | `/app/v3/api/apps/{appId}/deployments` | List deployments of an app |
 | app | `deployments.retrieve` | GET | `/app/v3/api/apps/{appId}/deployments/{deploymentId}` | Retrieve a deployment |
-| app | `deployments.vmDispatch.create` | POST | `/app/v3/api/apps/{appId}/deployments/{deploymentId}/vm-dispatch` | Resolve and authorize one VM deployment target |
-| app | `deployments.vmObservations.create` | POST | `/app/v3/api/apps/{appId}/deployments/{deploymentId}/vm-observations` | Record a fenced VM deployment execution observation |
+| app | `deployments.vmDispatch.create` | POST | `/app/v3/api/apps/{appId}/deployments/{deploymentId}/vm_dispatch` | Resolve and authorize one VM deployment target |
+| app | `deployments.vmObservations.create` | POST | `/app/v3/api/apps/{appId}/deployments/{deploymentId}/vm_observations` | Record a fenced VM deployment execution observation |
+| app | `downloadPublications.publish` | POST | `/app/v3/api/download_publications/{catalogKey}` | Upsert a complete download catalog snapshot and publish it |
 | app | `marketplace.scaffolds.install` | POST | `/app/v3/api/marketplace/scaffolds/{scaffoldUuid}/install` | Install a free, Git-backed template as a new application |
 | app | `marketplace.scaffolds.list` | GET | `/app/v3/api/marketplace/scaffolds` | Browse the tenant application scaffold marketplace |
 | app | `marketplace.scaffolds.retrieve` | GET | `/app/v3/api/marketplace/scaffolds/{scaffoldUuid}` | Retrieve a marketplace application scaffold |
@@ -111,6 +119,19 @@ credential-entry only and accepts the public application access token.
 | app | `sourceRepositories.create` | POST | `/app/v3/api/apps/{appId}/source_repositories` | Bind a Git source repository to an app |
 | app | `sourceRepositories.list` | GET | `/app/v3/api/apps/{appId}/source_repositories` | List source repositories of an app |
 | app | `sourceRepositories.retrieve` | GET | `/app/v3/api/apps/{appId}/source_repositories/{sourceRepositoryId}` | Retrieve a source repository |
+| app | `storageSnapshots.list` | GET | `/app/v3/api/apps/{appId}/storage_snapshots` | List daily resident-storage snapshots of an app |
+| app | `updateConfig.retrieve` | GET | `/app/v3/api/updates/config` | Public update configuration for one client identity |
+| app | `updateDownload.redirect` | GET | `/app/v3/api/updates/download/{productKey}/{platform}/{architecture}/{channel}` | Stable redirect to the installer or store page for one update target |
+| app | `updateFeed.retrieve` | GET | `/app/v3/api/updates/feed/{productKey}/{platform}/{architecture}/{channelFile}` | electron-updater manifest for one application update target |
+| app | `updateTargets.delete` | DELETE | `/app/v3/api/apps/{appId}/update_targets/{platform}/{architecture}` | Delete one update target |
+| app | `updateTargets.list` | GET | `/app/v3/api/apps/{appId}/update_targets` | List one application's update targets |
+| app | `updateTargets.release.publish` | POST | `/app/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/releases/publish` | Publish one version on the target's current or stated channel |
+| app | `updateTargets.releases.list` | GET | `/app/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/releases` | List one target's release history, newest first |
+| app | `updateTargets.releases.rollback` | POST | `/app/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/releases/{version}/rollback` | Roll one target back to an earlier published version |
+| app | `updateTargets.retrieve` | GET | `/app/v3/api/apps/{appId}/update_targets/{platform}/{architecture}` | Read one update target |
+| app | `updateTargets.rollout.publish` | POST | `/app/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/rollout/publish` | Change rollout percentage or state without publishing a version |
+| app | `updateTargets.summary.retrieve` | GET | `/app/v3/api/apps/{appId}/update_targets/summary` | Per-platform update rollup rendered on the application list row |
+| app | `updateTargets.update` | PUT | `/app/v3/api/apps/{appId}/update_targets/{platform}/{architecture}` | Create the target when absent and patch the supplied fields otherwise |
 | app | `uploadSessions.cancel` | POST | `/app/v3/api/upload_sessions/{uploadSessionId}/cancel` | 取消上传会话 |
 | app | `uploadSessions.complete` | POST | `/app/v3/api/upload_sessions/{uploadSessionId}/complete` | 完成上传会话 |
 | app | `uploadSessions.create` | POST | `/app/v3/api/upload_sessions` | 创建 Drive-backed 包上传会话 |
@@ -119,6 +140,15 @@ credential-entry only and accepts the public application access token.
 | backend | `apps.factoryReconciliation.list` | GET | `/backend/v3/api/apps/factory_reconciliation` | 工厂跨模块引用对账 |
 | backend | `apps.identityProvision` | POST | `/backend/v3/api/apps/{appId}/identity_provision` | 重试应用身份开通 |
 | backend | `apps.list` | GET | `/backend/v3/api/apps` | 获取应用台账列表 |
+| backend | `apps.updateTarget.delete` | DELETE | `/backend/v3/api/apps/{appId}/update_targets/{platform}/{architecture}` | Delete one update target |
+| backend | `apps.updateTarget.list` | GET | `/backend/v3/api/apps/{appId}/update_targets` | List one application's update targets |
+| backend | `apps.updateTarget.releases.list` | GET | `/backend/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/releases` | List one target's release history, newest first |
+| backend | `apps.updateTarget.releases.publish` | POST | `/backend/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/releases/publish` | Publish one version on the target's current or stated channel |
+| backend | `apps.updateTarget.releases.rollback` | POST | `/backend/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/releases/{version}/rollback` | Roll one target back to an earlier published version |
+| backend | `apps.updateTarget.retrieve` | GET | `/backend/v3/api/apps/{appId}/update_targets/{platform}/{architecture}` | Read one update target |
+| backend | `apps.updateTarget.update` | PUT | `/backend/v3/api/apps/{appId}/update_targets/{platform}/{architecture}` | Create the target when absent and patch the supplied fields otherwise |
+| backend | `apps.updateTargetsRollout.publish` | POST | `/backend/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/rollout/publish` | Change rollout percentage or state without publishing a version |
+| backend | `apps.updateTargetsSummary.retrieve` | GET | `/backend/v3/api/apps/{appId}/update_targets/summary` | Per-platform update rollup rendered on the application list row |
 | backend | `auditLogs.list` | GET | `/backend/v3/api/audit_logs` | 获取审计日志列表 |
 | backend | `clusters.create` | POST | `/backend/v3/api/node_clusters` | 创建节点集群 |
 | backend | `clusters.list` | GET | `/backend/v3/api/node_clusters` | 获取节点集群列表 |
@@ -157,4 +187,4 @@ credential-entry only and accepts the public application access token.
 | backend | `tlsOrders.create` | POST | `/backend/v3/api/tls/orders/{orderId}/versions` | Store the issued certificate version and complete the order |
 | backend | `tlsOrders.fail` | POST | `/backend/v3/api/tls/orders/{orderId}/fail` | Fail a certificate order with a stable error code |
 
-Operations: 147.
+Operations: 177.

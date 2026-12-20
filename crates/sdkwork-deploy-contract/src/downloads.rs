@@ -282,7 +282,12 @@ pub struct UpsertDownloadCatalogRequest {
     pub product_version: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default_channel_key: Option<String>,
-    #[serde(rename = "appId", default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "appId",
+        alias = "app_id",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
     pub app_id: Option<String>,
 }
 
@@ -377,6 +382,28 @@ pub struct UpsertDownloadUpdateRequest {
     pub rollout_percentage: Option<i32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub release_notes_url: Option<String>,
+}
+
+/// One installer carried by a release/download publication, with its optional
+/// update configuration.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DownloadPublicationItem {
+    pub item_key: String,
+    pub item: UpsertDownloadItemRequest,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub update: Option<UpsertDownloadUpdateRequest>,
+}
+
+/// Complete release/download publication payload: one catalog, one card, its
+/// installers (each with an optional update configuration), then publish.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DownloadPublicationRequest {
+    pub catalog: UpsertDownloadCatalogRequest,
+    pub card_key: String,
+    pub card: UpsertDownloadCardRequest,
+    pub items: Vec<DownloadPublicationItem>,
 }
 
 /// Public catalog lookup: the rendering site asks for its own catalog key.

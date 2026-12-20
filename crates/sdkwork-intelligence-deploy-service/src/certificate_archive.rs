@@ -60,12 +60,10 @@ pub const CERTIFICATE_ARCHIVE_DISABLED: &str = "CERTIFICATE_ARCHIVE_DISABLED";
 
 /// The stable code recorded when a legacy archive row requests a bundle policy
 /// that cannot be served by the edge.
-pub const CERTIFICATE_ARCHIVE_POLICY_UNSUPPORTED: &str =
-    "CERTIFICATE_ARCHIVE_POLICY_UNSUPPORTED";
+pub const CERTIFICATE_ARCHIVE_POLICY_UNSUPPORTED: &str = "CERTIFICATE_ARCHIVE_POLICY_UNSUPPORTED";
 
 /// The stable code recorded when an already-exhausted row is claimed once more.
-pub const CERTIFICATE_ARCHIVE_ATTEMPTS_EXHAUSTED: &str =
-    "CERTIFICATE_ARCHIVE_ATTEMPTS_EXHAUSTED";
+pub const CERTIFICATE_ARCHIVE_ATTEMPTS_EXHAUSTED: &str = "CERTIFICATE_ARCHIVE_ATTEMPTS_EXHAUSTED";
 
 /// The database check constraint admits `attempt_count` in `0..=100`.
 const CERTIFICATE_ARCHIVE_DB_MAX_ATTEMPTS: i32 = 100;

@@ -221,6 +221,10 @@ pub const DOWNLOAD_FEED: &str =
     "/app/v3/api/downloads/feed/{productKey}/{platform}/{architecture}/{channelFile}";
 pub const DOWNLOAD_ARTIFACT: &str = "/app/v3/api/downloads/artifact/{itemUuid}";
 
+// -- download catalog publication (protected) ---------------------------------
+
+pub const DOWNLOAD_PUBLICATION: &str = "/app/v3/api/download_publications/{catalogKey}";
+
 // -- application update surface (public) ---------------------------------------
 //
 // Anonymous by necessity: a client checks for and downloads updates before any

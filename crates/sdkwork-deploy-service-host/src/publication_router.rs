@@ -279,12 +279,30 @@ mod tests {
             1,
             "only the apex"
         );
-        let read_file = |host: String| Request::get(format!("/app/v3/api/domain_verification_files/{file_name}"))
-            .header("Host", host).body(Body::empty()).unwrap();
-        assert_eq!(router(repository.clone()).oneshot(read_file(www.clone())).await.expect("DNS-only before proof").status(),
-            StatusCode::NOT_FOUND, "an unproved DNS row must not expose its content anonymously");
-        assert_eq!(router(repository.clone()).oneshot(read_file(apex.clone())).await.expect("apex without proof").status(),
-            StatusCode::NOT_FOUND, "a proof uploaded for www must never fall back to the apex");
+        let read_file = |host: String| {
+            Request::get(format!("/app/v3/api/domain_verification_files/{file_name}"))
+                .header("Host", host)
+                .body(Body::empty())
+                .unwrap()
+        };
+        assert_eq!(
+            router(repository.clone())
+                .oneshot(read_file(www.clone()))
+                .await
+                .expect("DNS-only before proof")
+                .status(),
+            StatusCode::NOT_FOUND,
+            "an unproved DNS row must not expose its content anonymously"
+        );
+        assert_eq!(
+            router(repository.clone())
+                .oneshot(read_file(apex.clone()))
+                .await
+                .expect("apex without proof")
+                .status(),
+            StatusCode::NOT_FOUND,
+            "a proof uploaded for www must never fall back to the apex"
+        );
         let txt_before: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM deploy_domain_dns_record d JOIN deploy_dns_zone z ON z.id = d.zone_id WHERE z.uuid = $1")
             .bind(&zone.id).fetch_one(&pool).await.expect("TXT count");
         let before = probe.0.lock().unwrap_or_else(|e| e.into_inner()).len();
@@ -345,12 +363,33 @@ mod tests {
             promoted.content, "probe-body",
             "registering a hostname does not overwrite the file"
         );
-        let anonymous = router(repository.clone()).oneshot(read_file(www.clone())).await.expect("registered host publication");
-        assert_eq!(anonymous.status(), StatusCode::OK, "registered exact host exposes only its own bytes");
-        assert_eq!(to_bytes(anonymous.into_body(), 32).await.expect("anonymous body").as_ref(), b"probe-body");
-        assert_eq!(router(repository.clone()).oneshot(read_file(apex.clone())).await.expect("apex remains isolated").status(),
-            StatusCode::NOT_FOUND);
-        let checked_after = service.check_domain_zone_verification_file(&ctx, &zone.id, &original.id).await
+        let anonymous = router(repository.clone())
+            .oneshot(read_file(www.clone()))
+            .await
+            .expect("registered host publication");
+        assert_eq!(
+            anonymous.status(),
+            StatusCode::OK,
+            "registered exact host exposes only its own bytes"
+        );
+        assert_eq!(
+            to_bytes(anonymous.into_body(), 32)
+                .await
+                .expect("anonymous body")
+                .as_ref(),
+            b"probe-body"
+        );
+        assert_eq!(
+            router(repository.clone())
+                .oneshot(read_file(apex.clone()))
+                .await
+                .expect("apex remains isolated")
+                .status(),
+            StatusCode::NOT_FOUND
+        );
+        let checked_after = service
+            .check_domain_zone_verification_file(&ctx, &zone.id, &original.id)
+            .await
             .expect("self-check uses the same registered publication host");
         assert!(checked_after.matched);
         assert_eq!(checked_after.hostname.as_deref(), Some(www.as_str()));
@@ -358,12 +397,23 @@ mod tests {
             .delete_domain_hostname(&ctx, &zone.id, &registered.id)
             .await
             .expect("delete the exact host");
-        let stale = router(repository.clone()).oneshot(read_file(www.clone())).await.expect("anonymous response after delete");
-        assert_eq!(stale.status(), StatusCode::NOT_FOUND, "deleting the registered host retires publication");
+        let stale = router(repository.clone())
+            .oneshot(read_file(www.clone()))
+            .await
+            .expect("anonymous response after delete");
+        assert_eq!(
+            stale.status(),
+            StatusCode::NOT_FOUND,
+            "deleting the registered host retires publication"
+        );
         let remaining = service
             .list_domain_zone_verification_files(&ctx, &zone.id)
-            .await.expect("an inactive scope must not make the zone listing fail");
-        assert!(!remaining.items.iter().any(|item| item.id == original.id), "a retired binding is not shown as an active publication");
+            .await
+            .expect("an inactive scope must not make the zone listing fail");
+        assert!(
+            !remaining.items.iter().any(|item| item.id == original.id),
+            "a retired binding is not shown as an active publication"
+        );
         assert!(service
             .list_domain_hostnames(&ctx, &zone.id, 1, 32)
             .await
@@ -371,8 +421,14 @@ mod tests {
             .items
             .iter()
             .all(|host| host.id != registered.id));
-        assert_eq!(router(repository.clone()).oneshot(read_file(www.clone())).await.expect("anonymous after delete still retired").status(),
-            StatusCode::NOT_FOUND);
+        assert_eq!(
+            router(repository.clone())
+                .oneshot(read_file(www.clone()))
+                .await
+                .expect("anonymous after delete still retired")
+                .status(),
+            StatusCode::NOT_FOUND
+        );
         assert_eq!(
             service
                 .check_domain_zone_verification_file(&ctx, &zone.id, &original.id)
@@ -383,10 +439,16 @@ mod tests {
             "self-check does not silently restore an unregistered host scope"
         );
         // The operator can still remove a hidden legacy record by its id.
-        service.delete_domain_zone_verification_file(&ctx, &zone.id, &original.id).await
+        service
+            .delete_domain_zone_verification_file(&ctx, &zone.id, &original.id)
+            .await
             .expect("retired proof can be explicitly deleted");
-        assert!(service.list_domain_zone_verification_files(&ctx, &zone.id).await
-            .expect("empty zone listing after explicit delete").items.is_empty());
+        assert!(service
+            .list_domain_zone_verification_files(&ctx, &zone.id)
+            .await
+            .expect("empty zone listing after explicit delete")
+            .items
+            .is_empty());
         pool.close().await;
     }
 

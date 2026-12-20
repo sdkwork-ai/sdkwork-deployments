@@ -82,6 +82,7 @@ sdks/**/package-lock.json
 # Local scratch and build residue (do not commit)
 tmp/
 .tmp/
+target-tmp/
 
 # Python bytecode (do not commit)
 __pycache__/
