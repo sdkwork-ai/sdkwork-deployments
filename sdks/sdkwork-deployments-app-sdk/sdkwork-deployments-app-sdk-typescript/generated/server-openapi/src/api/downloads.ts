@@ -38,7 +38,7 @@ export class DownloadsDownloadConfigPublicApi {
 
 /** Published download configuration in the portal downloads.config.json structure */
   async retrieve(catalogKey: string, requestOptions?: ApiRequestOptions): Promise<DownloadConfigDocument> {
-    return this.client.request<DownloadConfigDocument>(appApiPath(`/downloads/config/${serializePathParameter(catalogKey, { name: 'catalogKey', style: 'simple', explode: false })}`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any, skipAuth: true, sdkworkUnwrapKind: 'data' });
+    return this.client.request<DownloadConfigDocument>(appApiPath(`/downloads/config/${serializePathParameter(catalogKey, { name: 'catalogKey', style: 'simple', explode: false })}`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any, skipAuth: true, sdkworkUnwrapKind: 'item' });
   }
 }
 

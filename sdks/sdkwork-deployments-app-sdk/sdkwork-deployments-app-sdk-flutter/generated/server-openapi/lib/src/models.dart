@@ -7579,6 +7579,32 @@ class SdkWorkApiResponse {
   }
 }
 
+class SdkWorkResourceData {
+  final Map<String, dynamic> item;
+
+  SdkWorkResourceData({
+    required this.item
+  });
+
+  factory SdkWorkResourceData.fromJson(Map<String, dynamic> json) {
+    return SdkWorkResourceData(
+      item: (() {
+        final map = _sdkworkAsMap(json['item']);
+        if (map == null) {
+          throw FormatException('SdkWorkResourceData.item is required');
+        }
+        return map;
+      })()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'item': item,
+    };
+  }
+}
+
 class SdkWorkPageData {
   final List<Map<String, dynamic>> items;
   final PageInfo pageInfo;
@@ -13675,7 +13701,7 @@ class DownloadConfigArtifactDocument {
   final String format;
   final String pkgName;
   final String sha256;
-  final String url;
+  final String? url;
   final String deliveryType;
   final String? deviceForm;
   final String? installChannel;
@@ -13689,7 +13715,7 @@ class DownloadConfigArtifactDocument {
     required this.format,
     required this.pkgName,
     required this.sha256,
-    required this.url,
+    this.url,
     required this.deliveryType,
     this.deviceForm,
     this.installChannel,
@@ -13741,13 +13767,7 @@ class DownloadConfigArtifactDocument {
         }
         return value;
       })(),
-      url: (() {
-        final value = json['url']?.toString();
-        if (value == null) {
-          throw FormatException('DownloadConfigArtifactDocument.url is required');
-        }
-        return value;
-      })(),
+      url: json['url']?.toString(),
       deliveryType: (() {
         final value = json['deliveryType']?.toString();
         if (value == null) {
@@ -22653,7 +22673,13 @@ class DownloadConfigPublicRetrieveResponse {
         }
         return value;
       })(),
-      data: json['data'],
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('DownloadConfigPublicRetrieveResponse.data is required');
+        }
+        return map;
+      })(),
       traceId: (() {
         final value = json['traceId']?.toString();
         if (value == null) {

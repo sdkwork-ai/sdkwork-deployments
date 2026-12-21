@@ -4,12 +4,16 @@
 
 `GET /app/v3/api/downloads/config/{catalogKey}` (`downloadConfig.public.retrieve`) returns one
 published catalog projected onto the portal `config/downloads.config.json` structure
-(`schemaVersion: 1`, `release`, `artifacts`). It is anonymous, like the catalog read, and the
+(`schemaVersion: 1`, `release`, `artifacts`). It is a single-resource payload, so the document is
+returned at `data.item` under `SdkWorkApiResponse` (API_SPEC section 15.1.2). It is anonymous, like
+the catalog read, and the
 existing `/app/v3/api/downloads/catalog/{catalogKey}` document is unchanged.
 
 The projection (`PublicDownloadConfigDocument::from_catalog`) owns the catalog -> portal mapping:
 `product.version/channel` become `release.version/channel`, every installer action becomes one
-artifact with `os`, `arch`, `format`, `pkgName`, `sha256`, `url` and `deliveryType`; `harmonyos`
+artifact with `os`, `arch`, `format`, `pkgName`, `sha256` and `deliveryType`, plus `url` only when
+the installer carries an explicit href (the portal document omits `url` and derives it from
+`release.downloadBaseUrl`); `harmonyos`
 uses the card kind to select `harmonyos_pc` / `harmonyos_mobile`; a mini-program card's `generic`
 action becomes the `miniprogram` QR entry. Container surfaces and disabled installers are omitted.
 

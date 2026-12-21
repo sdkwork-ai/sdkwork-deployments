@@ -119,6 +119,7 @@ export type { DeployUploadSessionResponse } from './deploy-upload-session-respon
 export type { CompletedUploadPartInput } from './completed-upload-part-input';
 export type { CompleteDeployUploadSessionRequest } from './complete-deploy-upload-session-request';
 export type { SdkWorkApiResponse } from './sdk-work-api-response';
+export type { SdkWorkResourceData } from './sdk-work-resource-data';
 export type { SdkWorkPageData } from './sdk-work-page-data';
 export type { PageInfo } from './page-info';
 export type { SdkWorkPlatformErrorCode } from './sdk-work-platform-error-code';

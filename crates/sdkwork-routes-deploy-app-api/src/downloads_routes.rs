@@ -25,7 +25,7 @@ use sdkwork_deploy_contract::{
     PublicDownloadConfigDocument, PublicDownloadFeedQuery, PublicDownloadUpdateQuery,
 };
 use sdkwork_deploy_feed::render_yaml;
-use sdkwork_routes_deploy_common::{finish_api_json, ok_json};
+use sdkwork_routes_deploy_common::{envelope, finish_api_json, ok_json};
 use sdkwork_web_core::WebRequestContext;
 use std::sync::Arc;
 
@@ -120,8 +120,10 @@ async fn public_download_config(
 /// catalog.
 ///
 /// The Deployments catalog remains the single installer authority; this projection exposes its
-/// fields in the schedule the portal download page consumes, so the page normalizes one
-/// document shape whether it is inline in the application runtime settings or linked here.
+/// fields in the shape the portal download page consumes, so the page normalizes one document
+/// whether it is inline in the application runtime settings or linked here. The document is the
+/// whole payload of this retrieve operation, so it is returned under `data.item` per
+/// `API_SPEC.md` section 15.1.2.
 async fn public_download_config_document(
     ctx: WebRequestContext,
     State(state): State<DownloadsReadState>,
@@ -139,7 +141,9 @@ async fn public_download_config_document(
                     base_url: request_base(&headers),
                 })
                 .await?;
-            ok_json(PublicDownloadConfigDocument::from_catalog(&document))
+            ok_json(envelope::resource(PublicDownloadConfigDocument::from_catalog(
+                &document,
+            )))
         }
         .await,
     )

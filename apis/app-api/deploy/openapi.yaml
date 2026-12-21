@@ -7816,7 +7816,7 @@ paths:
     get:
       operationId: downloadConfig.public.retrieve
       summary: Published download configuration in the portal downloads.config.json structure
-      description: 'Anonymous surface: only PUBLISHED catalogs are reachable, hidden cards and disabled installers are omitted, and no tenant identifier is returned. The document has the same structure as the portal config/downloads.config.json (schemaVersion 1, release, artifacts), so the download page normalizes one shape.'
+      description: 'Anonymous surface: only PUBLISHED catalogs are reachable, hidden cards and disabled installers are omitted, and no tenant identifier is returned. data.item is the portal download configuration document and has the same structure as the portal config/downloads.config.json (schemaVersion 1, release, artifacts), so the download page normalizes one shape. The artifact url is omitted when the installer address is derived from release.downloadBaseUrl.'
       tags:
       - downloads
       security: []
@@ -7837,7 +7837,14 @@ paths:
                   - data
                   properties:
                     data:
-                      $ref: '#/components/schemas/DownloadConfigDocument'
+                      allOf:
+                      - $ref: '#/components/schemas/SdkWorkResourceData'
+                      - type: object
+                        required:
+                        - item
+                        properties:
+                          item:
+                            $ref: '#/components/schemas/DownloadConfigDocument'
         '404':
           description: Resource not found
           content:
@@ -16672,7 +16679,7 @@ components:
     DownloadConfigDocument:
       type: object
       additionalProperties: false
-      description: 'Portal download configuration, structurally identical to the portal config/downloads.config.json (schemaVersion 1, release, artifacts).'
+      description: 'Portal download configuration, structurally identical to the portal config/downloads.config.json (schemaVersion 1, release, artifacts). Field names, optionality and value types are the portal document contract; do not add a field here without the portal normalizer accepting it.'
       required:
       - schemaVersion
       - release
@@ -16715,7 +16722,6 @@ components:
       - format
       - pkgName
       - sha256
-      - url
       - deliveryType
       properties:
         id:
@@ -16745,6 +16751,7 @@ components:
           type: string
         url:
           type: string
+          description: 'Explicit installer address. Omitted when the portal derives it from release.downloadBaseUrl and pkgName.'
         deliveryType:
           type: string
           enum:

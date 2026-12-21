@@ -5,7 +5,8 @@ export interface DownloadConfigArtifactDocument {
   format: string;
   pkgName: string;
   sha256: string;
-  url: string;
+  /** Explicit installer address. Omitted when the portal derives it from release.downloadBaseUrl and pkgName. */
+  url?: string;
   deliveryType: 'binary' | 'store' | 'qr';
   deviceForm?: 'phone' | 'tablet' | 'all' | 'desktop';
   installChannel?: 'store' | 'tablet' | 'direct' | 'beta' | 'enterprise' | 'qr';

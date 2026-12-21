@@ -535,6 +535,10 @@ pub struct PublicDownloadAction {
 /// `schemaVersion: 1`, a `release` block, and one `artifacts` entry per installer. The
 /// rendering portal normalizes exactly this shape, so the backend never hands the
 /// download page a second, drifting document format.
+///
+/// `url` is optional on purpose: the authored document omits it whenever the installer
+/// address is derived from `release.downloadBaseUrl` plus `pkgName`, and the portal
+/// resolves that case itself. An entry that carries an explicit `href` keeps it.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct PublicDownloadConfigDocument {
     #[serde(rename = "schemaVersion")]
@@ -564,7 +568,8 @@ pub struct PublicDownloadConfigArtifact {
     #[serde(rename = "pkgName")]
     pub pkg_name: String,
     pub sha256: String,
-    pub url: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
     #[serde(rename = "deliveryType")]
     pub delivery_type: String,
     #[serde(rename = "deviceForm", default, skip_serializing_if = "Option::is_none")]
@@ -612,7 +617,7 @@ impl PublicDownloadConfigDocument {
                     format: portal_download_format(&action.file_name),
                     pkg_name,
                     sha256: action.sha256.clone().unwrap_or_default().to_ascii_lowercase(),
-                    url: action.href.clone(),
+                    url: Some(action.href.clone()).filter(|href| !href.is_empty()),
                     delivery_type: if is_mini_program {
                         "qr".to_owned()
                     } else {
@@ -978,6 +983,7 @@ mod tests {
         assert_eq!(win.pkg_name, "Portal-0.2.2-win-x64.exe");
         assert_eq!(win.delivery_type, "binary");
         assert_eq!(win.sha256, "ab".repeat(32));
+        assert_eq!(win.url.as_deref(), Some("https://cdn.example.com/win-x64"));
         assert_eq!(config.artifacts[1].os, "harmonyos_pc");
         assert_eq!(config.artifacts[2].os, "harmonyos_mobile");
         assert_eq!(config.artifacts[3].pkg_name, "ios");
@@ -991,5 +997,49 @@ mod tests {
         assert_eq!(json["schemaVersion"], 1);
         assert_eq!(json["artifacts"][0]["pkgName"], "Portal-0.2.2-win-x64.exe");
         assert_eq!(json["artifacts"][4]["deliveryType"], "qr");
+        // The document keys stay identical to the portal's config/downloads.config.json.
+        let keys: Vec<&str> = json
+            .as_object()
+            .unwrap()
+            .keys()
+            .map(String::as_str)
+            .collect();
+        assert_eq!(keys, vec!["artifacts", "release", "schemaVersion"]);
+        let release_keys: Vec<&str> = json["release"]
+            .as_object()
+            .unwrap()
+            .keys()
+            .map(String::as_str)
+            .collect();
+        assert_eq!(
+            release_keys,
+            vec!["channel", "downloadBaseUrl", "releasedAt", "version"]
+        );
+    }
+
+    #[test]
+    fn an_installer_without_href_omits_url() {
+        let mut installer = action("win-x64", "windows", "x64", "Portal.exe");
+        installer.href = String::new();
+        let catalog = PublicDownloadCatalogDocument {
+            schema_version: "2026-05-18.sdkwork-download-catalog.v1".to_owned(),
+            generated_at: "2026-12-20T00:00:00Z".to_owned(),
+            product: PublicDownloadProduct {
+                id: "app.sdkwork.birdcoder2-portal".to_owned(),
+                name: "Portal".to_owned(),
+                version: "0.2.2".to_owned(),
+                channel: "stable".to_owned(),
+            },
+            cards: vec![card("desktop", "desktop", vec![installer])],
+        };
+
+        let config = PublicDownloadConfigDocument::from_catalog(&catalog);
+        assert_eq!(config.artifacts.len(), 1);
+        assert!(config.artifacts[0].url.is_none());
+        let json = serde_json::to_value(&config).unwrap();
+        assert!(
+            json["artifacts"][0].get("url").is_none(),
+            "url must be absent so the portal derives it from release.downloadBaseUrl"
+        );
     }
 }
