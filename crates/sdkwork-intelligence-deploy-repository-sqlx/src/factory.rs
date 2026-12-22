@@ -27,6 +27,14 @@ pub const UNINSTALL_PENDING_IDENTITY_DISABLE: &str = "pending_identity_disable";
 pub const UNINSTALL_IDENTITY_DISABLED: &str = "identity_disabled";
 pub const UNINSTALL_COMPLETE: &str = "complete";
 
+/// Application columns needed to derive readiness. `platform_target_count` is
+/// derived from `deploy_app_platform_target`, not a stored `deploy_app` column.
+const READINESS_APP_FACTS_SQL: &str = "SELECT a.app_status, a.identity_status,
+        (SELECT COUNT(*) FROM deploy_app_platform_target t
+          WHERE t.app_id = a.id AND t.deleted_at IS NULL) AS platform_target_count
+ FROM deploy_app a
+ WHERE a.tenant_id = $1 AND a.uuid = $2 AND a.deleted_at IS NULL";
+
 impl DeployRepository {
     /// Loads the facts the readiness derivation needs for one application.
     ///
@@ -38,16 +46,16 @@ impl DeployRepository {
         tenant_id: i64,
         app_id: &str,
     ) -> DeployServiceResult<sdkwork_deploy_core::FactoryReadinessFacts> {
-        let app_row = sqlx::query(
-            "SELECT app_status, identity_status, platform_target_count
-             FROM deploy_app
-             WHERE tenant_id = $1 AND uuid = $2 AND deleted_at IS NULL",
-        )
-        .bind(tenant_id)
-        .bind(app_id)
-        .fetch_optional(&self.pool)
-        .await
-        .map_err(|error| store_error("read deploy_app readiness facts", error))?;
+        // `platform_target_count` is derived from `deploy_app_platform_target`,
+        // exactly as `apps.source.retrieve` does. It is not a stored column on
+        // `deploy_app`; selecting it directly turned every readiness read into a
+        // PostgreSQL "column does not exist" 500.
+        let app_row = sqlx::query(READINESS_APP_FACTS_SQL)
+            .bind(tenant_id)
+            .bind(app_id)
+            .fetch_optional(&self.pool)
+            .await
+            .map_err(|error| store_error("read deploy_app readiness facts", error))?;
         let Some(app_row) = app_row else {
             return Err(DeployServiceError::not_found("app not found"));
         };
@@ -229,5 +237,21 @@ impl DeployRepository {
             row.try_get("uninstall_status").unwrap_or_default(),
             row.try_get("app_status").unwrap_or_default(),
         ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::READINESS_APP_FACTS_SQL;
+
+    #[test]
+    fn readiness_query_derives_platform_target_count_from_its_own_table() {
+        assert!(READINESS_APP_FACTS_SQL.contains("deploy_app_platform_target"));
+        assert!(READINESS_APP_FACTS_SQL.contains("AS platform_target_count"));
+        assert!(
+            !READINESS_APP_FACTS_SQL
+                .contains("SELECT app_status, identity_status, platform_target_count"),
+            "deploy_app has no platform_target_count column; selecting it directly is a 500"
+        );
     }
 }
