@@ -33,6 +33,8 @@ fn deploy_backend_context_from_web_request(
     Some(DeployBackendRequestContext {
         operator_id: principal.user_id().parse().ok(),
         tenant_id: principal.tenant_id().parse().ok(),
+        organization_id: sdkwork_utils_rust::organization_scope_id(principal.organization_id())
+            .and_then(|value| i64::try_from(value).ok()),
     })
 }
 

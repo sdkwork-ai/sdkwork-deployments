@@ -226,6 +226,12 @@ mod permission_tests {
 pub struct DeployBackendRequestContext {
     pub operator_id: Option<i64>,
     pub tenant_id: Option<i64>,
+    /// Verified login organization scope projected by the backend host. A
+    /// tenant-level login resolves to `0` (or an absent claim, normalized by
+    /// the service), and an organization login resolves to its positive id.
+    /// `None` together with a `None` tenant is the platform operator context.
+    #[serde(default)]
+    pub organization_id: Option<i64>,
 }
 
 /// Traffic usage event list filters (per-domain / per-server-IP / per-app).

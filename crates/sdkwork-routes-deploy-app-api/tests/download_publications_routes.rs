@@ -414,6 +414,7 @@ async fn tenant_and_operator_come_from_the_verified_context_not_the_body() {
             DeployBackendRequestContext {
                 operator_id: Some(4242),
                 tenant_id: Some(7001),
+                organization_id: None,
             },
             "write context must come from the verified credential"
         );

@@ -17,11 +17,14 @@ paths:
       operationId: apps.list
       summary: 获取应用台账列表
       description: >-
-        The operator application ledger: every application in the operator's
-        tenant, or across tenants when the request context carries no tenant.
-        Ownership (`ownership_scope`, `owner_organization_id`, `scope`) and
-        endpoint kind (`app_kind`) are filters, never grants: reach is bounded by
-        the route permission and by the tenant scope of the operator context.
+        The operator application ledger. A tenant-bound operator context binds the
+        verified tenant and its resolved organization scope: an `ORGANIZATION`
+        login sees only that organization's rows, while a `TENANT` login sees only
+        tenant-global rows with `organization_id = 0`. A platform operator context
+        with no tenant sees every tenant and organization and may narrow with
+        `tenant_id`. Ownership (`ownership_scope`, `owner_organization_id`,
+        `scope`) and endpoint kind (`app_kind`) filters only narrow the resolved
+        scope; they never grant access or widen it.
       tags:
       - app
       security:
@@ -40,9 +43,10 @@ paths:
       - name: tenant_id
         in: query
         description: >-
-          Restrict the ledger to one tenant. Absent uses the operator context's
-          tenant, or every tenant when the context carries none. A tenant-scoped
-          operator naming a different tenant is rejected.
+          Restrict a platform operator ledger to one tenant. Absent uses the
+          operator context's tenant, or every tenant when the context carries
+          none. A tenant-bound operator naming a different tenant is rejected;
+          the parameter never overrides the resolved organization scope.
         schema:
           type: string
           format: int64
@@ -51,8 +55,8 @@ paths:
       - name: ownership_scope
         in: query
         description: >-
-          Restrict the ledger to one ownership mode: `TENANT`
-          (`organizationId` `"0"`), `ORGANIZATION`, or `USER`.
+          Restrict the ledger to one ownership mode inside the resolved scope:
+          `TENANT` (`organizationId` `"0"`), `ORGANIZATION`, or `USER`.
         schema:
           $ref: '#/components/schemas/AppOwnerType'
       - name: scope

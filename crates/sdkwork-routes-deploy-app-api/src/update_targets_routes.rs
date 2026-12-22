@@ -72,6 +72,7 @@ fn write_context(context: &DeployAppRequestContext) -> DeployBackendRequestConte
     DeployBackendRequestContext {
         operator_id: context.actor_id,
         tenant_id: Some(context.tenant_id),
+        organization_id: context.organization_id,
     }
 }
 

@@ -1047,9 +1047,11 @@ impl DeployRepositoryPort for DeployRepository {
     async fn list_apps_admin(
         &self,
         tenant_filter: Option<i64>,
+        organization_filter: Option<i64>,
         query: &ListAppsQuery,
     ) -> DeployServiceResult<AppPage> {
-        self.list_apps_admin_repo(tenant_filter, query).await
+        self.list_apps_admin_repo(tenant_filter, organization_filter, query)
+            .await
     }
 
     async fn retrieve_app(&self, tenant_id: i64, app_id: &str) -> DeployServiceResult<AppResponse> {

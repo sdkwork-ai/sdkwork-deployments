@@ -469,6 +469,35 @@ async fn organization_scope_binds_raw_rows_before_any_ownership_facet() {
         .await
         .expect("facets narrow without widening");
     assert!(broadened.items.is_empty());
+
+    let organization_operator = repository
+        .list_apps_admin(Some(TENANT_A), Some(ORG_A), &quiet_filters())
+        .await
+        .expect("operator scoped to one organization");
+    assert_eq!(listed_ids(&organization_operator), vec![uuid_for(82_002)]);
+
+    let tenant_operator = repository
+        .list_apps_admin(Some(TENANT_A), Some(0), &quiet_filters())
+        .await
+        .expect("operator scoped to the tenant-global bucket");
+    let mut tenant_operator_ids = listed_ids(&tenant_operator);
+    tenant_operator_ids.sort();
+    let mut expected_tenant_operator_ids =
+        vec![uuid_for(82_001), uuid_for(82_003), uuid_for(82_004)];
+    expected_tenant_operator_ids.sort();
+    assert_eq!(tenant_operator_ids, expected_tenant_operator_ids);
+
+    let platform_operator = repository
+        .list_apps_admin(None, None, &quiet_filters())
+        .await
+        .expect("platform operator ledger spans tenants and organizations");
+    assert_eq!(platform_operator.items.len(), 5);
+
+    let platform_tenant_filter = repository
+        .list_apps_admin(Some(TENANT_A), None, &quiet_filters())
+        .await
+        .expect("platform operator narrows to one tenant without an organization binding");
+    assert_eq!(platform_tenant_filter.items.len(), 5);
 }
 
 #[tokio::test]
@@ -684,18 +713,14 @@ async fn another_tenants_and_another_persons_apps_stay_invisible() {
         .list_apps(TENANT_A, Some(ALICE), None, &quiet_filters())
         .await
         .expect("alice lists the tenant-global scope");
-    assert!(
-        alice_tenant_view
-            .items
-            .iter()
-            .any(|app| app.id == alice_personal.id)
-    );
-    assert!(
-        alice_tenant_view
-            .items
-            .iter()
-            .any(|app| app.id == tenant_app.id)
-    );
+    assert!(alice_tenant_view
+        .items
+        .iter()
+        .any(|app| app.id == alice_personal.id));
+    assert!(alice_tenant_view
+        .items
+        .iter()
+        .any(|app| app.id == tenant_app.id));
     assert!(
         !alice_tenant_view
             .items
@@ -722,18 +747,16 @@ async fn another_tenants_and_another_persons_apps_stay_invisible() {
     // The operator ledger has no owner gate and, with no tenant in its
     // context, spans every tenant.
     let operator_view = repository
-        .list_apps_admin(None, &quiet_filters())
+        .list_apps_admin(None, None, &quiet_filters())
         .await
         .expect("operator lists every tenant");
-    assert!(
-        operator_view
-            .items
-            .iter()
-            .any(|app| app.id == other_tenant.id)
-    );
+    assert!(operator_view
+        .items
+        .iter()
+        .any(|app| app.id == other_tenant.id));
 
     let tenant_scoped = repository
-        .list_apps_admin(Some(TENANT_B), &quiet_filters())
+        .list_apps_admin(Some(TENANT_B), None, &quiet_filters())
         .await
         .expect("operator lists one tenant");
     assert_eq!(listed_ids(&tenant_scoped), vec![other_tenant.id.clone()]);

@@ -231,7 +231,7 @@ async fn unspecified_list_order_is_created_at_desc_then_id_desc() {
     );
 
     let admin_page = repository
-        .list_apps_admin(None, &quiet_filters())
+        .list_apps_admin(None, None, &quiet_filters())
         .await
         .expect("list operator apps");
     assert_eq!(

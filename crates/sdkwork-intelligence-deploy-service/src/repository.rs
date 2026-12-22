@@ -1451,13 +1451,18 @@ pub trait DeployRepositoryPort:
         query: &ListAppsQuery,
     ) -> DeployServiceResult<AppPage>;
 
-    /// The operator ledger: no owner gate, optional tenant scope.
+    /// The operator ledger: optional tenant scope, no app owner gate.
     ///
-    /// `tenant_filter` is `None` only for an operator context that carries no
-    /// tenant; every other caller resolves to exactly one tenant.
+    /// `tenant_filter` is `None` only for a platform operator context that
+    /// carries no tenant; every tenant-bound caller resolves to exactly one
+    /// tenant and one organization scope. `organization_filter` is the
+    /// verified subject scope for a tenant-bound login (the sentinel `0` for
+    /// TENANT, the positive claim for ORGANIZATION), and `None` only for the
+    /// cross-tenant platform operator ledger.
     async fn list_apps_admin(
         &self,
         tenant_filter: Option<i64>,
+        organization_filter: Option<i64>,
         query: &ListAppsQuery,
     ) -> DeployServiceResult<AppPage>;
 

@@ -13,13 +13,13 @@ use sdkwork_deploy_core::{
     effective_app_domain_label, effective_app_domain_suffixes, normalize_app_domain_label,
     normalize_app_domain_suffixes,
 };
-use sqlx::{AssertSqlSafe, Row, postgres::PgRow};
+use sqlx::{postgres::PgRow, AssertSqlSafe, Row};
 
-use crate::DeployRepository;
 use crate::support::{
     new_uuid, next_id, optional_datetime, optional_int64_string, pagination, required_datetime,
     resolve_app_internal_id, sha256_hex, store_error, string_list_from_row, string_list_to_json,
 };
+use crate::DeployRepository;
 use sdkwork_intelligence_deploy_service::repository::AppIdentityProvisioningTarget;
 
 const APP_SELECT: &str =
@@ -333,7 +333,11 @@ impl DeployRepository {
         // settings). It is validated as a bounded JSON object here, at the
         // persistence boundary, so `apps.create` never stores a scalar or an
         // unbounded blob that the runtime read path would have to reject later.
-        let runtime_config = normalize_app_runtime_config(request.runtime_config.as_ref())?;
+        // `deploy_app.runtime_config` is `JSONB NOT NULL DEFAULT '{}'`; an
+        // absent create payload must not bind NULL over that default. Update
+        // keeps `None` as "retain the stored document".
+        let runtime_config = normalize_app_runtime_config(request.runtime_config.as_ref())?
+            .unwrap_or_else(|| serde_json::json!({}));
 
         // Idempotent replay. `apps.create` is `x-sdkwork-idempotent: true` and the
         // contract calls `Idempotency-Key` required, so the same key must yield
@@ -437,7 +441,7 @@ impl DeployRepository {
         .bind(request.description.as_deref())
         .bind(AppStatus::Draft.as_str())
         .bind(app_type)
-        .bind(runtime_config.as_ref())
+        .bind(&runtime_config)
         .bind(&metadata)
         .bind(&default_environment)
         .bind(app_domain_label.as_deref())
@@ -578,18 +582,19 @@ impl DeployRepository {
     }
 
     /// The operator ledger: the same facets as [`Self::list_apps_repo`], with
-    /// the tenant supplied by the operator context instead of the caller's
-    /// subject, and **without** the owner gate.
+    /// the tenant and organization scope supplied by the verified operator
+    /// context instead of the caller's request, and **without** the app owner
+    /// gate.
     ///
-    /// Reach on this surface is the route's permission (`deploy.apps.read`) plus
-    /// the tenant scope: a context that names a tenant sees exactly that tenant,
-    /// and only a context with no tenant — a platform operator — sees every
-    /// tenant. That is the conservative reading of the admin ledger: the
-    /// cross-tenant answer requires an operator who is not tenant-scoped, not a
-    /// filter value a tenant member could type.
+    /// A tenant-bound context binds exactly one tenant and its resolved
+    /// organization scope (`0` for TENANT, positive for ORGANIZATION). Only a
+    /// platform operator context with no tenant sees every tenant and every
+    /// organization; that cross-tenant answer can never be selected by a
+    /// tenant member through a filter value.
     pub(super) async fn list_apps_admin_repo(
         &self,
         tenant_filter: Option<i64>,
+        organization_scope: Option<i64>,
         query: &ListAppsQuery,
     ) -> DeployServiceResult<AppPage> {
         let (page, page_size, offset) = pagination(query.page, query.page_size);
@@ -610,16 +615,19 @@ impl DeployRepository {
             .filter(|value| !value.is_empty())
             .map(|value| format!("%{}%", value.to_ascii_lowercase()))
             .unwrap_or_default();
+        let scoped_organization = organization_scope.map(|scope| scope.max(0));
         let predicate = format!(
             "($1::bigint IS NULL OR a.tenant_id = $1)
+             AND ($2::bigint IS NULL OR a.organization_id = $2)
              AND a.deleted_at IS NULL
              AND {}",
-            Self::app_inventory_filters(2, 3, 4, 5)
+            Self::app_inventory_filters(3, 4, 5, 6)
         );
         let count_row = sqlx::query(AssertSqlSafe(format!(
             "SELECT COUNT(*) AS total FROM deploy_app a WHERE {predicate}"
         )))
         .bind(tenant_filter)
+        .bind(scoped_organization)
         .bind(ownership_scope)
         .bind(&keyword)
         .bind(organization_filter)
@@ -633,9 +641,10 @@ impl DeployRepository {
             "SELECT {APP_SELECT}
              FROM deploy_app a
              WHERE {predicate}
-             ORDER BY a.created_at DESC, a.id DESC LIMIT $6 OFFSET $7"
+             ORDER BY a.created_at DESC, a.id DESC LIMIT $7 OFFSET $8"
         )))
         .bind(tenant_filter)
+        .bind(scoped_organization)
         .bind(ownership_scope)
         .bind(keyword)
         .bind(organization_filter)
@@ -1791,7 +1800,7 @@ fn map_signing_identity_row(row: &PgRow) -> Result<SigningIdentityResponse, Depl
 
 #[cfg(test)]
 mod tests {
-    use super::{GENERATED_SLUG_PREFIX, MAX_SLUG_LEN, resolve_app_slug};
+    use super::{resolve_app_slug, GENERATED_SLUG_PREFIX, MAX_SLUG_LEN};
 
     const UUID: &str = "1b5eb653-9c2e-4f1a-8b77-2c4d5e6f7a8b";
 

@@ -56,8 +56,14 @@ impl DeployBackendApi for DeployService {
             (Some(context_tenant), _) => Some(context_tenant),
             (None, requested) => requested,
         };
+        // A tenant-bound operator session is subject to the resolved
+        // organization scope. The cross-tenant platform operator (no tenant in
+        // its verified context) keeps the explicit platform ledger, including
+        // when it narrows the page to one target tenant.
+        let organization_scope =
+            context_tenant.map(|_| context.organization_id.unwrap_or(0).max(0));
         self.repository
-            .list_apps_admin(effective_tenant, &query.filter())
+            .list_apps_admin(effective_tenant, organization_scope, &query.filter())
             .await
     }
 

@@ -19,7 +19,7 @@ use sdkwork_deploy_contract::DeployBackendRequestContext;
 use sdkwork_routes_deploy_backend_api::{
     deploy_backend_api_domain_context_injectors, DeployBackendContextInjector,
 };
-use sdkwork_web_core::{DomainContextInjector, WebRequestContext};
+use sdkwork_web_core::{DomainContextInjector, WebLoginScope, WebRequestContext};
 
 /// Builds the web context the framework would hand a dual-token operator.
 fn operator_context() -> WebRequestContext {
@@ -71,6 +71,17 @@ fn anonymous_context() -> WebRequestContext {
     .expect("anonymous request context must deserialize")
 }
 
+fn organization_operator_context() -> WebRequestContext {
+    let mut context = operator_context();
+    let principal = context
+        .principal
+        .as_mut()
+        .expect("operator context has a principal");
+    principal.tenancy.organization_id = Some("910001".to_owned());
+    principal.tenancy.login_scope = WebLoginScope::Organization;
+    context
+}
+
 fn backend_request() -> Request {
     Request::builder()
         .uri("/backend/v3/api/apps/app-1/update_targets")
@@ -94,6 +105,27 @@ fn exported_injector_writes_the_backend_request_context() {
 
     assert_eq!(injected.tenant_id, Some(100_001));
     assert_eq!(injected.operator_id, Some(1));
+    assert_eq!(
+        injected.organization_id,
+        Some(0),
+        "a TENANT login carries the resolved sentinel scope"
+    );
+}
+
+#[test]
+fn exported_injector_projects_the_organization_login_scope() {
+    let mut request = backend_request();
+
+    for injector in deploy_backend_api_domain_context_injectors() {
+        injector.inject(&mut request, &organization_operator_context());
+    }
+
+    let injected = request
+        .extensions()
+        .get::<DeployBackendRequestContext>()
+        .expect("the exported backend injector must insert DeployBackendRequestContext");
+    assert_eq!(injected.tenant_id, Some(100_001));
+    assert_eq!(injected.organization_id, Some(910_001));
 }
 
 #[test]
