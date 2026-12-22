@@ -70,6 +70,12 @@ async fn creates_and_transitions_a_channel_release() {
         .await
         .expect("list");
     assert_eq!(listed.len(), 1);
+    let listed_by_numeric_anchor = repository
+        .list_channel_releases_repo(7, "7001", Some("development"))
+        .await
+        .expect("list by numeric application anchor");
+    assert_eq!(listed_by_numeric_anchor.len(), 1);
+    assert_eq!(listed_by_numeric_anchor[0].id, listed[0].id);
 
     let projected = repository
         .transition_channel_release_repo(
