@@ -4,7 +4,7 @@ import type { ApiRequestOptions, HttpClient } from '../http/client';
 import type { DownloadCatalogDocument, DownloadCatalogResponse, DownloadConfigDocument, DownloadPublicationRequest, DownloadUpdateConfigDocument } from '../types';
 
 
-export interface DownloadsDownloadPublicationsPublishParams {
+export interface DownloadsDownloadPublicationsCreateParams {
   idempotencyKey: string;
 }
 
@@ -16,15 +16,15 @@ export class DownloadsDownloadPublicationsApi {
   }
 
 
-/** Upsert a complete download catalog snapshot and publish it */
-  async publish(catalogKey: string, body: DownloadPublicationRequest, params: DownloadsDownloadPublicationsPublishParams, requestOptions?: ApiRequestOptions): Promise<DownloadCatalogResponse> {
+/** Create a complete download catalog snapshot and publish it */
+  async create(catalogKey: string, body: DownloadPublicationRequest, params: DownloadsDownloadPublicationsCreateParams, requestOptions?: ApiRequestOptions): Promise<DownloadCatalogResponse> {
     const requestHeaders = buildRequestHeaders(
       {
         'Idempotency-Key': { value: params.idempotencyKey, style: 'simple', explode: false },
       },
       {}
     );
-    return this.client.request<DownloadCatalogResponse>(appApiPath(`/download_publications/${serializePathParameter(catalogKey, { name: 'catalogKey', style: 'simple', explode: false })}`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'POST' as any, body, contentType: 'application/json', ...(requestHeaders !== undefined ? { headers: requestHeaders } : {}), sdkworkUnwrapKind: 'data' });
+    return this.client.request<DownloadCatalogResponse>(appApiPath(`/download_publications/${serializePathParameter(catalogKey, { name: 'catalogKey', style: 'simple', explode: false })}`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'POST' as any, body, contentType: 'application/json', ...(requestHeaders !== undefined ? { headers: requestHeaders } : {}), sdkworkUnwrapKind: 'item' });
   }
 }
 

@@ -881,6 +881,13 @@
     "path": "/app/v3/api/downloads/catalog/{catalogKey}",
     "summary": "Published download catalog rendered by the download page"
   },
+  "app:downloadConfig.public.retrieve": {
+    "api": "app",
+    "operationId": "downloadConfig.public.retrieve",
+    "method": "GET",
+    "path": "/app/v3/api/downloads/config/{catalogKey}",
+    "summary": "Published download configuration in the portal downloads.config.json structure"
+  },
   "app:downloadConfig.retrieve": {
     "api": "app",
     "operationId": "downloadConfig.retrieve",
@@ -895,12 +902,12 @@
     "path": "/app/v3/api/downloads/feed/{productKey}/{platform}/{architecture}/{channelFile}",
     "summary": "electron-updater channel file generated from the published release"
   },
-  "app:downloadPublications.publish": {
+  "app:downloadPublications.create": {
     "api": "app",
-    "operationId": "downloadPublications.publish",
+    "operationId": "downloadPublications.create",
     "method": "POST",
     "path": "/app/v3/api/download_publications/{catalogKey}",
-    "summary": "Upsert a complete download catalog snapshot and publish it"
+    "summary": "Create a complete download catalog snapshot and publish it"
   },
   "app:marketplace.scaffolds.install": {
     "api": "app",

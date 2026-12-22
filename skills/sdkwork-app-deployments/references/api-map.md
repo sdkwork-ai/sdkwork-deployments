@@ -91,7 +91,7 @@ credential-entry only and accepts the public application access token.
 | app | `deployments.retrieve` | GET | `/app/v3/api/apps/{appId}/deployments/{deploymentId}` | Retrieve a deployment |
 | app | `deployments.vmDispatch.create` | POST | `/app/v3/api/apps/{appId}/deployments/{deploymentId}/vm_dispatch` | Resolve and authorize one VM deployment target |
 | app | `deployments.vmObservations.create` | POST | `/app/v3/api/apps/{appId}/deployments/{deploymentId}/vm_observations` | Record a fenced VM deployment execution observation |
-| app | `downloadPublications.publish` | POST | `/app/v3/api/download_publications/{catalogKey}` | Upsert a complete download catalog snapshot and publish it |
+| app | `downloadPublications.create` | POST | `/app/v3/api/download_publications/{catalogKey}` | Create a complete download catalog snapshot and publish it |
 | app | `marketplace.scaffolds.install` | POST | `/app/v3/api/marketplace/scaffolds/{scaffoldUuid}/install` | Install a free, Git-backed template as a new application |
 | app | `marketplace.scaffolds.list` | GET | `/app/v3/api/marketplace/scaffolds` | Browse the tenant application scaffold marketplace |
 | app | `marketplace.scaffolds.retrieve` | GET | `/app/v3/api/marketplace/scaffolds/{scaffoldUuid}` | Retrieve a marketplace application scaffold |

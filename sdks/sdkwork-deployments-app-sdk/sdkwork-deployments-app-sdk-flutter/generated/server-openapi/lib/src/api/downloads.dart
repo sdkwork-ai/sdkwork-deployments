@@ -44,8 +44,8 @@ class DownloadsApi {
     })();
   }
 
-  /// Upsert a complete download catalog snapshot and publish it
-  Future<DownloadPublicationsPublishResponse?> downloadPublicationsPublish(String catalogKey, DownloadPublicationRequest body, String idempotencyKey) async {
+  /// Create a complete download catalog snapshot and publish it
+  Future<DownloadPublicationsCreateResponse201?> downloadPublicationsCreate(String catalogKey, DownloadPublicationRequest body, String idempotencyKey) async {
     final requestHeaders = buildRequestHeaders(
       <String, HeaderParameterSpec>{
         'Idempotency-Key': HeaderParameterSpec(idempotencyKey, 'simple', false, null),
@@ -56,7 +56,7 @@ class DownloadsApi {
     final response = await _client.post(ApiPaths.appPath('/download_publications/${serializePathParameter(catalogKey, const PathParameterSpec('catalogKey', 'simple', false))}'), body: payload, headers: requestHeaders, contentType: 'application/json');
     return (() {
       final map = sdkworkResponseAsMap(response);
-      return map == null ? null : DownloadPublicationsPublishResponse.fromJson(map);
+      return map == null ? null : DownloadPublicationsCreateResponse201.fromJson(map);
     })();
   }
 }

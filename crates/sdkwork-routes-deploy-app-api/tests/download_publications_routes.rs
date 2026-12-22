@@ -303,10 +303,10 @@ fn publication_route_is_protected_dual_token_write_idempotent_and_outside_public
     let manifest = app_route_manifest();
     let route = manifest
         .match_route("POST", "/app/v3/api/download_publications/demo")
-        .expect("downloadPublications.publish must be materialized into the app route manifest");
+        .expect("downloadPublications.create must be materialized into the app route manifest");
     assert_eq!(route.path, PUBLICATION_PATH);
     assert_eq!(route.method, HttpMethod::Post);
-    assert_eq!(route.operation_id, "downloadPublications.publish");
+    assert_eq!(route.operation_id, "downloadPublications.create");
     assert_eq!(route.auth, RouteAuth::DualToken);
     assert_eq!(route.required_permission, Some("deploy.downloads.write"));
     assert!(route.idempotent);
@@ -340,14 +340,14 @@ async fn publication_upserts_catalog_card_items_and_updates_then_publishes() {
         ))
         .await
         .expect("the publication route must answer");
-    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.status(), StatusCode::CREATED);
 
     let body = response.into_body().collect().await.unwrap().to_bytes();
     let payload: serde_json::Value = serde_json::from_slice(&body).unwrap();
     assert_eq!(payload["code"], 0);
-    assert_eq!(payload["data"]["catalogKey"], "demo");
-    assert_eq!(payload["data"]["status"], "PUBLISHED");
-    assert_eq!(payload["data"]["revision"], "4");
+    assert_eq!(payload["data"]["item"]["catalogKey"], "demo");
+    assert_eq!(payload["data"]["item"]["status"], "PUBLISHED");
+    assert_eq!(payload["data"]["item"]["revision"], "4");
 
     let calls = downloads.calls();
     let operations: Vec<&str> = calls.iter().map(|call| call.operation.as_str()).collect();
@@ -404,7 +404,7 @@ async fn tenant_and_operator_come_from_the_verified_context_not_the_body() {
         ))
         .await
         .expect("the publication route must answer");
-    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.status(), StatusCode::CREATED);
 
     let calls = downloads.calls();
     assert!(!calls.is_empty());
@@ -414,7 +414,7 @@ async fn tenant_and_operator_come_from_the_verified_context_not_the_body() {
             DeployBackendRequestContext {
                 operator_id: Some(4242),
                 tenant_id: Some(7001),
-                organization_id: None,
+                organization_id: Some(0),
             },
             "write context must come from the verified credential"
         );

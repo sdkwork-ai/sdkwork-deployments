@@ -1575,7 +1575,7 @@ async fn dispatch_vm_deployment(
     Path((app_id, deployment_id)): Path<(String, String)>,
     Json(request): Json<VmDeploymentDispatchRequest>,
 ) -> Response {
-    finish_api_json(
+    finish_created_api_json(
         &ctx,
         async {
             let context = require_app_context(context)?;
@@ -1596,7 +1596,7 @@ async fn report_vm_deployment_observation(
     Path((app_id, deployment_id)): Path<(String, String)>,
     Json(request): Json<VmDeploymentObservationRequest>,
 ) -> Response {
-    finish_api_json(
+    finish_created_api_json(
         &ctx,
         async {
             let context = require_app_context(context)?;

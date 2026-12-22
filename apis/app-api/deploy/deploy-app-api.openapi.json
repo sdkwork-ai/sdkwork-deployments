@@ -10376,8 +10376,8 @@
           }
         },
         "responses": {
-          "200": {
-            "description": "Existing dispatch binding and immutable target returned idempotently",
+          "201": {
+            "description": "Dispatch binding created, or the existing binding and immutable target returned idempotently",
             "content": {
               "application/json": {
                 "schema": {
@@ -10504,14 +10504,7 @@
         "x-sdkwork-idempotent": true,
         "parameters": [
           {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 256
-            }
+            "$ref": "#/components/parameters/IdempotencyKeyParam"
           }
         ],
         "requestBody": {
@@ -10525,8 +10518,8 @@
           }
         },
         "responses": {
-          "200": {
-            "description": "Observation accepted or exactly replayed",
+          "201": {
+            "description": "Observation recorded, or the exact observation replayed idempotently",
             "content": {
               "application/json": {
                 "schema": {
@@ -13926,9 +13919,9 @@
     },
     "/app/v3/api/download_publications/{catalogKey}": {
       "post": {
-        "operationId": "downloadPublications.publish",
-        "summary": "Upsert a complete download catalog snapshot and publish it",
-        "description": "Protected release/download command. Upserts the catalog, its card, each installer with its optional update configuration, then publishes the catalog. Tenant and operator come from the verified credential, never from the request body.",
+        "operationId": "downloadPublications.create",
+        "summary": "Create a complete download catalog snapshot and publish it",
+        "description": "Protected release/download create operation. Upserts the catalog, its card, each installer with its optional update configuration, then publishes the catalog. Tenant and operator come from the verified credential, never from the request body. Replaying the same idempotency key returns the same published catalog resource.",
         "tags": [
           "downloads"
         ],
@@ -13960,8 +13953,8 @@
           }
         },
         "responses": {
-          "200": {
-            "description": "Success",
+          "201": {
+            "description": "Published catalog resource created or replayed",
             "content": {
               "application/json": {
                 "schema": {
@@ -13976,7 +13969,15 @@
                       ],
                       "properties": {
                         "data": {
-                          "$ref": "#/components/schemas/DownloadCatalogResponse"
+                          "type": "object",
+                          "required": [
+                            "item"
+                          ],
+                          "properties": {
+                            "item": {
+                              "$ref": "#/components/schemas/DownloadCatalogResponse"
+                            }
+                          }
                         }
                       }
                     }

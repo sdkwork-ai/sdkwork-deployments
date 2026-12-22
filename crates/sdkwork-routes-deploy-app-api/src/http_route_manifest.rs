@@ -937,7 +937,7 @@ const HTTP_ROUTES: &[HttpRoute] = &[
         HttpMethod::Post,
         "/app/v3/api/download_publications/{catalogKey}",
         "downloads",
-        "downloadPublications.publish",
+        "downloadPublications.create",
     ).with_required_permission("deploy.downloads.write").with_idempotent(true),
     HttpRoute::dual_token(
         HttpMethod::Get,

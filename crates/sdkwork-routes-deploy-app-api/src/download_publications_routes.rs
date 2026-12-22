@@ -16,7 +16,7 @@ use sdkwork_deploy_contract::{
     DeployAppRequestContext, DeployBackendRequestContext, DeployDownloadsApi,
     DownloadPublicationRequest,
 };
-use sdkwork_routes_deploy_common::{finish_api_json, ok_json, ApiProblem};
+use sdkwork_routes_deploy_common::{envelope, finish_created_api_json, ok_json, ApiProblem};
 use sdkwork_web_core::WebRequestContext;
 use std::sync::Arc;
 
@@ -70,7 +70,7 @@ async fn publish_download_publication(
     Path(catalog_key): Path<String>,
     Json(request): Json<DownloadPublicationRequest>,
 ) -> Response {
-    finish_api_json(
+    finish_created_api_json(
         &ctx,
         async {
             let app_context = require_app_context(context)?;
@@ -115,7 +115,7 @@ async fn publish_download_publication(
                 .api
                 .publish_download_catalog(&context, &catalog_key)
                 .await?;
-            ok_json(catalog)
+            ok_json(envelope::resource(catalog))
         }
         .await,
     )

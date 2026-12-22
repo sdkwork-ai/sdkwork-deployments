@@ -21049,37 +21049,37 @@ class DeploymentsRetrieveResponse {
   }
 }
 
-class DeploymentsVmDispatchCreateResponse {
+class DeploymentsVmDispatchCreateResponse201 {
   final int code;
   final dynamic data;
   final String traceId;
 
-  DeploymentsVmDispatchCreateResponse({
+  DeploymentsVmDispatchCreateResponse201({
     required this.code,
     required this.data,
     required this.traceId
   });
 
-  factory DeploymentsVmDispatchCreateResponse.fromJson(Map<String, dynamic> json) {
-    return DeploymentsVmDispatchCreateResponse(
+  factory DeploymentsVmDispatchCreateResponse201.fromJson(Map<String, dynamic> json) {
+    return DeploymentsVmDispatchCreateResponse201(
       code: (() {
         final value = json['code'];
         if (value is! int) {
-          throw FormatException('DeploymentsVmDispatchCreateResponse.code is required');
+          throw FormatException('DeploymentsVmDispatchCreateResponse201.code is required');
         }
         return value;
       })(),
       data: (() {
         final map = _sdkworkAsMap(json['data']);
         if (map == null) {
-          throw FormatException('DeploymentsVmDispatchCreateResponse.data is required');
+          throw FormatException('DeploymentsVmDispatchCreateResponse201.data is required');
         }
         return map;
       })(),
       traceId: (() {
         final value = json['traceId']?.toString();
         if (value == null) {
-          throw FormatException('DeploymentsVmDispatchCreateResponse.traceId is required');
+          throw FormatException('DeploymentsVmDispatchCreateResponse201.traceId is required');
         }
         return value;
       })()
@@ -21095,37 +21095,37 @@ class DeploymentsVmDispatchCreateResponse {
   }
 }
 
-class DeploymentsVmObservationsCreateResponse {
+class DeploymentsVmObservationsCreateResponse201 {
   final int code;
   final dynamic data;
   final String traceId;
 
-  DeploymentsVmObservationsCreateResponse({
+  DeploymentsVmObservationsCreateResponse201({
     required this.code,
     required this.data,
     required this.traceId
   });
 
-  factory DeploymentsVmObservationsCreateResponse.fromJson(Map<String, dynamic> json) {
-    return DeploymentsVmObservationsCreateResponse(
+  factory DeploymentsVmObservationsCreateResponse201.fromJson(Map<String, dynamic> json) {
+    return DeploymentsVmObservationsCreateResponse201(
       code: (() {
         final value = json['code'];
         if (value is! int) {
-          throw FormatException('DeploymentsVmObservationsCreateResponse.code is required');
+          throw FormatException('DeploymentsVmObservationsCreateResponse201.code is required');
         }
         return value;
       })(),
       data: (() {
         final map = _sdkworkAsMap(json['data']);
         if (map == null) {
-          throw FormatException('DeploymentsVmObservationsCreateResponse.data is required');
+          throw FormatException('DeploymentsVmObservationsCreateResponse201.data is required');
         }
         return map;
       })(),
       traceId: (() {
         final value = json['traceId']?.toString();
         if (value == null) {
-          throw FormatException('DeploymentsVmObservationsCreateResponse.traceId is required');
+          throw FormatException('DeploymentsVmObservationsCreateResponse201.traceId is required');
         }
         return value;
       })()
@@ -22739,31 +22739,37 @@ class DownloadConfigRetrieveResponse {
   }
 }
 
-class DownloadPublicationsPublishResponse {
+class DownloadPublicationsCreateResponse201 {
   final int code;
   final dynamic data;
   final String traceId;
 
-  DownloadPublicationsPublishResponse({
+  DownloadPublicationsCreateResponse201({
     required this.code,
     required this.data,
     required this.traceId
   });
 
-  factory DownloadPublicationsPublishResponse.fromJson(Map<String, dynamic> json) {
-    return DownloadPublicationsPublishResponse(
+  factory DownloadPublicationsCreateResponse201.fromJson(Map<String, dynamic> json) {
+    return DownloadPublicationsCreateResponse201(
       code: (() {
         final value = json['code'];
         if (value is! int) {
-          throw FormatException('DownloadPublicationsPublishResponse.code is required');
+          throw FormatException('DownloadPublicationsCreateResponse201.code is required');
         }
         return value;
       })(),
-      data: json['data'],
+      data: (() {
+        final map = _sdkworkAsMap(json['data']);
+        if (map == null) {
+          throw FormatException('DownloadPublicationsCreateResponse201.data is required');
+        }
+        return map;
+      })(),
       traceId: (() {
         final value = json['traceId']?.toString();
         if (value == null) {
-          throw FormatException('DownloadPublicationsPublishResponse.traceId is required');
+          throw FormatException('DownloadPublicationsCreateResponse201.traceId is required');
         }
         return value;
       })()

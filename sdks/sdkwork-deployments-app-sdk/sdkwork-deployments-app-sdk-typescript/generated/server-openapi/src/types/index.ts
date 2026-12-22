@@ -356,8 +356,8 @@ export type { ChannelsRolloutsListResponse } from './channels-rollouts-list-resp
 export type { DeploymentsListResponse } from './deployments-list-response';
 export type { DeploymentsCreateResponse201 } from './deployments-create-response201';
 export type { DeploymentsRetrieveResponse } from './deployments-retrieve-response';
-export type { DeploymentsVmDispatchCreateResponse } from './deployments-vm-dispatch-create-response';
-export type { DeploymentsVmObservationsCreateResponse } from './deployments-vm-observations-create-response';
+export type { DeploymentsVmDispatchCreateResponse201 } from './deployments-vm-dispatch-create-response201';
+export type { DeploymentsVmObservationsCreateResponse201 } from './deployments-vm-observations-create-response201';
 export type { SigningIdentitiesListResponse } from './signing-identities-list-response';
 export type { SigningIdentitiesCreateResponse201 } from './signing-identities-create-response201';
 export type { SigningIdentitiesRetrieveResponse } from './signing-identities-retrieve-response';
@@ -393,7 +393,7 @@ export type { ScaffoldsVersionsCreateResponse201 } from './scaffolds-versions-cr
 export type { DownloadCatalogPublicRetrieveResponse } from './download-catalog-public-retrieve-response';
 export type { DownloadConfigPublicRetrieveResponse } from './download-config-public-retrieve-response';
 export type { DownloadConfigRetrieveResponse } from './download-config-retrieve-response';
-export type { DownloadPublicationsPublishResponse } from './download-publications-publish-response';
+export type { DownloadPublicationsCreateResponse201 } from './download-publications-create-response201';
 export type { AppsCapabilityRetrieveResponse } from './apps-capability-retrieve-response';
 export type { AppsCapabilityUpdateResponse } from './apps-capability-update-response';
 export type { AppsCapabilityReviewsListResponse } from './apps-capability-reviews-list-response';

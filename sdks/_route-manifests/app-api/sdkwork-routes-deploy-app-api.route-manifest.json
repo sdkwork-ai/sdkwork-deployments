@@ -3738,7 +3738,7 @@
     {
       "method": "POST",
       "path": "/app/v3/api/download_publications/{catalogKey}",
-      "operationId": "downloadPublications.publish",
+      "operationId": "downloadPublications.create",
       "tags": [
         "downloads"
       ],

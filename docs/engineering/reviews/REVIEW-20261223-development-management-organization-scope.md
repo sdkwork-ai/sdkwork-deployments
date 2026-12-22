@@ -38,6 +38,8 @@ the backend enforce the verified login organization scope for that surface.
 - `crates/sdkwork-intelligence-deploy-service/src/repository.rs`
 - `crates/sdkwork-deploy-contract/src/app_ports.rs`
 - `crates/sdkwork-routes-deploy-backend-api/src/web_bootstrap.rs`
+- `crates/sdkwork-routes-deploy-app-api/src/app_delivery_routes.rs`
+- `crates/sdkwork-routes-deploy-app-api/src/download_publications_routes.rs`
 - `crates/sdkwork-intelligence-deploy-repository-sqlx/tests/app_ownership_scope_postgres.rs`
 - `crates/sdkwork-intelligence-deploy-repository-sqlx/tests/app_response_deploy_application_id_postgres.rs`
 - `apis/app-api/deploy/openapi.yaml`, `apis/backend-api/deploy/openapi.yaml`,
@@ -51,14 +53,28 @@ the backend enforce the verified login organization scope for that surface.
   `cargo test -p sdkwork-routes-deploy-app-api --lib` — passed.
 - `cargo test -p sdkwork-routes-deploy-backend-api --test backend_context_injection`
   — 4 passed, covering TENANT sentinel `0` and ORGANIZATION positive projection.
+- `cargo test -p sdkwork-routes-deploy-app-api --test download_publications_routes`
+  — 5 passed after aligning the publication operation with create semantics.
 - `cargo test -p sdkwork-intelligence-deploy-repository-sqlx --test app_ownership_scope_postgres -- --ignored --nocapture`
   against a temporary PostgreSQL 18 database — 8 passed, covering both login
   scopes, ownership facets, create fixtures, and tenant-bound vs platform
   operator ledgers.
 - `check-tenant-isolation-sql.mjs --root .` and `check-pagination.mjs --workspace .` — passed.
-- `check-api-operation-patterns.mjs --workspace .` still reports pre-existing
-  contract violations in unrelated `vm_observations` / `download_publications`
-  operations.
+- `check-api-operation-patterns.mjs --workspace .`, response envelope, Rust
+  naming/manifest, and agent-skill registry freshness gates — passed.
+- Generated TypeScript app/backend SDK publish checks and builds passed; the
+  Flutter publish check could not run because the local `dart` executable is
+  not installed (no Dart source was hand-edited).
+
+## Create-operation contract closure
+
+`deployments.vmDispatch.create`, `deployments.vmObservations.create`, and
+`downloadPublications.create` now return HTTP `201` with the standard
+`SdkWorkApiResponse.data.item` resource envelope. The observation idempotency
+header now uses the canonical `IdempotencyKeyParam` (1–128 characters). The
+download publication operation was renamed from `publish` to `create`; its
+route, generated OpenAPI/SDK inputs, TypeScript and Flutter SDK output, and the
+agent-skill operation registry were regenerated from the authority.
 
 ## Residual
 
