@@ -29,7 +29,7 @@ use sdkwork_intelligence_deploy_service::DeployRepositoryPort;
 use sqlx::PgPool;
 
 const TENANT_ID: i64 = 7;
-const ORGANIZATION_ID: i64 = 9;
+const CALLER_ORGANIZATION_SCOPE: i64 = 0;
 const ACTOR_ID: i64 = 11;
 
 /// The decimal id of the seeded row. Deliberately **not** a snowflake: a fixture
@@ -110,7 +110,7 @@ async fn list_retrieve_and_update_report_the_rows_decimal_id_beside_the_uuid() {
         .list_apps(
             TENANT_ID,
             Some(ACTOR_ID),
-            Some(ORGANIZATION_ID),
+            Some(CALLER_ORGANIZATION_SCOPE),
             &every_reachable_app(),
         )
         .await
@@ -144,7 +144,7 @@ async fn list_retrieve_and_update_report_the_rows_decimal_id_beside_the_uuid() {
         .list_apps(
             TENANT_ID,
             Some(ACTOR_ID),
-            Some(ORGANIZATION_ID),
+            Some(CALLER_ORGANIZATION_SCOPE),
             &ListAppsQuery {
                 page: 1,
                 page_size: 20,
@@ -170,7 +170,7 @@ async fn list_retrieve_and_update_report_the_rows_decimal_id_beside_the_uuid() {
         .update_app(
             TENANT_ID,
             Some(ACTOR_ID),
-            Some(ORGANIZATION_ID),
+            Some(CALLER_ORGANIZATION_SCOPE),
             SEEDED_APP_UUID,
             &patch,
         )
@@ -196,7 +196,7 @@ async fn create_reports_the_decimal_anchor_of_the_row_it_wrote() {
     let created = repository
         .create_app(
             TENANT_ID,
-            Some(ORGANIZATION_ID),
+            Some(CALLER_ORGANIZATION_SCOPE),
             Some(ACTOR_ID),
             Some("anchor-create"),
             &CreateAppRequest {

@@ -13,13 +13,13 @@ use sdkwork_deploy_core::{
     effective_app_domain_label, effective_app_domain_suffixes, normalize_app_domain_label,
     normalize_app_domain_suffixes,
 };
-use sqlx::{postgres::PgRow, AssertSqlSafe, Row};
+use sqlx::{AssertSqlSafe, Row, postgres::PgRow};
 
+use crate::DeployRepository;
 use crate::support::{
     new_uuid, next_id, optional_datetime, optional_int64_string, pagination, required_datetime,
     resolve_app_internal_id, sha256_hex, store_error, string_list_from_row, string_list_to_json,
 };
-use crate::DeployRepository;
 use sdkwork_intelligence_deploy_service::repository::AppIdentityProvisioningTarget;
 
 const APP_SELECT: &str =
@@ -468,27 +468,28 @@ impl DeployRepository {
 
     /// Reachability predicate for one app row, given the caller's subject.
     ///
-    /// Two levels are shared and reachable by every member of the tenant
-    /// (`PLATFORM`, `TENANT`); a personal app is reachable only by its owner; an
-    /// organization app only inside its organization. `a.user_id = $2` is never
-    /// true when the caller has no user subject, so a service principal reads
-    /// exactly the shared levels and needs no separate branch — the same property
-    /// `zone_owner_gate` relies on in `domain_zones.rs`.
+    /// The verified login scope is an outer boundary, never a facet. A tenant
+    /// session resolves to the sentinel scope `0`, where the tenant-wide
+    /// (`PLATFORM`, `TENANT`) rows and the caller's own personal rows live. An
+    /// organization session resolves to its positive organization id and sees
+    /// only that organization's `ORGANIZATION`-owned rows; shared levels never
+    /// widen into an organization session. `a.user_id = $2` is never true when
+    /// the caller has no user subject, so a service principal reads only the
+    /// shared rows of the scope it already belongs to.
     ///
     /// This gate answers "may the caller reach this row". The `scope` facet in
-    /// [`Self::list_apps_repo`] answers "does this row belong on the page being
-    /// asked for", and the two stay apart for the same reason they do for zones:
-    /// the default ledger wants the caller's own apps *and* the shared ones,
-    /// while an audit view wants one level at a time.
+    /// [`Self::list_apps_repo`] only narrows that already-scoped reach; it can
+    /// never select a shared level for an organization session.
     ///
     /// Before this gate existed, `list_apps_repo` filtered on `tenant_id` alone,
     /// so every member of a tenant could list every app in it — including other
     /// people's personal apps.
     fn app_owner_gate(actor_parameter: usize, organization_parameter: usize) -> String {
         format!(
-            "(a.owner_type IN ('PLATFORM', 'TENANT')
-              OR (a.owner_type = 'USER' AND a.user_id = ${actor_parameter})
-              OR (a.owner_type = 'ORGANIZATION' AND ${organization_parameter} <> 0
+            "((a.owner_type IN ('PLATFORM', 'TENANT') AND ${organization_parameter} = 0)
+              OR (a.owner_type = 'USER' AND ${organization_parameter} = 0
+                  AND a.user_id = ${actor_parameter})
+              OR (a.owner_type = 'ORGANIZATION' AND ${organization_parameter} > 0
                   AND a.organization_id = ${organization_parameter}))"
         )
     }
@@ -502,8 +503,8 @@ impl DeployRepository {
     ) -> DeployServiceResult<AppPage> {
         let (page, page_size, offset) = pagination(query.page, query.page_size);
         // Absent maps to the empty string, which the predicate reads as "every
-        // level the caller can already reach". That keeps every caller that never
-        // sends `ownership_scope` on the answer it had before the parameter existed.
+        // level reachable inside the verified organization scope". That keeps
+        // the facet optional without widening the scope.
         let ownership_scope = query
             .resolved_ownership_scope()?
             .map(AppOwnerType::as_str)
@@ -523,6 +524,7 @@ impl DeployRepository {
             .unwrap_or_default();
         let predicate = format!(
             "a.tenant_id = $1
+             AND a.organization_id = $3
              AND {}
              AND a.deleted_at IS NULL
              AND {}",
@@ -1112,7 +1114,7 @@ impl DeployRepository {
             _ => {
                 return Err(DeployServiceError::validation(
                     "unsupported app status; use 1=ACTIVE, 2=PAUSED, 3=ARCHIVED",
-                ))
+                ));
             }
         };
         // The state machine lives in `sdkwork-deploy-core::app_status`; every
@@ -1789,7 +1791,7 @@ fn map_signing_identity_row(row: &PgRow) -> Result<SigningIdentityResponse, Depl
 
 #[cfg(test)]
 mod tests {
-    use super::{resolve_app_slug, GENERATED_SLUG_PREFIX, MAX_SLUG_LEN};
+    use super::{GENERATED_SLUG_PREFIX, MAX_SLUG_LEN, resolve_app_slug};
 
     const UUID: &str = "1b5eb653-9c2e-4f1a-8b77-2c4d5e6f7a8b";
 

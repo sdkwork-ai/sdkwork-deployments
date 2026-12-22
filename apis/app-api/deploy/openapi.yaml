@@ -2742,12 +2742,14 @@ paths:
       operationId: apps.list
       summary: List the apps the caller may reach
       description: >-
-        Returns the applications this subject can reach, which is the two
-        tenant-wide ownership levels (`PLATFORM`, `TENANT`) plus their own
-        personal apps and their organization's apps. Reach is decided
-        server-side from the request principal; `ownership_scope`,
-        `owner_organization_id`, and `app_kind` can only narrow the page, never
-        widen it.
+        Returns applications reachable inside the verified login scope. The
+        server resolves the caller's organization from the checked credential:
+        an `ORGANIZATION` session sees only its own organization's apps, while a
+        `TENANT` session sees only tenant-global rows (`organization_id = 0`),
+        including shared `PLATFORM`/`TENANT` applications and the caller's own
+        personal applications. `ownership_scope`, `owner_organization_id`, and
+        `app_kind` can only narrow this scoped page, never widen it or select
+        another organization.
       tags:
       - app
       security:
@@ -2766,11 +2768,13 @@ paths:
       - name: ownership_scope
         in: query
         description: >-
-          Restrict the listing to one ownership mode. `TENANT` is the
-          tenant-level inventory (`organizationId` `"0"`), `ORGANIZATION` is an
-          organization's inventory, and `USER` is personal inventory. Omitted
-          means every mode the caller can already reach, which is the audit
-          view.
+          Restrict the listing to one ownership mode inside the verified login
+          scope. `TENANT` is the tenant-global inventory (`organizationId`
+          `"0"`), `ORGANIZATION` is an organization's inventory, and `USER` is
+          personal inventory. An `ORGANIZATION` session cannot reach the
+          `TENANT` or `USER` modes, and a `TENANT` session cannot reach the
+          `ORGANIZATION` mode. Omitted means every mode already reachable inside
+          the resolved scope; the filter never widens that scope.
         schema:
           $ref: '#/components/schemas/AppOwnerType'
       - name: scope
@@ -2784,9 +2788,13 @@ paths:
       - name: owner_organization_id
         in: query
         description: >-
-          Restrict the listing to one ownership subject. `0` selects the tenant
-          mode (`TENANT`); a positive value selects the organization mode in
-          exactly that organization. Omitted means no organization filter.
+          Restrict the listing to one ownership subject as a further narrowing
+          inside the resolved login scope. `0` selects the tenant mode
+          (`TENANT`); a positive value selects the organization mode in exactly
+          that organization, but only when it matches the resolved scope. A
+          mismatched or unreachable value returns an empty page. Omitted means
+          no additional organization filter; the server-resolved scope still
+          binds the query.
 
           Named `owner_organization_id` because the Web Framework's
           client-context guard rejects a client-supplied `organization_id` query

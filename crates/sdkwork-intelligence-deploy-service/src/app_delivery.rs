@@ -14,36 +14,36 @@ use sdkwork_deploy_contract::{
     CreateAppRequest, CreateBuildRequest, CreateBuildTemplateRequest, CreateCdnDomainRequest,
     CreatePlatformTargetRequest, CreateSigningIdentityRequest, CreateSourceRepositoryRequest,
     DeployAppRequestContext, DeployServiceError, DeployServiceResult, DeploymentStatus,
+    ENTITLEMENT_DIMENSION_ACTIVE_APPS, ENTITLEMENT_DIMENSION_BUILD_CONCURRENCY,
+    ENTITLEMENT_DIMENSION_DEPLOYMENT_COUNT, ENTITLEMENT_DIMENSION_PACKAGE_STORAGE_BYTES,
+    ENTITLEMENT_DIMENSION_PLATFORM_TARGETS, ENTITLEMENT_DIMENSION_RELEASE_COUNT,
     EnvironmentPromotionPage, EnvironmentPromotionResponse, ListAppsQuery, PackagePage,
     PackageResponse, PlatformTargetPage, PlatformTargetResponse, PromoteChannelRequest,
     PromoteEnvironmentRequest, RegisterPackageRequest, ReleaseStatus, SigningIdentityPage,
     SigningIdentityResponse, SourceRepositoryPage, SourceRepositoryResponse,
-    UpdateAppDatabaseProfileRequest, UpdateAppEnvironmentRequest, UpdateAppRequest,
-    UpdateBuildStateRequest, UpdateCdnDomainRequest, UsageEventPage, UsageEventQuery,
-    VmArtifactReadDelegation, VmArtifactReadDelegationClaims, VmDeploymentArtifactTarget,
-    VmDeploymentDispatchRequest, VmDeploymentDispatchResponse, VmDeploymentObservationRequest,
-    VmDeploymentObservationResponse, VmRuntimeProfile, ENTITLEMENT_DIMENSION_ACTIVE_APPS,
-    ENTITLEMENT_DIMENSION_BUILD_CONCURRENCY, ENTITLEMENT_DIMENSION_DEPLOYMENT_COUNT,
-    ENTITLEMENT_DIMENSION_PACKAGE_STORAGE_BYTES, ENTITLEMENT_DIMENSION_PLATFORM_TARGETS,
-    ENTITLEMENT_DIMENSION_RELEASE_COUNT, USAGE_DIMENSION_BUILD_MINUTES,
-    USAGE_DIMENSION_DEPLOYMENT_COUNT, USAGE_DIMENSION_PACKAGE_STORAGE_BYTES,
+    USAGE_DIMENSION_BUILD_MINUTES, USAGE_DIMENSION_DEPLOYMENT_COUNT,
+    USAGE_DIMENSION_PACKAGE_STORAGE_BYTES, UpdateAppDatabaseProfileRequest,
+    UpdateAppEnvironmentRequest, UpdateAppRequest, UpdateBuildStateRequest, UpdateCdnDomainRequest,
+    UsageEventPage, UsageEventQuery, VmArtifactReadDelegation, VmArtifactReadDelegationClaims,
+    VmDeploymentArtifactTarget, VmDeploymentDispatchRequest, VmDeploymentDispatchResponse,
+    VmDeploymentObservationRequest, VmDeploymentObservationResponse, VmRuntimeProfile,
 };
 use sdkwork_deploy_core::{
-    required_identity_field, validate_app_kind_platform, validate_catalog_name,
-    validate_database_engine, validate_migration_name, validate_migration_strategy,
-    validate_migration_version, validate_package_format_for_platform, validate_package_size,
-    validate_platform_identity, validate_profile_key, validate_profile_status, validate_sha256_hex,
-    RequiredIdentityField, SemanticVersion,
+    RequiredIdentityField, SemanticVersion, required_identity_field, validate_app_kind_platform,
+    validate_catalog_name, validate_database_engine, validate_migration_name,
+    validate_migration_strategy, validate_migration_version, validate_package_format_for_platform,
+    validate_package_size, validate_platform_identity, validate_profile_key,
+    validate_profile_status, validate_sha256_hex,
 };
 use sdkwork_deploy_identity_provisioning_port::{
     DeployApplicationProvisioningCommand, ProvisioningOutcome,
 };
 
+use crate::DeployService;
 use crate::repository::{
     CdnUsagePullRunRecord, InsertAuditLogCommand, InsertUsageEventCommand,
     RecordCdnUsagePullRunCommand, UpsertAppStorageSnapshotCommand,
 };
-use crate::DeployService;
 
 const CHANNEL_KEYS: &[&str] = &["stable", "beta", "alpha", "qa"];
 const REPO_PROVIDERS: &[&str] = &["GITHUB", "GITEE", "GITLAB", "SELF_HOSTED"];
@@ -1934,8 +1934,8 @@ impl DeployService {
             .await
     }
 } // ---------------------------------------------------------------------------
-  // Validation helpers
-  // ---------------------------------------------------------------------------
+// Validation helpers
+// ---------------------------------------------------------------------------
 
 fn validate_environment_key(key: &str) -> DeployServiceResult<()> {
     if key.is_empty() || key.len() > 32 {
@@ -2196,16 +2196,23 @@ pub(crate) fn assert_app_reachable(
             ));
         }
     }
+    // The verified login scope is the outer boundary for row reach. A tenant
+    // session (sentinel `0`) reaches tenant-wide and its own personal rows; an
+    // organization session reaches only its own organization's rows. Shared
+    // tenant rows never widen an organization session.
+    let organization_scope = context.organization_id.unwrap_or(0).max(0);
+    if organization_scope > 0 {
+        let caller_org = organization_scope.to_string();
+        return if app.owner_type == AppOwnerType::Organization && app.organization_id == caller_org
+        {
+            Ok(())
+        } else {
+            Err(DeployServiceError::not_found("app not found"))
+        };
+    }
     match app.owner_type {
         AppOwnerType::Platform | AppOwnerType::Tenant => Ok(()),
-        AppOwnerType::Organization => {
-            let caller_org = context.organization_id.map(|value| value.to_string());
-            if caller_org.is_some() && caller_org.as_deref() == Some(app.organization_id.as_str()) {
-                Ok(())
-            } else {
-                Err(DeployServiceError::not_found("app not found"))
-            }
-        }
+        AppOwnerType::Organization => Err(DeployServiceError::not_found("app not found")),
         AppOwnerType::User => {
             let caller_user = context.actor_id.map(|value| value.to_string());
             if caller_user.is_some() && caller_user == app.owner_user_id {
@@ -2313,14 +2320,16 @@ mod kind_correction_tests {
         assert!(
             validate_app_kind_correction("API_SERVICE", "DRAFT", 0, 0, AppKind::FlutterApp).is_ok()
         );
-        assert!(validate_app_kind_correction(
-            "WECHAT_MINIPROGRAM",
-            "DRAFT",
-            0,
-            0,
-            AppKind::HarmonyosApp
-        )
-        .is_ok());
+        assert!(
+            validate_app_kind_correction(
+                "WECHAT_MINIPROGRAM",
+                "DRAFT",
+                0,
+                0,
+                AppKind::HarmonyosApp
+            )
+            .is_ok()
+        );
         // Idempotent: naming the stored kind is not a correction.
         assert!(
             validate_app_kind_correction("FLUTTER_APP", "ACTIVE", 3, 2, AppKind::FlutterApp)
@@ -2355,8 +2364,8 @@ mod kind_correction_tests {
 #[cfg(test)]
 mod identity_provisioning_tests {
     use super::{
-        identity_application_type, identity_provisioning_action, identity_status_after_attempt,
-        normalize_identity_status, IdentityProvisioningAction, IdentityProvisioningAttempt,
+        IdentityProvisioningAction, IdentityProvisioningAttempt, identity_application_type,
+        identity_provisioning_action, identity_status_after_attempt, normalize_identity_status,
     };
 
     #[test]
@@ -2511,21 +2520,35 @@ mod app_scope_row_tests {
         }
     }
 
+    fn organization_app(organization_id: &str) -> AppResponse {
+        AppResponse {
+            id: APP_UUID.to_owned(),
+            deploy_application_id: APP_ANCHOR,
+            owner_type: AppOwnerType::Organization,
+            organization_id: organization_id.to_owned(),
+            ..AppResponse::default()
+        }
+    }
+
     /// The machine credential of the addressed application may read its own row in
     /// either identity form — this is what the path string comparison could never
     /// do (decimal claim versus uuid address).
     #[test]
     fn machine_credential_matches_its_anchor_or_uuid() {
-        assert!(assert_app_reachable(
-            &context(DeployCredentialKind::Application, &APP_ANCHOR.to_string()),
-            &app()
-        )
-        .is_ok());
-        assert!(assert_app_reachable(
-            &context(DeployCredentialKind::Application, APP_UUID),
-            &app()
-        )
-        .is_ok());
+        assert!(
+            assert_app_reachable(
+                &context(DeployCredentialKind::Application, &APP_ANCHOR.to_string()),
+                &app()
+            )
+            .is_ok()
+        );
+        assert!(
+            assert_app_reachable(
+                &context(DeployCredentialKind::Application, APP_UUID),
+                &app()
+            )
+            .is_ok()
+        );
     }
 
     /// A machine credential of another application is refused at the row, before
@@ -2546,10 +2569,45 @@ mod app_scope_row_tests {
     /// console application, and the tenant/owner gate decides reach.
     #[test]
     fn user_session_is_decided_by_the_owner_gate() {
-        assert!(assert_app_reachable(
-            &context(DeployCredentialKind::UserSession, OTHER_ANCHOR),
-            &app()
-        )
-        .is_ok());
+        assert!(
+            assert_app_reachable(
+                &context(DeployCredentialKind::UserSession, OTHER_ANCHOR),
+                &app()
+            )
+            .is_ok()
+        );
+    }
+
+    #[test]
+    fn organization_session_reaches_only_its_own_organization_app() {
+        let mut organization_context = context(DeployCredentialKind::UserSession, OTHER_ANCHOR);
+        organization_context.organization_id = Some(42);
+
+        assert!(assert_app_reachable(&organization_context, &organization_app("42")).is_ok());
+        assert_eq!(
+            assert_app_reachable(&organization_context, &organization_app("43"))
+                .expect_err("another organization's app must not be reachable")
+                .kind(),
+            DeployServiceErrorKind::NotFound
+        );
+        assert_eq!(
+            assert_app_reachable(&organization_context, &app())
+                .expect_err("tenant-wide rows must not widen an organization session")
+                .kind(),
+            DeployServiceErrorKind::NotFound
+        );
+    }
+
+    #[test]
+    fn tenant_session_does_not_reach_organization_apps() {
+        let tenant_context = context(DeployCredentialKind::UserSession, OTHER_ANCHOR);
+
+        assert!(assert_app_reachable(&tenant_context, &app()).is_ok());
+        assert_eq!(
+            assert_app_reachable(&tenant_context, &organization_app("42"))
+                .expect_err("organization rows are not tenant-global rows")
+                .kind(),
+            DeployServiceErrorKind::NotFound
+        );
     }
 }

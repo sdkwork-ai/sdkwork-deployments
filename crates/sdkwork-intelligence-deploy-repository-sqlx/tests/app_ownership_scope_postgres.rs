@@ -414,19 +414,91 @@ fn listed_ids(page: &sdkwork_deploy_contract::AppPage) -> Vec<String> {
 
 #[tokio::test]
 #[ignore = "requires SDKWORK_DATABASE_TEST_POSTGRES_URL"]
-async fn ownership_and_endpoint_filters_narrow_the_tenant_ledger() {
+async fn organization_scope_binds_raw_rows_before_any_ownership_facet() {
+    let (repository, pool) =
+        common::migrated_repository_with_pool("sdkwork-deploy-organization-scope-test").await;
+
+    // Raw fixtures avoid coupling the scope assertion to create_app's payload
+    // defaults. Every row shape below is valid under the ownership constraint.
+    for (id, organization_id, owner_type, user_id) in [
+        (82_001, 0, "TENANT", None),
+        (82_002, ORG_A, "ORGANIZATION", None),
+        (82_003, 0, "USER", Some(ALICE)),
+        (82_004, 0, "USER", Some(BOB)),
+        (82_005, 9_002, "ORGANIZATION", None),
+    ] {
+        insert_raw_app(
+            &pool,
+            id,
+            &uuid_for(id),
+            TENANT_A,
+            organization_id,
+            owner_type,
+            user_id,
+        )
+        .await
+        .expect("insert raw ownership-scope fixture");
+    }
+
+    let organization_page = repository
+        .list_apps(TENANT_A, Some(ALICE), Some(ORG_A), &quiet_filters())
+        .await
+        .expect("list the organization scope");
+    assert_eq!(listed_ids(&organization_page), vec![uuid_for(82_002)]);
+
+    let tenant_page = repository
+        .list_apps(TENANT_A, Some(ALICE), None, &quiet_filters())
+        .await
+        .expect("list the tenant-global scope");
+    let mut tenant_ids = listed_ids(&tenant_page);
+    tenant_ids.sort();
+    let mut expected_tenant_ids = vec![uuid_for(82_001), uuid_for(82_003)];
+    expected_tenant_ids.sort();
+    assert_eq!(tenant_ids, expected_tenant_ids);
+
+    let broadened = repository
+        .list_apps(
+            TENANT_A,
+            Some(ALICE),
+            Some(ORG_A),
+            &ListAppsQuery {
+                ownership_scope: Some(AppOwnerType::Tenant),
+                ..quiet_filters()
+            },
+        )
+        .await
+        .expect("facets narrow without widening");
+    assert!(broadened.items.is_empty());
+}
+
+#[tokio::test]
+#[ignore = "requires SDKWORK_DATABASE_TEST_POSTGRES_URL"]
+async fn verified_scope_binds_the_ledger_and_facets_only_narrow_it() {
     let (repository, _pool) =
         common::migrated_repository_with_pool("sdkwork-deploy-ownership-filter-test").await;
     let (tenant_app, org_app, user_app) = seed_ledger(&repository).await;
 
-    // No facet: every mode the caller can reach.
-    let all = repository
+    // An organization session reaches only its own organization's apps, even
+    // when no ownership facet is sent.
+    let organization_scope = repository
         .list_apps(TENANT_A, Some(ALICE), Some(ORG_A), &quiet_filters())
         .await
-        .expect("list every reachable app");
-    assert_eq!(all.items.len(), 3);
+        .expect("list the organization scope");
+    assert_eq!(listed_ids(&organization_scope), vec![org_app.id.clone()]);
 
-    // ownership_scope = TENANT.
+    // A tenant session resolves to the sentinel scope 0: tenant-global rows
+    // plus the caller's own personal apps, never an organization's rows.
+    let tenant_scope = repository
+        .list_apps(TENANT_A, Some(ALICE), None, &quiet_filters())
+        .await
+        .expect("list the tenant scope");
+    let mut tenant_scope_ids = listed_ids(&tenant_scope);
+    tenant_scope_ids.sort();
+    let mut expected_tenant_ids = vec![tenant_app.id.clone(), user_app.id.clone()];
+    expected_tenant_ids.sort();
+    assert_eq!(tenant_scope_ids, expected_tenant_ids);
+
+    // A facet cannot widen an organization session back into shared rows.
     let tenant_only = repository
         .list_apps(
             TENANT_A,
@@ -439,9 +511,9 @@ async fn ownership_and_endpoint_filters_narrow_the_tenant_ledger() {
         )
         .await
         .expect("filter by tenant mode");
-    assert_eq!(listed_ids(&tenant_only), vec![tenant_app.id.clone()]);
+    assert!(tenant_only.items.is_empty());
 
-    // organization_id = 0 means the tenant mode as well.
+    // The row-attribute facet is also conjunctive with the resolved scope.
     let tenant_by_org = repository
         .list_apps(
             TENANT_A,
@@ -454,7 +526,7 @@ async fn ownership_and_endpoint_filters_narrow_the_tenant_ledger() {
         )
         .await
         .expect("filter by organization_id 0");
-    assert_eq!(listed_ids(&tenant_by_org), vec![tenant_app.id.clone()]);
+    assert!(tenant_by_org.items.is_empty());
 
     // organization_id = <org> is the organization mode in that organization.
     let org_only = repository
@@ -484,11 +556,11 @@ async fn ownership_and_endpoint_filters_narrow_the_tenant_ledger() {
         )
         .await
         .expect("filter by two endpoint kinds");
-    let mut expected = vec![org_app.id.clone(), user_app.id.clone()];
-    expected.sort();
-    let mut actual = listed_ids(&mobile_endpoints);
-    actual.sort();
-    assert_eq!(actual, expected);
+    assert_eq!(
+        listed_ids(&mobile_endpoints),
+        vec![org_app.id.clone()],
+        "the personal Android app lives in the tenant scope, not this organization scope"
+    );
 
     // Facets are conjunctive, and an empty intersection is empty rather than
     // silently ignored.
@@ -572,7 +644,7 @@ async fn another_tenants_and_another_persons_apps_stay_invisible() {
     let (repository, _pool) =
         common::migrated_repository_with_pool("sdkwork-deploy-ownership-reach-test").await;
 
-    let (_, _, alice_personal) = seed_ledger(&repository).await;
+    let (tenant_app, org_app, alice_personal) = seed_ledger(&repository).await;
     let bob_personal = repository
         .create_app(
             TENANT_A,
@@ -599,28 +671,53 @@ async fn another_tenants_and_another_persons_apps_stay_invisible() {
         .await
         .expect("another tenant's app");
 
-    let alice_view = repository
+    let alice_organization_view = repository
         .list_apps(TENANT_A, Some(ALICE), Some(ORG_A), &quiet_filters())
         .await
-        .expect("alice lists her tenant");
-    assert!(alice_view
-        .items
-        .iter()
-        .any(|app| app.id == alice_personal.id));
+        .expect("alice lists her organization");
+    assert_eq!(
+        listed_ids(&alice_organization_view),
+        vec![org_app.id.clone()]
+    );
+
+    let alice_tenant_view = repository
+        .list_apps(TENANT_A, Some(ALICE), None, &quiet_filters())
+        .await
+        .expect("alice lists the tenant-global scope");
     assert!(
-        !alice_view.items.iter().any(|app| app.id == bob_personal.id),
+        alice_tenant_view
+            .items
+            .iter()
+            .any(|app| app.id == alice_personal.id)
+    );
+    assert!(
+        alice_tenant_view
+            .items
+            .iter()
+            .any(|app| app.id == tenant_app.id)
+    );
+    assert!(
+        !alice_tenant_view
+            .items
+            .iter()
+            .any(|app| app.id == bob_personal.id),
         "another person's personal app must not be listed"
     );
     assert!(
-        !alice_view.items.iter().any(|app| app.id == other_tenant.id),
+        !alice_tenant_view
+            .items
+            .iter()
+            .any(|app| app.id == other_tenant.id),
         "another tenant's app must not be listed"
     );
 
     let bob_view = repository
-        .list_apps(TENANT_A, Some(BOB), Some(ORG_A), &quiet_filters())
+        .list_apps(TENANT_A, Some(BOB), None, &quiet_filters())
         .await
         .expect("bob lists his tenant");
     assert!(bob_view.items.iter().any(|app| app.id == bob_personal.id));
+    assert!(bob_view.items.iter().any(|app| app.id == tenant_app.id));
+    assert!(!bob_view.items.iter().any(|app| app.id == alice_personal.id));
 
     // The operator ledger has no owner gate and, with no tenant in its
     // context, spans every tenant.
@@ -628,10 +725,12 @@ async fn another_tenants_and_another_persons_apps_stay_invisible() {
         .list_apps_admin(None, &quiet_filters())
         .await
         .expect("operator lists every tenant");
-    assert!(operator_view
-        .items
-        .iter()
-        .any(|app| app.id == other_tenant.id));
+    assert!(
+        operator_view
+            .items
+            .iter()
+            .any(|app| app.id == other_tenant.id)
+    );
 
     let tenant_scoped = repository
         .list_apps_admin(Some(TENANT_B), &quiet_filters())
