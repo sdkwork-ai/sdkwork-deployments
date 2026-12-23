@@ -1583,6 +1583,8 @@ async fn postgres_verification_files_follow_the_platform_shape() {
         platform: platform.to_owned(),
         file_name: file_name.to_owned(),
         content: "verification-token".to_owned(),
+        hostname: None,
+        hostname_id: None,
     };
 
     service
@@ -1687,6 +1689,8 @@ async fn postgres_verification_file_records_its_drive_object() {
                 platform: "WECHAT_OFFICIAL_ACCOUNT".to_owned(),
                 file_name: "MP_verify_drive.txt".to_owned(),
                 content: "verification-token".to_owned(),
+                hostname: None,
+                hostname_id: None,
             },
         )
         .await
@@ -1781,6 +1785,8 @@ async fn postgres_verification_file_is_served_by_hostname_and_removed_on_delete(
                 platform: "WECHAT_OFFICIAL_ACCOUNT".to_owned(),
                 file_name: "MP_verify_edge.txt".to_owned(),
                 content: content.to_owned(),
+                hostname: None,
+                hostname_id: None,
             },
         )
         .await
