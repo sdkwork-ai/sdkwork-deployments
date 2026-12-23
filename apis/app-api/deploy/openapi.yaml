@@ -11217,7 +11217,6 @@ components:
       enum:
       - official_account
       - mini_program
-      - payment_account
     AppResourceLinkStatus:
       type: string
       enum:
@@ -11255,15 +11254,15 @@ components:
           maxLength: 128
           description: >-
             The provider-side identifier: the WeChat AppID for an official account
-            or mini program, the merchant account number for a payment account.
+            or mini program.
         providerCode:
           type: string
           maxLength: 32
         isDefault:
           type: boolean
           description: >-
-            The environment's default account *for its provider*. Always false for
-            the single-instance kinds, which have no default to elect.
+            Deprecated and always false: each environment has one channel
+            account, and payment account defaults are owned by the payment domain.
         bindingStatus:
           $ref: '#/components/schemas/AppResourceLinkStatus'
         metadata:
@@ -11300,13 +11299,12 @@ components:
           type: string
           maxLength: 32
           description: >-
-            Required for `payment_account`. The default account is unique per
-            provider, and a NULL provider would make every row its own default.
+            Optional provider code for the official account or mini program.
         isDefault:
           type: boolean
           default: false
-          description: Only meaningful for a payment account; refused for the
-            single-instance kinds.
+          description: Deprecated and must be false. Payment account defaults are
+            owned by the payment domain.
         bindingStatus:
           $ref: '#/components/schemas/AppResourceLinkStatus'
         metadata:

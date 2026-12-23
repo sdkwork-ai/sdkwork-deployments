@@ -141,9 +141,9 @@ async fn public_download_config_document(
                     base_url: request_base(&headers),
                 })
                 .await?;
-            ok_json(envelope::resource(PublicDownloadConfigDocument::from_catalog(
-                &document,
-            )))
+            ok_json(envelope::resource(
+                PublicDownloadConfigDocument::from_catalog(&document),
+            ))
         }
         .await,
     )

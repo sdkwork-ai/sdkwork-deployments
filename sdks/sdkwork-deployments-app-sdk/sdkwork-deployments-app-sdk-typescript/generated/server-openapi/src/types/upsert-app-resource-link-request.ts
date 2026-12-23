@@ -6,9 +6,9 @@ export interface UpsertAppResourceLinkRequest {
   environment: AppPublishEnvironment;
   resourceKind: AppResourceKind;
   resourceRef: string;
-  /** Required for `payment_account`. The default account is unique per provider, and a NULL provider would make every row its own default. */
+  /** Optional provider code for the official account or mini program. */
   providerCode?: string;
-  /** Only meaningful for a payment account; refused for the single-instance kinds. */
+  /** Deprecated and must be false. Payment account defaults are owned by the payment domain. */
   isDefault?: boolean;
   bindingStatus?: AppResourceLinkStatus;
   /** Display snapshot and provider facts to store with the binding. */

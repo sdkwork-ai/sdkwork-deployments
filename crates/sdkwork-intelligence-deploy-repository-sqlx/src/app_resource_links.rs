@@ -146,31 +146,6 @@ impl DeployRepository {
             return Err(DeployServiceError::not_found("app not found"));
         }
 
-        // A payment default is a *slot*, not a flag: making this account the
-        // default vacates the previous holder in the same transaction, because
-        // `uk_deploy_application_resource_link_default` permits one default per
-        // (app, environment, provider). Doing it as two statements inside one
-        // transaction keeps the intermediate state invisible.
-        if binding.resource_kind == AppResourceKind::PaymentAccount && binding.is_default {
-            sqlx::query(
-                "UPDATE deploy_application_resource_link
-                 SET is_default = FALSE, updated_by = $5,
-                     updated_at = CAST($6 AS TIMESTAMPTZ), version = version + 1
-                 WHERE tenant_id = $1 AND app_id = $2 AND env_key = $3
-                   AND resource_kind = 'payment_account' AND provider_code = $4
-                   AND is_default AND deleted_at IS NULL",
-            )
-            .bind(tenant_id)
-            .bind(app_internal_id)
-            .bind(binding.environment)
-            .bind(binding.provider_code.as_deref().unwrap_or_default())
-            .bind(actor_id)
-            .bind(&now)
-            .execute(&mut *transaction)
-            .await
-            .map_err(|error| store_error("vacate previous resource link default", error))?;
-        }
-
         // The address of the write. A single-instance kind is addressed by
         // (environment, kind) *without* the reference, so switching the
         // environment's official account replaces the row instead of colliding on

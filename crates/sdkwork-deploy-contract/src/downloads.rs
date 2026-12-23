@@ -572,9 +572,17 @@ pub struct PublicDownloadConfigArtifact {
     pub url: Option<String>,
     #[serde(rename = "deliveryType")]
     pub delivery_type: String,
-    #[serde(rename = "deviceForm", default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "deviceForm",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
     pub device_form: Option<String>,
-    #[serde(rename = "installChannel", default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "installChannel",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
     pub install_channel: Option<String>,
     #[serde(rename = "qrUrl", default, skip_serializing_if = "Option::is_none")]
     pub qr_url: Option<String>,
@@ -616,7 +624,11 @@ impl PublicDownloadConfigDocument {
                     arch,
                     format: portal_download_format(&action.file_name),
                     pkg_name,
-                    sha256: action.sha256.clone().unwrap_or_default().to_ascii_lowercase(),
+                    sha256: action
+                        .sha256
+                        .clone()
+                        .unwrap_or_default()
+                        .to_ascii_lowercase(),
                     url: Some(action.href.clone()).filter(|href| !href.is_empty()),
                     delivery_type: if is_mini_program {
                         "qr".to_owned()
@@ -896,7 +908,12 @@ pub trait DeployDownloadsReadApi: Send + Sync {
 mod tests {
     use super::*;
 
-    fn action(id: &str, platform: &str, architecture: &str, file_name: &str) -> PublicDownloadAction {
+    fn action(
+        id: &str,
+        platform: &str,
+        architecture: &str,
+        file_name: &str,
+    ) -> PublicDownloadAction {
         PublicDownloadAction {
             id: id.to_owned(),
             label: id.to_owned(),
@@ -975,8 +992,15 @@ mod tests {
         assert_eq!(config.release.channel, "stable");
         assert_eq!(config.release.released_at, "2026-12-20T00:00:00Z");
         assert_eq!(config.release.download_base_url, "");
-        let ids: Vec<&str> = config.artifacts.iter().map(|item| item.id.as_str()).collect();
-        assert_eq!(ids, vec!["win-x64", "harmony-pc", "harmony-phone", "ios", "wechat"]);
+        let ids: Vec<&str> = config
+            .artifacts
+            .iter()
+            .map(|item| item.id.as_str())
+            .collect();
+        assert_eq!(
+            ids,
+            vec!["win-x64", "harmony-pc", "harmony-phone", "ios", "wechat"]
+        );
         let win = &config.artifacts[0];
         assert_eq!(win.os, "windows");
         assert_eq!(win.format, ".exe");
@@ -992,7 +1016,10 @@ mod tests {
         assert_eq!(mini.os, "miniprogram");
         assert_eq!(mini.delivery_type, "qr");
         assert_eq!(mini.install_channel.as_deref(), Some("qr"));
-        assert_eq!(mini.qr_url.as_deref(), Some("https://cdn.example.com/wechat"));
+        assert_eq!(
+            mini.qr_url.as_deref(),
+            Some("https://cdn.example.com/wechat")
+        );
         let json = serde_json::to_value(&config).unwrap();
         assert_eq!(json["schemaVersion"], 1);
         assert_eq!(json["artifacts"][0]["pkgName"], "Portal-0.2.2-win-x64.exe");

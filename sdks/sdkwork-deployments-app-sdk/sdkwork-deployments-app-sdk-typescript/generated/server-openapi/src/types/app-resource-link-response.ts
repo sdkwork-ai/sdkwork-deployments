@@ -7,10 +7,10 @@ export interface AppResourceLinkResponse {
   appId: string;
   environment: AppPublishEnvironment;
   resourceKind: AppResourceKind;
-  /** The provider-side identifier: the WeChat AppID for an official account or mini program, the merchant account number for a payment account. */
+  /** The provider-side identifier: the WeChat AppID for an official account or mini program. */
   resourceRef: string;
   providerCode?: string;
-  /** The environment's default account *for its provider*. Always false for the single-instance kinds, which have no default to elect. */
+  /** Deprecated and always false: each environment has one channel account, and payment account defaults are owned by the payment domain. */
   isDefault: boolean;
   bindingStatus: AppResourceLinkStatus;
   /** Display snapshot and provider facts the binding was approved with. */

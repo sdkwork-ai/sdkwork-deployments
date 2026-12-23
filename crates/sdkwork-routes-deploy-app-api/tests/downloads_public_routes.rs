@@ -192,7 +192,10 @@ async fn portal_config_document_matches_the_downloads_config_structure() {
     assert_eq!(document["schemaVersion"], 1);
     assert_eq!(document["release"]["version"], "1.0.0");
     assert_eq!(document["release"]["channel"], "nightly");
-    assert_eq!(document["release"]["releasedAt"], "2026-11-10T00:00:00.000Z");
+    assert_eq!(
+        document["release"]["releasedAt"],
+        "2026-11-10T00:00:00.000Z"
+    );
     assert_eq!(document["release"]["downloadBaseUrl"], "");
     let artifact = &document["artifacts"][0];
     assert_eq!(artifact["id"], "win-x64");

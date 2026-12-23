@@ -28,7 +28,7 @@
 //! # One vocabulary, from the CHECK constraint up
 //!
 //! [`AppResourceKind`] serializes to exactly the values the column CHECK accepts
-//! (`official_account`, `mini_program`, `payment_account`), so a value never has
+//! (`official_account`, `mini_program`), so a value never has
 //! to be translated between the DTO, the SQL parameter and the SDK. The console's
 //! legacy document spells its account kinds differently (`official-account`); the
 //! translation lives in the backfill, once, instead of at every call site.
@@ -56,22 +56,15 @@ pub enum AppResourceKind {
     OfficialAccount,
     /// A WeChat (or compatible) mini program.
     MiniProgram,
-    /// A payment provider merchant account.
-    PaymentAccount,
 }
 
 impl AppResourceKind {
-    pub const ALL: [Self; 3] = [
-        Self::OfficialAccount,
-        Self::MiniProgram,
-        Self::PaymentAccount,
-    ];
+    pub const ALL: [Self; 2] = [Self::OfficialAccount, Self::MiniProgram];
 
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::OfficialAccount => "official_account",
             Self::MiniProgram => "mini_program",
-            Self::PaymentAccount => "payment_account",
         }
     }
 
@@ -81,17 +74,11 @@ impl AppResourceKind {
             .find(|candidate| candidate.as_str() == value)
     }
 
-    /// Whether an environment may bind at most one row of this kind.
-    ///
-    /// The single-instance rule is a database fact
-    /// (`uk_deploy_application_resource_link_single`) because "the environment's
-    /// official account" is one account, not a collection: two ACTIVE rows would
-    /// leave the runtime picking arbitrarily. Payment accounts are a collection —
-    /// one per provider, plus a sandbox/production pair — so they are exempt, and
-    /// their cardinality is governed by `uk_deploy_application_resource_link_default`
-    /// (one default per provider).
+    /// Every remaining kind names the one official account or mini program a
+    /// deployed environment represents. Payment merchants are a separate
+    /// many-to-many relationship owned by the payment domain.
     pub const fn is_single_instance(self) -> bool {
-        matches!(self, Self::OfficialAccount | Self::MiniProgram)
+        true
     }
 
     /// The values the column CHECK accepts, for documentation and tests.
@@ -330,14 +317,9 @@ impl UpsertAppResourceLinkRequest {
                 ));
             }
         }
-        if self.resource_kind == AppResourceKind::PaymentAccount && provider_code.is_none() {
+        if self.is_default {
             return Err(DeployServiceError::validation(
-                "providerCode is required for a payment account: the default account is unique per provider",
-            ));
-        }
-        if self.is_default && self.resource_kind != AppResourceKind::PaymentAccount {
-            return Err(DeployServiceError::validation(
-                "isDefault applies only to a payment account; an official account or mini program is single-instance by definition",
+                "isDefault is not supported: each environment has one official account or mini program and payment accounts are related in the payment domain",
             ));
         }
 
@@ -483,7 +465,7 @@ mod normalize_tests {
     fn kind_values_are_the_column_values() {
         assert_eq!(
             AppResourceKind::all_values(),
-            vec!["official_account", "mini_program", "payment_account"]
+            vec!["official_account", "mini_program"]
         );
         for kind in AppResourceKind::ALL {
             assert_eq!(AppResourceKind::parse(kind.as_str()), Some(kind));
@@ -526,27 +508,6 @@ mod normalize_tests {
     }
 
     #[test]
-    fn a_payment_account_requires_a_provider() {
-        let error = request(
-            AppResourceKind::PaymentAccount,
-            "6222000000000000",
-            None,
-            false,
-        )
-        .normalize()
-        .expect_err("the default-uniqueness key needs a provider");
-        assert_eq!(error.kind(), crate::DeployServiceErrorKind::Validation);
-        assert!(request(
-            AppResourceKind::PaymentAccount,
-            "6222000000000000",
-            Some("stripe"),
-            true
-        )
-        .normalize()
-        .is_ok());
-    }
-
-    #[test]
     fn a_channel_account_does_not_need_a_provider() {
         // The provider is derivable for a WeChat channel account, and legacy rows
         // carry none, so requiring it here would refuse a document the backfill
@@ -559,19 +520,6 @@ mod normalize_tests {
         )
         .normalize()
         .is_ok());
-    }
-
-    #[test]
-    fn only_a_payment_account_may_be_the_default() {
-        let error = request(
-            AppResourceKind::MiniProgram,
-            "wx1234567890",
-            Some("wechat"),
-            true,
-        )
-        .normalize()
-        .expect_err("a single-instance kind is its own default");
-        assert_eq!(error.kind(), crate::DeployServiceErrorKind::Validation);
     }
 
     #[test]
@@ -596,16 +544,6 @@ mod normalize_tests {
 
     #[test]
     fn a_blank_provider_is_absent_rather_than_empty() {
-        let normalized = request(
-            AppResourceKind::PaymentAccount,
-            "6222000000000000",
-            Some("   "),
-            false,
-        )
-        .normalize()
-        .expect_err("a blank provider on a payment account is a missing provider");
-        assert_eq!(normalized.kind(), crate::DeployServiceErrorKind::Validation);
-
         let normalized = request(AppResourceKind::MiniProgram, "wx1", Some("   "), false)
             .normalize()
             .expect("a blank provider on a channel account is simply absent");
@@ -621,24 +559,6 @@ mod normalize_tests {
             .normalize()
             .expect("normalizes");
         assert_eq!(official.natural_key(), same_kind.natural_key());
-
-        let payment = request(
-            AppResourceKind::PaymentAccount,
-            "6222",
-            Some("stripe"),
-            false,
-        )
-        .normalize()
-        .expect("normalizes");
-        let other_payment = request(
-            AppResourceKind::PaymentAccount,
-            "6223",
-            Some("stripe"),
-            false,
-        )
-        .normalize()
-        .expect("normalizes");
-        assert_ne!(payment.natural_key(), other_payment.natural_key());
     }
 
     /// The declared query parameters are part of the contract: the OpenAPI
@@ -746,10 +666,10 @@ mod normalize_tests {
             id: "00000000-0000-4000-8000-000000000001".to_owned(),
             app_id: "00000000-0000-4000-8000-000000000002".to_owned(),
             environment: AppPublishEnvironment::Production,
-            resource_kind: AppResourceKind::PaymentAccount,
-            resource_ref: "6222000000000001".to_owned(),
-            provider_code: Some("stripe".to_owned()),
-            is_default: true,
+            resource_kind: AppResourceKind::OfficialAccount,
+            resource_ref: "wx1234567890".to_owned(),
+            provider_code: Some("wechat".to_owned()),
+            is_default: false,
             binding_status: AppResourceLinkStatus::Disabled,
             metadata: json!({ "accountName": "primary" }),
             created_at: "2026-11-17T00:00:00.000Z".to_owned(),
@@ -757,11 +677,11 @@ mod normalize_tests {
             version: "3".to_owned(),
         };
         let value = serde_json::to_value(&response).expect("serializes");
-        assert_eq!(value["resourceKind"], json!("payment_account"));
-        assert_eq!(value["resourceRef"], json!("6222000000000001"));
-        assert_eq!(value["providerCode"], json!("stripe"));
+        assert_eq!(value["resourceKind"], json!("official_account"));
+        assert_eq!(value["resourceRef"], json!("wx1234567890"));
+        assert_eq!(value["providerCode"], json!("wechat"));
         assert_eq!(value["bindingStatus"], json!("DISABLED"));
-        assert_eq!(value["isDefault"], json!(true));
+        assert_eq!(value["isDefault"], json!(false));
         assert_eq!(value["version"], json!("3"));
         assert_eq!(value["environment"], json!("production"));
     }

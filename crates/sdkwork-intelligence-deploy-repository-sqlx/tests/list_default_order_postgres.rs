@@ -91,7 +91,7 @@ async fn seed_resource_link(
                                                       env_key, resource_kind, resource_ref,
                                                       provider_code, is_default, binding_status,
                                                       metadata, created_at, updated_at, version)
-         VALUES ($1, $2, 0, $3, 'production', 'payment_account', $4, 'stripe', FALSE, 'ACTIVE',
+         VALUES ($1, $2, 0, $3, 'production', 'official_account', $4, 'wechat', FALSE, 'ACTIVE',
                  '{}', CAST($5 AS TIMESTAMPTZ), CAST($5 AS TIMESTAMPTZ), 1)",
     )
     .bind(fixture_uuid(id))
@@ -303,7 +303,7 @@ async fn unspecified_list_order_is_created_at_desc_then_id_desc() {
         tenant_id: TENANT_ID,
         app_uuid: base_app.clone(),
         environment: None,
-        resource_kind: Some(AppResourceKind::PaymentAccount),
+        resource_kind: Some(AppResourceKind::OfficialAccount),
         page,
         page_size: 2,
     };
