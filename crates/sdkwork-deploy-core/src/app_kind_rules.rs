@@ -76,7 +76,9 @@ pub fn validate_app_kind_platform(app_kind: &str, platform: &str) -> Result<(), 
             "LINUX",
             "WEB",
         ],
+        "PAD_APP" => &["IOS", "ANDROID"],
         "DESKTOP_APP" => &["WINDOWS", "MACOS", "LINUX"],
+        "DOCKER_APP" => &["API"],
         _ => return Err(format!("unknown app kind {app_kind}")),
     };
     if allowed.contains(&platform) {
@@ -244,6 +246,13 @@ mod tests {
         assert!(validate_app_kind_platform("DESKTOP_APP", "LINUX").is_ok());
         assert!(validate_app_kind_platform("DESKTOP_APP", "ANDROID").is_err());
         assert!(validate_app_kind_platform("IOS_APP", "MACOS").is_err());
+
+        assert!(validate_app_kind_platform("PAD_APP", "IOS").is_ok());
+        assert!(validate_app_kind_platform("PAD_APP", "ANDROID").is_ok());
+        assert!(validate_app_kind_platform("PAD_APP", "WINDOWS").is_err());
+        assert!(validate_app_kind_platform("DESKTOP_APP", "WINDOWS").is_ok());
+        assert!(validate_app_kind_platform("DOCKER_APP", "API").is_ok());
+        assert!(validate_app_kind_platform("DOCKER_APP", "WEB").is_err());
 
         assert!(validate_package_format_for_platform("WINDOWS", "MSI").is_ok());
         assert!(validate_package_format_for_platform("WINDOWS", "NSIS").is_ok());

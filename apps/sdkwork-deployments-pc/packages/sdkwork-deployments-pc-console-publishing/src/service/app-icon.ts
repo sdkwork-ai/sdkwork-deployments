@@ -103,7 +103,9 @@ const APP_AVATAR_ICON_KEYS: Readonly<Record<AppKind, DeployAppTypeIconId>> = {
   ANDROID_APP: "android",
   HARMONYOS_APP: "harmony",
   FLUTTER_APP: "android",
+  PAD_APP: "desktop",
   DESKTOP_APP: "desktop",
+  DOCKER_APP: "api",
 };
 
 /** Structural read of `metadata.surface` — the publish flow's web-end marker ("h5" | "pc" | …). */

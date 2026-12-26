@@ -47,6 +47,33 @@ pub(crate) fn sha256_hex(content: &str) -> String {
     sdkwork_utils_rust::sha256_hash(content.as_bytes())
 }
 
+/// The owner publishes a committed state refresh for gateways. A cached
+/// admission decision never substitutes for this write. Payloads contain only
+/// identifiers and the authoritative version.
+pub(crate) async fn publish_app_cache_refresh(
+    executor: impl sqlx::PgExecutor<'_>,
+    app_id: i64,
+    uuid: &str,
+    tenant_id: i64,
+) -> Result<(), sqlx::Error> {
+    let notified: Vec<Option<String>> = sqlx::query_scalar(
+        "SELECT pg_notify('sdkwork_deploy_app_changed', json_build_object(\
+            'deployApplicationId', $1, 'uuid', $2, 'tenantId', $3, 'version', version)::text) \
+         FROM deploy_app WHERE id = $1 AND uuid = $2 AND tenant_id = $3 \
+         LIMIT 1",
+    )
+    .bind(app_id)
+    .bind(uuid)
+    .bind(tenant_id)
+    .fetch_all(executor)
+    .await?
+    ;
+    if notified.as_slice() != [Some(String::new())] {
+        return Err(sqlx::Error::Protocol("deploy app refresh notification was not delivered".to_owned()));
+    }
+    Ok(())
+}
+
 pub(crate) fn bool_from_row(row: &PgRow, column: &str) -> Result<bool, SqlxError> {
     row.try_get(column)
 }

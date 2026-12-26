@@ -17,7 +17,7 @@ use sqlx::{postgres::PgRow, AssertSqlSafe, Row};
 
 use crate::support::{
     new_uuid, next_id, optional_datetime, optional_int64_string, pagination, required_datetime,
-    resolve_app_internal_id, sha256_hex, store_error, string_list_from_row, string_list_to_json,
+    publish_app_cache_refresh, resolve_app_internal_id, sha256_hex, store_error, string_list_from_row, string_list_to_json,
 };
 use crate::DeployRepository;
 use sdkwork_intelligence_deploy_service::repository::AppIdentityProvisioningTarget;
@@ -864,7 +864,7 @@ impl DeployRepository {
         app_id: &str,
         request: &UpdateAppRequest,
     ) -> DeployServiceResult<AppResponse> {
-        resolve_app_internal_id(&self.pool, tenant_id, app_id).await?;
+        let app_internal_id = resolve_app_internal_id(&self.pool, tenant_id, app_id).await?;
         // A caller-supplied `appStatus` goes through the same state machine as
         // `apps.activate`/`apps.pause`: this PATCH used to write the column
         // directly, which made `ARCHIVED` reversible and let a client skip the
@@ -921,6 +921,7 @@ impl DeployRepository {
         // `runtimeConfig` follows the same whole-document replacement rule: a
         // NULL (field absent) leaves it untouched, an object replaces it.
         let runtime_config = normalize_app_runtime_config(request.runtime_config.as_ref())?;
+        let mut transaction = self.pool.begin().await.map_err(|error| store_error("begin deploy_app update", error))?;
         let updated = sqlx::query(
             "UPDATE deploy_app SET
                 name = COALESCE($3, name),
@@ -954,13 +955,19 @@ impl DeployRepository {
         .bind(&domain_suffixes_json)
         .bind(request.app_kind.map(|kind| kind.as_str()))
         .bind(runtime_config.as_ref())
-        .fetch_optional(&self.pool)
+        .fetch_optional(&mut *transaction)
         .await
         .map_err(|error| store_error("update deploy_app", error))?;
 
         if updated.is_none() {
             return Err(DeployServiceError::not_found("app not found"));
         }
+        let uuid: String = updated.map(|row| row.try_get("uuid")).transpose()
+            .map_err(|error| store_error("read deploy_app refresh uuid", error))?
+            .ok_or_else(|| DeployServiceError::not_found("app not found"))?;
+        publish_app_cache_refresh(&mut *transaction, app_internal_id, &uuid, tenant_id)
+            .await.map_err(|error| store_error("publish deploy_app update refresh", error))?;
+        transaction.commit().await.map_err(|error| store_error("commit deploy_app update refresh", error))?;
         // Ownership is a separate statement rather than more `CASE` arms in the
         // update above, because it is the only field whose new value depends on
         // the row's *current* one (an absent `ownerUserId` means "keep the
@@ -1092,6 +1099,7 @@ impl DeployRepository {
                  the IAM installation stores its release scope immutably, so publishing at another level needs a new deploy application"
             )));
         }
+        let mut transaction = self.pool.begin().await.map_err(|error| store_error("begin deploy_app owner update", error))?;
         sqlx::query(
             "UPDATE deploy_app SET
                 owner_type = $3, user_id = $4, organization_id = $5,
@@ -1104,9 +1112,12 @@ impl DeployRepository {
         .bind(user_id)
         .bind(organization_id)
         .bind(actor_id)
-        .fetch_optional(&self.pool)
+        .execute(&mut *transaction)
         .await
         .map_err(|error| store_error("update deploy_app owner", error))?;
+        publish_app_cache_refresh(&mut *transaction, app_internal_id, app_id, tenant_id)
+            .await.map_err(|error| store_error("publish deploy_app owner refresh", error))?;
+        transaction.commit().await.map_err(|error| store_error("commit deploy_app owner refresh", error))?;
         self.retrieve_app_repo(tenant_id, app_id).await
     }
 
@@ -1162,17 +1173,25 @@ impl DeployRepository {
              WHERE tenant_id = $1 AND uuid = $2 AND deleted_at IS NULL
              RETURNING uuid"
         );
+        let app_id = resolve_app_internal_id(&self.pool, tenant_id, app_id).await?;
+        let mut transaction = self.pool.begin().await.map_err(|error| store_error("begin deploy_app status update", error))?;
         let updated = sqlx::query(AssertSqlSafe(&*sql))
             .bind(tenant_id)
             .bind(app_id)
             .bind(app_status)
-            .fetch_optional(&self.pool)
+            .fetch_optional(&mut *transaction)
             .await
             .map_err(|error| store_error("set deploy_app status", error))?;
         if updated.is_none() {
             return Err(DeployServiceError::not_found("app not found"));
         }
-        self.retrieve_app_repo(tenant_id, app_id).await
+        let uuid: String = updated.map(|row| row.try_get("uuid")).transpose()
+            .map_err(|error| store_error("read deploy_app status refresh uuid", error))?
+            .ok_or_else(|| DeployServiceError::not_found("app not found"))?;
+        publish_app_cache_refresh(&mut *transaction, app_id, &uuid, tenant_id)
+            .await.map_err(|error| store_error("publish deploy_app status refresh", error))?;
+        transaction.commit().await.map_err(|error| store_error("commit deploy_app status refresh", error))?;
+        self.retrieve_app_repo(tenant_id, &uuid).await
     }
 
     // -- platform targets --------------------------------------------------

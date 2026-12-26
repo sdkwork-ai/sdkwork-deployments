@@ -147,7 +147,7 @@ fn identity_status_after_attempt(
 /// or empty kind is `other` rather than a value IAM would have to reinterpret.
 fn identity_application_type(app_kind: &str) -> String {
     let application_type = match app_kind.trim().to_ascii_uppercase().as_str() {
-        "API_SERVICE" => "api",
+        "API_SERVICE" | "DOCKER_APP" => "api",
         "H5_WEB" => "h5",
         "PC_WEB" | "STATIC_WEB" | "SPA_WEB" => "pc",
         "FLUTTER_APP" => "flutter",
@@ -155,7 +155,8 @@ fn identity_application_type(app_kind: &str) -> String {
         "IOS_APP" => "ios",
         "ANDROID_APP" => "android",
         "HARMONYOS_APP" => "harmonyos",
-        "DESKTOP_APP" => "desktop",
+        "DESKTOP_APP" | "PAD_APP" => "desktop",
+        "DOCKER_APP" => "api",
         _ => "other",
     };
     application_type.to_owned()

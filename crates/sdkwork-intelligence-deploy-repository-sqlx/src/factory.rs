@@ -208,6 +208,8 @@ impl DeployRepository {
         .execute(&mut *transaction)
         .await
         .map_err(|error| store_error("archive deploy_app_environment rows", error))?;
+        crate::support::publish_app_cache_refresh(&mut *transaction, app_internal_id, app_id, tenant_id)
+            .await.map_err(|error| store_error("publish deploy_app archive refresh", error))?;
         transaction
             .commit()
             .await

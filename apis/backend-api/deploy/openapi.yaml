@@ -4215,7 +4215,9 @@ components:
       description: >-
         The endpoint kind an application is registered as. One application is
         one endpoint; `STATIC_WEB` and `SPA_WEB` are the legacy rendering-model
-        kinds and `H5_WEB` / `PC_WEB` are the endpoint-accurate web kinds.
+        kinds, `H5_WEB` / `PC_WEB` are the endpoint-accurate web kinds,
+        `PAD_APP` is the tablet-first pad surface, and `DOCKER_APP` is the
+        container-only Docker/OCI service surface.
       enum:
       - STATIC_WEB
       - SPA_WEB
@@ -4229,6 +4231,8 @@ components:
       - HARMONYOS_APP
       - FLUTTER_APP
       - DESKTOP_APP
+      - PAD_APP
+      - DOCKER_APP
     AppStatus:
       type: string
       enum:

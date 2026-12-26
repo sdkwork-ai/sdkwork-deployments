@@ -74,6 +74,8 @@ assert.deepEqual(appKind.enum, [
   'HARMONYOS_APP',
   'FLUTTER_APP',
   'DESKTOP_APP',
+  'PAD_APP',
+  'DOCKER_APP',
 ]);
 
 const deploymentKind = appApi.components?.schemas?.DeploymentKind;

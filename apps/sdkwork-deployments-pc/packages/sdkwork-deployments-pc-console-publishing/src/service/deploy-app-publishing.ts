@@ -80,6 +80,8 @@ const SDK_APP_KINDS = [
   "HARMONYOS_APP",
   "FLUTTER_APP",
   "DESKTOP_APP",
+  "PAD_APP",
+  "DOCKER_APP",
 ] as const satisfies readonly AppKind[];
 const SDK_PLATFORMS = ["WEB", "API", "WECHAT", "DOUYIN", "IOS", "ANDROID", "HARMONYOS"] as const satisfies readonly Platform[];
 /** Contract members the Rust authority accepts but the generated union lacks. */

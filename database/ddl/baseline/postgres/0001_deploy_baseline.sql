@@ -2036,7 +2036,7 @@ CREATE TABLE IF NOT EXISTS deploy_app (
         app_surface IS NULL
         OR app_surface IN (
             'H5', 'PC', 'MINI_PROGRAM', 'FLUTTER', 'IOS', 'ANDROID',
-            'HARMONYOS', 'API_SERVICE', 'DESKTOP', 'STATIC', 'OTHER'
+            'HARMONYOS', 'API_SERVICE', 'DESKTOP', 'PAD', 'DOCKER', 'STATIC', 'OTHER'
         )
     ),
     CONSTRAINT chk_deploy_app_uninstall_status CHECK (
@@ -2056,7 +2056,7 @@ CREATE TABLE IF NOT EXISTS deploy_app (
             'API_SERVICE',
             'WECHAT_MINIPROGRAM', 'DOUYIN_MINIPROGRAM',
             'IOS_APP', 'ANDROID_APP', 'HARMONYOS_APP',
-            'FLUTTER_APP', 'DESKTOP_APP'
+            'FLUTTER_APP', 'DESKTOP_APP', 'PAD_APP', 'DOCKER_APP'
         )
     ),
     CONSTRAINT chk_deploy_app_owner_type CHECK (
@@ -5428,7 +5428,7 @@ BEGIN
             'API_SERVICE',
             'WECHAT_MINIPROGRAM', 'DOUYIN_MINIPROGRAM',
             'IOS_APP', 'ANDROID_APP', 'HARMONYOS_APP',
-            'FLUTTER_APP', 'DESKTOP_APP'
+            'FLUTTER_APP', 'DESKTOP_APP', 'PAD_APP', 'DOCKER_APP'
         )
         GROUP BY app_kind
         ORDER BY app_kind
@@ -5454,7 +5454,7 @@ BEGIN
                     'API_SERVICE',
                     'WECHAT_MINIPROGRAM', 'DOUYIN_MINIPROGRAM',
                     'IOS_APP', 'ANDROID_APP', 'HARMONYOS_APP',
-                    'FLUTTER_APP', 'DESKTOP_APP'
+                    'FLUTTER_APP', 'DESKTOP_APP', 'PAD_APP', 'DOCKER_APP'
                 )
             ) NOT VALID;
     END IF;
@@ -5548,6 +5548,8 @@ ALTER TABLE deploy_app
             'HARMONYOS',
             'API_SERVICE',
             'DESKTOP',
+            'PAD',
+            'DOCKER',
             'STATIC',
             'OTHER'
         )
@@ -8586,3 +8588,41 @@ CREATE TABLE IF NOT EXISTS deploy_domain_verification_file (
     created_by BIGINT,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- folded migration: migrations/postgres/0042_deploy_app_kind_pad_docker.up.sql
+-- sdkwork:migration
+-- id: 0042_deploy_app_kind_pad_docker
+-- engine: postgres
+-- module: sdkwork-deployments
+-- purpose: Extend the closed deploy_app endpoint vocabulary with PAD_APP and DOCKER_APP and align app_surface.
+-- reversible: true
+-- rollback: down-migration
+-- transactional: true
+-- lock: access-exclusive on deploy_app (constraint swap only)
+-- lock_timeout: 5s
+-- statement_timeout: 60s
+
+ALTER TABLE deploy_app
+    DROP CONSTRAINT IF EXISTS chk_deploy_app_app_kind;
+ALTER TABLE deploy_app
+    ADD CONSTRAINT chk_deploy_app_app_kind CHECK (
+        app_kind IN (
+            'STATIC_WEB', 'SPA_WEB', 'H5_WEB', 'PC_WEB',
+            'API_SERVICE',
+            'WECHAT_MINIPROGRAM', 'DOUYIN_MINIPROGRAM',
+            'IOS_APP', 'ANDROID_APP', 'HARMONYOS_APP',
+            'FLUTTER_APP', 'DESKTOP_APP', 'PAD_APP', 'DOCKER_APP'
+        )
+    );
+
+ALTER TABLE deploy_app
+    DROP CONSTRAINT IF EXISTS chk_deploy_app_app_surface;
+ALTER TABLE deploy_app
+    ADD CONSTRAINT chk_deploy_app_app_surface CHECK (
+        app_surface IS NULL
+        OR app_surface IN (
+            'H5', 'PC', 'MINI_PROGRAM', 'FLUTTER', 'IOS', 'ANDROID',
+            'HARMONYOS', 'API_SERVICE', 'DESKTOP', 'PAD', 'DOCKER',
+            'STATIC', 'OTHER'
+        )
+    );

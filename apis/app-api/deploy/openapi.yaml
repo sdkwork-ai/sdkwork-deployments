@@ -13834,9 +13834,10 @@ components:
       description: >-
         The endpoint kind an application is registered as. One application is
         one endpoint: H5, PC, mini-program, Flutter, iOS, Android, HarmonyOS,
-        desktop, and API are separate applications, not variants of one
-        application. `STATIC_WEB` and `SPA_WEB` are the legacy rendering-model
-        kinds; `H5_WEB` and `PC_WEB` are the endpoint-accurate web kinds.
+        PAD tablet, desktop, Docker container service, and API are separate
+        applications, not variants of one application. `STATIC_WEB` and
+        `SPA_WEB` are the legacy rendering-model kinds; `H5_WEB` and `PC_WEB`
+        are the endpoint-accurate web kinds.
       enum:
       - STATIC_WEB
       - SPA_WEB
@@ -13850,6 +13851,8 @@ components:
       - HARMONYOS_APP
       - FLUTTER_APP
       - DESKTOP_APP
+      - PAD_APP
+      - DOCKER_APP
     AppStatus:
       type: string
       enum:

@@ -33,7 +33,9 @@ use crate::app_source_spec::AppSourceSpecDefinition;
 /// | iOS | `IOS_APP` | `IOS` | `ios` |
 /// | Android | `ANDROID_APP` | `ANDROID` | `android` |
 /// | HarmonyOS | `HARMONYOS_APP` | `HARMONYOS` | `harmonyos` |
+/// | Pad tablet app | `PAD_APP` | `IOS` (iPadOS) / `ANDROID` (tablet) | `desktop` |
 /// | API / service | `API_SERVICE` | `API` | `api` |
+/// | Docker container service | `DOCKER_APP` | `API` | `api` |
 /// | Desktop | `DESKTOP_APP` | `WINDOWS` / `MACOS` / `LINUX` | `desktop` |
 ///
 /// `STATIC_WEB` and `SPA_WEB` are the **legacy** rendering-model kinds: they
@@ -61,14 +63,18 @@ pub enum AppKind {
     AndroidApp,
     HarmonyosApp,
     FlutterApp,
+    /// Tablet-first pad application surface (iPadOS / Android tablets).
+    PadApp,
     DesktopApp,
+    /// Container-only Docker/OCI service surface.
+    DockerApp,
 }
 
 impl AppKind {
     /// Every canonical value, in the order the console presents them: web
     /// endpoints first, then mini programs, then native/cross-platform mobile,
-    /// then desktop and API.
-    pub const ALL: [Self; 12] = [
+    /// then pad, desktop, and container/API services.
+    pub const ALL: [Self; 14] = [
         Self::H5Web,
         Self::PcWeb,
         Self::StaticWeb,
@@ -79,7 +85,9 @@ impl AppKind {
         Self::IosApp,
         Self::AndroidApp,
         Self::HarmonyosApp,
+        Self::PadApp,
         Self::DesktopApp,
+        Self::DockerApp,
         Self::ApiService,
     ];
 
@@ -96,7 +104,9 @@ impl AppKind {
             Self::AndroidApp => "ANDROID_APP",
             Self::HarmonyosApp => "HARMONYOS_APP",
             Self::FlutterApp => "FLUTTER_APP",
+            Self::PadApp => "PAD_APP",
             Self::DesktopApp => "DESKTOP_APP",
+            Self::DockerApp => "DOCKER_APP",
         }
     }
 
@@ -113,7 +123,9 @@ impl AppKind {
             "ANDROID_APP" => Some(Self::AndroidApp),
             "HARMONYOS_APP" => Some(Self::HarmonyosApp),
             "FLUTTER_APP" => Some(Self::FlutterApp),
+            "PAD_APP" => Some(Self::PadApp),
             "DESKTOP_APP" => Some(Self::DesktopApp),
+            "DOCKER_APP" => Some(Self::DockerApp),
             _ => None,
         }
     }

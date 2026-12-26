@@ -23,7 +23,9 @@ fn app_kind_covers_every_endpoint_the_product_registers() {
         "IOS_APP",
         "ANDROID_APP",
         "HARMONYOS_APP",
+        "PAD_APP",
         "API_SERVICE",
+        "DOCKER_APP",
         "DESKTOP_APP",
     ] {
         assert!(values.contains(&required), "{required} must be a kind");

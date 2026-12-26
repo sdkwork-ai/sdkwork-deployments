@@ -375,6 +375,16 @@ const MEDIA_SPECS: Readonly<Record<DeployAppKind, AppMediaSpec>> = {
     acceptedTypes: BASE_ACCEPTED_TYPES,
     noteKey: "mediaSpecDesktop",
   },
+  PAD_APP: {
+    appKind: "PAD_APP",
+    icon: ICON_SQUARE_1024,
+    cover: COVER_FEATURE_GRAPHIC,
+    screenshots: [APP_STORE_TARGETS[0], GOOGLE_PLAY_TABLET],
+    screenshotsRequired: true,
+    maxScreenshotsTotal: 24,
+    acceptedTypes: BASE_ACCEPTED_TYPES,
+    noteKey: "mediaSpecAppStore",
+  },
   WECHAT_MINIPROGRAM: {
     appKind: "WECHAT_MINIPROGRAM",
     icon: ICON_MINIPROGRAM_144,
@@ -443,6 +453,16 @@ const MEDIA_SPECS: Readonly<Record<DeployAppKind, AppMediaSpec>> = {
     icon: { ...ICON_SQUARE_1024, minEdge: 256, recommendedEdge: 512, allowAlpha: true },
     cover: COVER_WEB_BANNER,
     // API 服务没有"界面截图"语义 —— 留空是刻意的，UI 会因此隐去截图区。
+    screenshots: [],
+    screenshotsRequired: false,
+    maxScreenshotsTotal: 0,
+    acceptedTypes: BASE_ACCEPTED_TYPES,
+    noteKey: "mediaSpecApiService",
+  },
+  DOCKER_APP: {
+    appKind: "DOCKER_APP",
+    icon: { ...ICON_SQUARE_1024, minEdge: 256, recommendedEdge: 512, allowAlpha: true },
+    cover: COVER_WEB_BANNER,
     screenshots: [],
     screenshotsRequired: false,
     maxScreenshotsTotal: 0,

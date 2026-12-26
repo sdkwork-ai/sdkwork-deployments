@@ -80,9 +80,9 @@ RELEASE_SPEC.md, MIGRATION_SPEC.md
    one **endpoint**: H5, PC, mini-program, Flutter, iOS, Android, HarmonyOS, API, and
    desktop applications are separate `deploy_app` rows, not variants of one row.
    Supported `app_kind` values are
-   `STATIC_WEB`, `SPA_WEB`, `H5_WEB`, `PC_WEB`, `API_SERVICE`, `WECHAT_MINIPROGRAM`,
-   `DOUYIN_MINIPROGRAM`, `IOS_APP`, `ANDROID_APP`, `HARMONYOS_APP`, `FLUTTER_APP`, and
-   `DESKTOP_APP`. `STATIC_WEB`/`SPA_WEB` are the legacy rendering-model kinds;
+   `STATIC_WEB`, `SPA_WEB`, `H5_WEB`, `PC_WEB`, `API_SERVICE`, `DOCKER_APP`,
+   `WECHAT_MINIPROGRAM`, `DOUYIN_MINIPROGRAM`, `IOS_APP`, `ANDROID_APP`,
+   `HARMONYOS_APP`, `FLUTTER_APP`, `DESKTOP_APP`, and `PAD_APP`. `STATIC_WEB`/`SPA_WEB` are the legacy rendering-model kinds;
    `H5_WEB`/`PC_WEB` are the endpoint-accurate web kinds; `FLUTTER_APP` is the
    cross-platform kind whose platform targets name the stores it ships to. A value
    outside this set is rejected by the database.

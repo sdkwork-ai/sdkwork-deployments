@@ -78,7 +78,9 @@ App creation requires a name, slug, `app_kind`, and at least one platform target
 | --- | --- | --- |
 | `STATIC_WEB` | Vite/React static build | Web runtime set via Site |
 | `SPA_WEB` | React/Vue SPA | Web runtime set via Site |
-| `API_SERVICE` | Rust/Node/Go service | Container image / process bundle |
+| `API_SERVICE` | Rust/Node/Go service | Process bundle / JAR / WAR |
+| `DOCKER_APP` | Container image service | Docker/OCI image via `CONTAINER_ROLLOUT` |
+| `PAD_APP` | React/Tauri tablet-first pad | iPadOS / Android tablet store or private package |
 | `WECHAT_MINIPROGRAM` | miniprogram framework | WeChat review submission |
 | `DOUYIN_MINIPROGRAM` | miniprogram framework | Douyin review submission |
 | `IOS_APP` | Flutter / native Swift | App Store Connect, TestFlight, enterprise OTA |
