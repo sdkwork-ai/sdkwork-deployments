@@ -1,5 +1,6 @@
 use sdkwork_database_id::{NodeLease, SnowflakeIdGenerator};
 use sqlx::PgPool;
+mod gateway_admission;
 
 mod app_capability;
 mod app_composition;

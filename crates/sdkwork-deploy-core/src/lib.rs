@@ -8,6 +8,7 @@ pub mod certificate_key_algorithm;
 pub mod certificate_validity;
 pub mod database_profile;
 pub mod factory_readiness;
+pub mod gateway_admission;
 pub mod mini_program_projection;
 pub mod package_manifest;
 pub mod runtime_env;
@@ -71,6 +72,7 @@ pub use mini_program_projection::{
     MiniProgramProjectionError, MiniProgramProjectionPlan, ProjectedEntry, ProjectionEntry,
     DEPLOY_PACKAGE_MANIFEST, MINI_PROGRAM_APP_JSON, PROJECT_CONFIG_FILE,
 };
+pub use gateway_admission::{GatewayAdmission, GatewayAdmissionSource};
 pub use package_manifest::{
     canonical_manifest_sha256, validate_package_manifest, validate_sha256_hex,
     PackageManifestValidation, PACKAGE_MANIFEST_KIND, PACKAGE_MANIFEST_SCHEMA_VERSION,

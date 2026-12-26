@@ -722,6 +722,46 @@ impl DeployRepository {
         map_app_row(&row)
     }
 
+    /// Read an owner-versioned admission projection by its exact anchor and
+    /// tenant. The row version detects an update racing with a gateway refresh.
+    /// This is an owner lookup, never a proxy for authentication or environment
+    /// readiness; no credentials or runtime config cross this port.
+    pub async fn gateway_admission_snapshot(
+        &self,
+        tenant_id: &str,
+        app_id: &str,
+    ) -> DeployServiceResult<Option<(String, String, i64)>> {
+        if !app_id.bytes().all(|b| b.is_ascii_digit()) {
+            return Err(DeployServiceError::validation(
+                "gateway deploy application anchor must be its decimal id",
+            ));
+        }
+        let tenant = tenant_id.parse::<i64>().map_err(|_| {
+            DeployServiceError::validation("gateway deploy tenant must be a numeric id")
+        })?;
+        let row: Option<(String, String, i64)> = sqlx::query_as(
+            "SELECT a.app_status, a.uuid, a.version FROM deploy_app a
+             WHERE a.tenant_id = $1 AND CAST(a.id AS TEXT) = $2 AND a.deleted_at IS NULL",
+        )
+            .bind(tenant)
+            .bind(app_id)
+            .fetch_optional(&self.pool)
+            .await
+            .map_err(|error| store_error("resolve gateway deploy snapshot", error))?;
+        Ok(row)
+    }
+
+    pub(super) async fn gateway_admission_repo(
+        &self,
+        tenant_id: &str,
+        app_id: &str,
+    ) -> DeployServiceResult<Option<sdkwork_deploy_core::GatewayAdmission>> {
+        let row = self.gateway_admission_snapshot(tenant_id, app_id).await?;
+        Ok(row.map(|(status, uuid, version)| sdkwork_deploy_core::GatewayAdmission {
+            tenant_id: tenant_id.to_owned(), app_id: app_id.to_owned(), status, uuid, version,
+        }))
+    }
+
     // -- IAM identity provisioning (migration 0008) ---------------------------
 
     /// Reads `deploy_app.identity_status` without touching the provisioning key.
