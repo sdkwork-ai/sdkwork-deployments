@@ -23,6 +23,7 @@ async fn committed_status_and_metadata_updates_emit_refresh_and_rollback_emits_n
     sqlx::query("LISTEN sdkwork_deploy_app_changed").execute(&reader_pool).await.expect("listen");
     let mut listener = sqlx::postgres::PgListener::connect_with(&reader_pool).await.expect("refresh listener");
     listener.listen("sdkwork_deploy_app_changed").await.expect("subscribe to committed refresh");
+    assert!(repository.gateway_admission_snapshot("7", &app.id).await.unwrap().is_none(), "draft and unactivated app is not admitted");
     for status in [AppStatus::Active, AppStatus::Paused, AppStatus::Archived] {
         repository.update_app(7, Some(9), Some(11), &app.id, &UpdateAppRequest {
             app_status: Some(status), ..UpdateAppRequest::default()
@@ -35,6 +36,8 @@ async fn committed_status_and_metadata_updates_emit_refresh_and_rollback_emits_n
             .bind(&app.id).fetch_one(&reader_pool).await.expect("published update is readable");
         assert_eq!(row.0, status.as_str());
         assert_eq!(row.1, payload["version"].as_i64().expect("current persisted version"));
+        let projection = repository.gateway_admission_snapshot("7", &app.id).await.unwrap().unwrap();
+        assert_eq!(projection, (status.as_str().to_owned(), app.id.clone(), row.1));
     }
     repository.update_app(7, Some(9), Some(11), &app.id, &UpdateAppRequest {
         name: Some("renamed with live gateways".into()), ..UpdateAppRequest::default()
@@ -43,6 +46,7 @@ async fn committed_status_and_metadata_updates_emit_refresh_and_rollback_emits_n
         .expect("metadata update invalidates the same cached record").expect("metadata notification");
     let metadata: serde_json::Value = serde_json::from_str(metadata.payload()).expect("typed payload");
     assert_eq!(metadata["uuid"], app.id.as_str());
+    assert_eq!(repository.gateway_admission_snapshot("7", &app.id).await.unwrap().unwrap(), ("ARCHIVED".to_owned(), app.id.clone(), metadata["version"].as_i64().unwrap()));
 
     let mut transaction = repository.pool().begin().await.expect("transaction");
     sqlx::query("UPDATE deploy_app SET app_status = 'PAUSED' WHERE uuid = $1").bind(&app.id).execute(&mut *transaction).await.expect("uncommitted state");

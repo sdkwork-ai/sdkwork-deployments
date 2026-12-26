@@ -7,6 +7,12 @@ use crate::DeployRepository;
 #[async_trait]
 impl GatewayAdmissionSource for DeployRepository {
     async fn admission_snapshot(&self, tenant: &str, app: &str) -> Result<Option<GatewayAdmission>, String> {
-        self.gateway_admission_repo(tenant, app).await.map_err(|error| error.to_string())
+        self.gateway_admission_repo(tenant, app)
+            .await
+            .map_err(|error| {
+                // Preserve the typed owner failure without exposing database
+                // detail, identifiers or credentials to the admission layer.
+                format!("{:?}", error.kind())
+            })
     }
 }
