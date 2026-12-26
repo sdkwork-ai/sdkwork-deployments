@@ -8324,3 +8324,265 @@ COMMENT ON COLUMN deploy_application_resource_link.metadata IS
     '渠道账号展示快照（含 appId、accountId）与登录授权配置；AppID 的权威来源是 IAM 账号';
 
 COMMIT;
+
+-- folded migration: migrations/postgres/0028_app_update_targets.up.sql
+-- sdkwork:migration
+-- id: 0028_app_update_targets
+-- engine: postgres
+-- module: deploy
+-- description: Adds the per-application update target ledger. An update target
+--   is one (application, platform, architecture) triple: the unit an operator
+--   maintains in the application update dialog and the unit a client resolves
+--   before checking for updates. It carries the installer facts, the channel
+--   policy, the rollout control and the delivery standard Deploy emits. Release
+--   records are a separate append-only ledger, so a version is published once
+--   and corrected by another publication rather than by rewriting history.
+--   Standards and vocabularies are documented in
+--   docs/domains/APP_UPDATE_STANDARD.md.
+-- reversible: true
+-- rollback: down-migration drops the release ledger, then the target table
+-- transactional: true
+-- lock: lightweight
+-- lock_timeout: 2s
+-- statement_timeout: 60s
+
+BEGIN;
+
+-- One update target per (application, platform, architecture). The application
+-- is the aggregate: the console maintains targets under one app, and a target
+-- can never outlive its application.
+CREATE TABLE IF NOT EXISTS deploy_app_update_target (
+    id                          BIGINT       NOT NULL,
+    uuid                        VARCHAR(36)  NOT NULL,
+    tenant_id                   BIGINT       NOT NULL,
+    organization_id             BIGINT       NOT NULL DEFAULT 0,
+    app_id                      BIGINT       NOT NULL,
+    platform                    VARCHAR(16)  NOT NULL,
+    architecture                VARCHAR(16)  NOT NULL,
+    label                       VARCHAR(120) NOT NULL DEFAULT '',
+    supported                   BOOLEAN      NOT NULL DEFAULT TRUE,
+    enabled                     BOOLEAN      NOT NULL DEFAULT TRUE,
+    delivery_kind               VARCHAR(24)  NOT NULL DEFAULT 'unclassified',
+    update_standard             VARCHAR(32)  NOT NULL DEFAULT '',
+    provider                    VARCHAR(16)  NOT NULL DEFAULT 'deployments',
+    manifest_url                VARCHAR(500) NOT NULL DEFAULT '',
+    channel_key                 VARCHAR(24)  NOT NULL DEFAULT 'stable',
+    allowed_channels            JSONB        NOT NULL DEFAULT '[]',
+    current_version             VARCHAR(64)  NOT NULL DEFAULT '',
+    version_code                VARCHAR(64)  NULL,
+    download_url                VARCHAR(500) NOT NULL DEFAULT '',
+    store_url                   VARCHAR(500) NOT NULL DEFAULT '',
+    min_os_version              VARCHAR(32)  NOT NULL DEFAULT '',
+    sha256                      VARCHAR(128) NOT NULL DEFAULT '',
+    sha512                      VARCHAR(128) NOT NULL DEFAULT '',
+    size_bytes                  BIGINT       NULL,
+    minimum_supported_version   VARCHAR(64)  NOT NULL DEFAULT '',
+    force_update                BOOLEAN      NOT NULL DEFAULT FALSE,
+    allow_prerelease            BOOLEAN      NOT NULL DEFAULT FALSE,
+    allow_downgrade             BOOLEAN      NOT NULL DEFAULT FALSE,
+    require_signature           BOOLEAN      NOT NULL DEFAULT TRUE,
+    check_interval_minutes      INTEGER      NOT NULL DEFAULT 240,
+    rollout_percentage          INTEGER      NOT NULL DEFAULT 100,
+    rollout_state               VARCHAR(16)  NOT NULL DEFAULT 'active',
+    release_notes_url           VARCHAR(500) NOT NULL DEFAULT '',
+    published_at                TIMESTAMPTZ  NULL,
+    created_by                  BIGINT       NULL,
+    updated_by                  BIGINT       NULL,
+    created_at                  TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    updated_at                  TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    deleted_at                  TIMESTAMPTZ  NULL,
+    version                     BIGINT       NOT NULL DEFAULT 1,
+    CONSTRAINT pk_deploy_app_update_target PRIMARY KEY (id),
+    CONSTRAINT uk_deploy_app_update_target_uuid UNIQUE (uuid),
+    CONSTRAINT fk_deploy_app_update_target_app FOREIGN KEY (app_id) REFERENCES deploy_app(id),
+    CONSTRAINT chk_deploy_app_update_target_platform CHECK (platform IN ('windows', 'macos', 'linux', 'android', 'ios', 'harmonyos', 'docker', 'helm', 'generic')),
+    CONSTRAINT chk_deploy_app_update_target_arch CHECK (architecture IN ('x64', 'arm64', 'x86', 'universal')),
+    CONSTRAINT chk_deploy_app_update_target_delivery CHECK (delivery_kind IN ('installer', 'store', 'in_app', 'container_image', 'remote_config', 'unclassified')),
+    CONSTRAINT chk_deploy_app_update_target_channel CHECK (channel_key IN ('internal', 'nightly', 'beta', 'stable', 'ltc')),
+    CONSTRAINT chk_deploy_app_update_target_provider CHECK (provider IN ('deployments', 'external', 'store', 'none')),
+    CONSTRAINT chk_deploy_app_update_target_rollout_state CHECK (rollout_state IN ('active', 'paused', 'halted')),
+    CONSTRAINT chk_deploy_app_update_target_rollout CHECK (rollout_percentage BETWEEN 0 AND 100),
+    CONSTRAINT chk_deploy_app_update_target_interval CHECK (check_interval_minutes BETWEEN 15 AND 1440)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uk_deploy_app_update_target_scope
+    ON deploy_app_update_target (app_id, platform, architecture)
+    WHERE deleted_at IS NULL;
+
+CREATE INDEX IF NOT EXISTS idx_deploy_app_update_target_app
+    ON deploy_app_update_target (tenant_id, app_id, platform)
+    WHERE deleted_at IS NULL;
+
+COMMENT ON TABLE deploy_app_update_target IS 'Per-application update target: one (app, platform, architecture) triple';
+COMMENT ON COLUMN deploy_app_update_target.supported IS 'FALSE records that the application does not ship this platform; a mandatory platform may then hold no target';
+COMMENT ON COLUMN deploy_app_update_target.update_standard IS 'Vendor protocol Deploy emits: electron-updater, sparkle, play-store, app-store, oci-registry, ...';
+COMMENT ON COLUMN deploy_app_update_target.provider IS 'deployments = manifest generated here; external = served verbatim; store = store metadata only; none = paused';
+COMMENT ON COLUMN deploy_app_update_target.minimum_supported_version IS 'Current floor; a release records the floor it enforced when published';
+COMMENT ON COLUMN deploy_app_update_target.rollout_state IS 'active offers the release, paused stops new offers, halted also stops adoption by already-offered clients';
+
+-- Append-only release ledger. One row per publication: a newer publication
+-- marks the previous row superseded; a rollback marks the rolled-back row and
+-- inserts a new row carrying the rollback flag.
+CREATE TABLE IF NOT EXISTS deploy_app_update_release (
+    id                          BIGINT       NOT NULL,
+    uuid                        VARCHAR(36)  NOT NULL,
+    tenant_id                   BIGINT       NOT NULL,
+    organization_id             BIGINT       NOT NULL DEFAULT 0,
+    target_id                   BIGINT       NOT NULL,
+    app_id                      BIGINT       NOT NULL,
+    platform                    VARCHAR(16)  NOT NULL,
+    architecture                VARCHAR(16)  NOT NULL,
+    version                     VARCHAR(64)  NOT NULL,
+    version_code                VARCHAR(64)  NULL,
+    channel_key                 VARCHAR(24)  NOT NULL,
+    release_notes               TEXT         NOT NULL DEFAULT '',
+    release_notes_url           VARCHAR(500) NOT NULL DEFAULT '',
+    download_url                VARCHAR(500) NOT NULL DEFAULT '',
+    manifest_url                VARCHAR(500) NOT NULL DEFAULT '',
+    sha256                      VARCHAR(128) NOT NULL DEFAULT '',
+    sha512                      VARCHAR(128) NOT NULL DEFAULT '',
+    size_bytes                  BIGINT       NULL,
+    rollout_percentage          INTEGER      NOT NULL DEFAULT 100,
+    minimum_supported_version   VARCHAR(64)  NOT NULL DEFAULT '',
+    mandatory                   BOOLEAN      NOT NULL DEFAULT FALSE,
+    status                      VARCHAR(16)  NOT NULL DEFAULT 'published',
+    published_at                TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    published_by                BIGINT       NULL,
+    created_at                  TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    CONSTRAINT pk_deploy_app_update_release PRIMARY KEY (id),
+    CONSTRAINT uk_deploy_app_update_release_uuid UNIQUE (uuid),
+    CONSTRAINT fk_deploy_app_update_release_target FOREIGN KEY (target_id) REFERENCES deploy_app_update_target(id),
+    CONSTRAINT fk_deploy_app_update_release_app FOREIGN KEY (app_id) REFERENCES deploy_app(id),
+    CONSTRAINT chk_deploy_app_update_release_channel CHECK (channel_key IN ('internal', 'nightly', 'beta', 'stable', 'ltc')),
+    CONSTRAINT chk_deploy_app_update_release_status CHECK (status IN ('published', 'superseded', 'rolled_back')),
+    CONSTRAINT chk_deploy_app_update_release_rollout CHECK (rollout_percentage BETWEEN 0 AND 100)
+);
+
+CREATE INDEX IF NOT EXISTS idx_deploy_app_update_release_target
+    ON deploy_app_update_release (target_id, channel_key, published_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_deploy_app_update_release_current
+    ON deploy_app_update_release (target_id, channel_key)
+    WHERE status = 'published';
+
+COMMENT ON TABLE deploy_app_update_release IS 'Append-only per-target publication ledger; operators correct a mistake by publishing again';
+COMMENT ON COLUMN deploy_app_update_release.minimum_supported_version IS 'Floor this release enforced at publish time, so raising a later floor never retroactively forces old releases';
+COMMENT ON COLUMN deploy_app_update_release.status IS 'published = current, superseded = replaced, rolled_back = explicitly withdrawn';
+
+COMMIT;
+
+-- folded migration: migrations/postgres/0029_app_update_target_coming_soon.up.sql
+-- sdkwork:migration
+-- id: 0029_app_update_target_coming_soon
+-- engine: postgres
+-- module: deploy
+-- description: Adds the announced-but-not-released ("coming soon") state to
+--   the application update target ledger. A platform an application intends to
+--   ship but has not built yet stays visible on the download page with an
+--   operator-authored note instead of a broken package or a silent omission.
+--   The state is presentation and delivery policy: a coming-soon target never
+--   serves an update manifest, and publishing is refused until it is cleared.
+-- reversible: true
+-- rollback: down-migration drops the two columns
+-- transactional: true
+-- lock: access-exclusive
+-- lock_timeout: 2s
+-- statement_timeout: 30s
+
+BEGIN;
+
+ALTER TABLE deploy_app_update_target
+    ADD COLUMN IF NOT EXISTS coming_soon BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS coming_soon_note VARCHAR(160) NOT NULL DEFAULT '';
+
+COMMENT ON COLUMN deploy_app_update_target.coming_soon IS
+    'TRUE announces the platform on the public download page without offering a package; it forces enabled = FALSE and provider = none and blocks publication';
+COMMENT ON COLUMN deploy_app_update_target.coming_soon_note IS
+    'Operator-authored public note shown beside the coming-soon platform, for example an expected release window';
+
+COMMIT;
+
+-- folded migration: migrations/postgres/0033_deploy_acme_account_credential.up.sql
+-- sdkwork:migration
+-- id: 0033_deploy_acme_account_credential
+-- engine: postgres
+-- module: deploy
+-- purpose: Durable ACME CA account credentials, keyed by CA directory.
+--
+--   The engine's account-store contract is keyed by `directory_url` only — no
+--   tenant — so a CA account is deployment-wide, one per CA directory. That shape
+--   makes a filesystem store wrong twice over:
+--
+--   * N replicas would each register their own account with the CA, spending its
+--     account-creation limit (Let's Encrypt allows 50 per IP per three hours) and
+--     splitting the account history it uses for rate limiting.
+--   * The account identity would not follow the database through backup,
+--     restore, or migration — a disaster recovery would silently become "a
+--     different CA account".
+--
+--   Credentials are stored encrypted, never in clear text: backups, read
+--   replicas, and operator queries all reach this row, and a plaintext account
+--   key is equivalent to handing the CA account to anyone who can select it. The
+--   key stays in the secret channel, the ciphertext goes here.
+--
+-- reversible: true
+-- rollback: 0033_deploy_acme_account_credential.down.sql
+-- transactional: true
+-- lock: none (new table)
+-- statement_timeout: 30s
+
+CREATE TABLE IF NOT EXISTS deploy_acme_account_credential (
+    directory_url           TEXT        NOT NULL,
+    -- AES-256-GCM over the serialized ACME account credentials. The key is
+    -- derived from the deployment's certificate master key, so this column alone
+    -- is useless to whoever reads it.
+    credentials_ciphertext  TEXT        NOT NULL,
+    created_at              TIMESTAMPTZ NOT NULL,
+    updated_at              TIMESTAMPTZ NOT NULL,
+    version                 BIGINT      NOT NULL DEFAULT 1,
+    CONSTRAINT pk_deploy_acme_account_credential PRIMARY KEY (directory_url),
+    CONSTRAINT chk_deploy_acme_account_credential_ciphertext
+        CHECK (length(credentials_ciphertext) > 0)
+);
+
+-- folded migration: migrations/postgres/0039_deploy_domain_subdomain_verification.up.sql
+-- sdkwork:migration
+-- id: 0039_deploy_domain_subdomain_verification
+-- engine: postgres
+-- module: deploy
+-- purpose: Scope verification files to a hostname while preserving existing zone-level rows.
+-- reversible: true
+-- rollback: down-migration removes subdomain-only rows and the publication metadata.
+-- transactional: true
+-- lock: access-exclusive on deploy_dns_zone_verification_file
+-- lock_timeout: 2s
+-- statement_timeout: 30s
+
+ALTER TABLE deploy_dns_zone_verification_file
+    DROP CONSTRAINT IF EXISTS uk_deploy_dns_zone_verification_file_name;
+ALTER TABLE deploy_dns_zone_verification_file
+    ADD COLUMN IF NOT EXISTS hostname_id BIGINT,
+    ADD COLUMN IF NOT EXISTS hostname_key BIGINT NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS hostname_ascii VARCHAR(253);
+
+-- Existing rows are zone-wide (key 0), and all of them remain readable.
+CREATE UNIQUE INDEX IF NOT EXISTS uk_deploy_dns_zone_verification_host_file
+    ON deploy_dns_zone_verification_file (zone_id, hostname_key, file_name);
+CREATE INDEX IF NOT EXISTS idx_deploy_dns_zone_verification_hostname
+    ON deploy_dns_zone_verification_file (hostname_id) WHERE hostname_id IS NOT NULL;
+
+COMMENT ON COLUMN deploy_dns_zone_verification_file.hostname_key IS
+    'Bound domain id, -1 for DNS-only subdomain, 0 for legacy zone-level publication.';
+COMMENT ON COLUMN deploy_dns_zone_verification_file.hostname_ascii IS
+    'Exact lower-case publication owner for DNS rows independent of deploy_domain.';
+
+CREATE TABLE IF NOT EXISTS deploy_domain_verification_file (
+    file_id BIGINT NOT NULL PRIMARY KEY,
+    tenant_id BIGINT NOT NULL,
+    hostname_id BIGINT NOT NULL,
+    token VARCHAR(64) NOT NULL,
+    owner_txt VARCHAR(253) NOT NULL,
+    expires_at TIMESTAMPTZ NOT NULL,
+    created_by BIGINT,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
