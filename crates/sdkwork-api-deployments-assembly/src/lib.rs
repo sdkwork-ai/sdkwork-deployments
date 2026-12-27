@@ -6,6 +6,24 @@ mod bootstrap;
 mod certificate_worker_bootstrap;
 mod generated;
 
+use sdkwork_database_sqlx::DatabasePool;
+use std::sync::Arc;
+
+pub use sdkwork_deploy_core::GatewayAdmissionSource;
+
+/// Owner-assembly adapter for gateway deploy-app admission.
+///
+/// The gateway consumes only the owner projection port; the repository
+/// implementation remains private to the Deployments assembly.
+pub async fn gateway_admission_source_with_pool(
+    pool: DatabasePool,
+) -> Result<Arc<dyn GatewayAdmissionSource>, String> {
+    let repository = sdkwork_deploy_service_host::repository_from_pool(pool)
+        .await
+        .map_err(|error| format!("bootstrap gateway admission source: {error}"))?;
+    Ok(repository)
+}
+
 pub use bootstrap::{
     assemble_api_router, assemble_api_router_with_pool, assemble_business_routes,
     assemble_domain_certificate_blocks, assemble_same_origin_contribution_with_pool,
