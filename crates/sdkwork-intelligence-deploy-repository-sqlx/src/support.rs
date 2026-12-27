@@ -236,12 +236,14 @@ pub(crate) async fn resolve_app_internal_id(
     tenant_id: i64,
     app_uuid: &str,
 ) -> Result<i64, DeployServiceError> {
+    let app_id_i64 = app_uuid.trim().parse::<i64>().ok();
     let row = sqlx::query(
         "SELECT id FROM deploy_app
-         WHERE tenant_id = $1 AND (uuid = $2 OR id::text = $2) AND deleted_at IS NULL",
+         WHERE tenant_id = $1 AND (uuid = $2 OR id = $3) AND deleted_at IS NULL",
     )
     .bind(tenant_id)
     .bind(app_uuid)
+    .bind(app_id_i64)
     .fetch_optional(pool)
     .await
     .map_err(|error| store_error("resolve deploy_app id", error))?;

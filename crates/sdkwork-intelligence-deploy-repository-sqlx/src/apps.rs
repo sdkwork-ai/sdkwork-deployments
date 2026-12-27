@@ -656,15 +656,20 @@ impl DeployRepository {
         tenant_id: i64,
         app_id: &str,
     ) -> DeployServiceResult<AppResponse> {
+        // Address either the uuid or the decimal bigint id without casting the
+        // indexed column (`a.id::text = $2` defeated the PK lookup). The optional
+        // numeric bind is NULL for uuid selectors.
+        let app_id_i64 = app_id.trim().parse::<i64>().ok();
         let query = format!(
             "SELECT {APP_SELECT}
              FROM deploy_app a
-             WHERE a.tenant_id = $1 AND (a.uuid = $2 OR a.id::text = $2)
+             WHERE a.tenant_id = $1 AND (a.uuid = $2 OR a.id = $3)
                AND a.deleted_at IS NULL"
         );
         let row = sqlx::query(AssertSqlSafe(&*query))
             .bind(tenant_id)
             .bind(app_id)
+            .bind(app_id_i64)
             .fetch_optional(&self.pool)
             .await
             .map_err(|error| store_error("retrieve deploy_app", error))?;

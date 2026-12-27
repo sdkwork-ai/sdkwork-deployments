@@ -274,7 +274,11 @@ impl DeployRepository {
                        FROM deploy_app a
                        WHERE a.tenant_id = $1
                          AND a.deleted_at IS NULL
-                         AND a.id::text = i.deploy_application_id
+                         AND a.id = CASE
+                           WHEN i.deploy_application_id ~ '^(0|[1-9][0-9]{0,17})$'
+                           THEN i.deploy_application_id::bigint
+                           ELSE NULL
+                         END
                      )
                    )
                  ORDER BY i.id",
