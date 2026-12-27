@@ -1,0 +1,110 @@
+-- sdkwork:migration
+-- id: 0043_deploy_reference_and_tenant_indexes
+-- engine: postgres
+-- module: deploy
+-- purpose: Revert the reference/FK and tenant-scope supporting indexes.
+-- reversible: true
+-- rollback: down-migration
+-- transactional: false
+-- lock: share-update-exclusive (DROP INDEX CONCURRENTLY does not block reads/writes)
+-- lock_timeout: 5s
+-- statement_timeout: 120min
+
+SET lock_timeout = '5s';
+SET statement_timeout = '120min';
+
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_domain_zone_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_domain_dns_record_zone_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_domain_dns_record_domain_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_certificate_identifier_domain_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_deployment_rollback_from_deployment_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_app_variant_rule_target_variant_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_app_mount_resource_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_app_binding_domain_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_app_binding_default_variant_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_app_binding_forced_variant_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_listener_certificate_binding_certificate_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_listener_certificate_binding_certificate_version_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_app_revision_supersedes_revision_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_runtime_assignment_trigger_app_revision_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_app_target_observation_site_revision_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_app_target_observation_node_target_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_certificate_order_acme_account_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_certificate_challenge_identifier_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_certificate_renewal_certificate_order_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_certificate_renewal_previous_version_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_certificate_renewal_resulting_version_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_certificate_distribution_node_target_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_tls_runtime_assignment_listener_certificate_fa36b735;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_tls_runtime_assignment_certificate_version_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_tls_target_observation_node_target_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_app_source_spec_route_spec_id_app_id_environment;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_app_platform_target_build_template_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_build_platform_target_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_build_template_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_build_source_repository_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_signing_identity_platform_target_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_package_platform_target_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_package_build_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_package_signing_identity_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_release_channel_platform_target_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_release_channel_current_release_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_channel_rollout_release_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_usage_event_app_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_app_usage_daily_app_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_app_environment_current_release_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_environment_promotion_release_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_environment_promotion_from_environment_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_application_scaffold_category_parent_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_application_scaffold_category_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_download_catalog_app_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_download_item_package_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_download_item_artifact_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_download_update_channel_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_channel_release_app_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_channel_template_app_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_channel_domain_app_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_certificate_archive_certificate_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_app_capability_revision_app_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_app_capability_review_app_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_app_capability_review_revision_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_app_capability_text_app_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_app_work_mode_app_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_app_work_mode_tool_capability_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_app_work_mode_tool_app_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_app_scene_app_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_app_scene_asset_capability_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_app_scene_asset_app_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_app_model_binding_app_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_app_market_asset_app_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_app_embed_app_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_cdn_domain_app_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_cdn_domain_binding_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_app_storage_snapshot_app_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_app_update_release_app_id;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_domain_verification_tenant_scope;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_nginx_config_tenant_scope;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_certificate_material_tenant_scope;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_env_variable_tenant_scope;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_health_check_tenant_scope;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_health_result_tenant_scope;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_tls_policy_tenant_scope;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_certificate_challenge_tenant_scope;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_certificate_distribution_tenant_scope;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_tls_runtime_snapshot_tenant_scope;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_tls_runtime_assignment_tenant_scope;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_app_platform_target_tenant_scope;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_package_tenant_scope;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_release_channel_tenant_scope;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_channel_rollout_tenant_scope;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_app_database_profile_tenant_scope;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_app_database_migration_tenant_scope;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_app_environment_tenant_scope;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_dns_zone_verification_file_tenant_scope;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_download_card_tenant_scope;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_download_item_tenant_scope;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_download_update_tenant_scope;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_app_source_tenant_scope;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_cdn_usage_pull_run_tenant_scope;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_app_update_release_tenant_scope;
+DROP INDEX CONCURRENTLY IF EXISTS idx_deploy_domain_verification_file_tenant_scope;
