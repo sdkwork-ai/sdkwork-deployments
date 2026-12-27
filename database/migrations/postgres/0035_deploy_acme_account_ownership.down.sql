@@ -9,8 +9,6 @@
 --   again silently use the platform account, and the "register your own account first"
 --   requirement can no longer be enforced — so run this only while that behaviour is
 --   acceptable again.
--- reversible: true
--- rollback: down-migration
 
 DROP INDEX IF EXISTS ix_deploy_acme_account_owner;
 DROP INDEX IF EXISTS uk_deploy_acme_account_user_owner;

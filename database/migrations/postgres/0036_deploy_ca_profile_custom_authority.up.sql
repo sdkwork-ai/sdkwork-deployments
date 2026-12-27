@@ -16,7 +16,7 @@
 --   the two profiles whose canonical directory is known.
 --
 -- reversible: true
--- rollback: down-migration
+-- rollback: 0036_deploy_ca_profile_custom_authority.down.sql
 -- transactional: true
 -- lock: ACCESS EXCLUSIVE on deploy_acme_account, deploy_certificate
 -- lock_timeout: 2s
