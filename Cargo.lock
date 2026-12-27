@@ -3876,6 +3876,7 @@ dependencies = [
  "axum",
  "sdkwork-database-sqlx",
  "sdkwork-deploy-certificate-worker",
+ "sdkwork-deploy-core",
  "sdkwork-deploy-database-host",
  "sdkwork-deploy-service-host",
  "sdkwork-intelligence-deploy-repository-sqlx",
