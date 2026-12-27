@@ -4,6 +4,7 @@
 
 mod bootstrap;
 mod certificate_worker_bootstrap;
+mod deploy_admission;
 mod generated;
 
 pub use bootstrap::{
@@ -15,6 +16,7 @@ pub use bootstrap::{
     public_domain_verification_file_static_router, web_module, web_module_with_pool, ApiAssembly,
     DomainCertificateBlocks,
 };
+pub use deploy_admission::DeploymentsAdmissionSource;
 
 // SDKWORK-ASSEMBLY-LIB-CUSTOM: gateway hosts mount the public domain
 // verification file router (exported in the bootstrap block above) ahead
