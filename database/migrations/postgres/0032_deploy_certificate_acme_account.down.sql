@@ -7,6 +7,8 @@
 --   Dropping the pin returns every order to resolving "the tenant's active
 --   account" on demand. Orders keep their own `acme_account_id`, so the account
 --   each past order used stays recorded; only the certificate-level binding goes.
+-- reversible: true
+-- rollback: down-migration
 
 DROP INDEX IF EXISTS ix_deploy_certificate_acme_account;
 

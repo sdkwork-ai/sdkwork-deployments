@@ -7,6 +7,8 @@
 --   Dropping these columns discards the revocation record. The certificates stay
 --   `REVOKED` and remain out of the list, but "when and why" is lost — so run this
 --   only when the audit trail is expendable.
+-- reversible: true
+-- rollback: down-migration
 
 DROP INDEX IF EXISTS ix_deploy_certificate_revoked;
 

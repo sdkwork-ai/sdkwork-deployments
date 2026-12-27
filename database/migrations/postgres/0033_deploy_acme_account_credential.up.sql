@@ -21,9 +21,10 @@
 --   key stays in the secret channel, the ciphertext goes here.
 --
 -- reversible: true
--- rollback: 0033_deploy_acme_account_credential.down.sql
+-- rollback: down-migration
 -- transactional: true
 -- lock: none (new table)
+-- lock_timeout: 5s
 -- statement_timeout: 30s
 
 CREATE TABLE IF NOT EXISTS deploy_acme_account_credential (

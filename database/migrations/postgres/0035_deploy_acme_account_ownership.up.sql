@@ -26,7 +26,7 @@
 --   * `USER` — belongs to one user.
 --
 -- reversible: true
--- rollback: 0035_deploy_acme_account_ownership.down.sql
+-- rollback: down-migration
 -- transactional: true
 -- lock: ACCESS EXCLUSIVE on deploy_acme_account
 -- lock_timeout: 2s
