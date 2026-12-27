@@ -17,7 +17,7 @@
 --   so every row that exists today keeps serving exactly as it does now.
 --
 -- reversible: true
--- rollback: down-migration
+-- rollback: 0030_deploy_certificate_serving.down.sql
 -- transactional: true
 -- lock: ACCESS EXCLUSIVE on deploy_certificate_archive
 -- lock_timeout: 2s

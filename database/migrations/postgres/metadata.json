@@ -74,6 +74,31 @@
       "lock": "access-exclusive",
       "lock_timeout": "2s",
       "statement_timeout": "30s"
+    },
+    "0030_deploy_certificate_serving.up.sql": {
+      "rollback": "down-migration",
+      "correctionReason": "The immutable header names the shipped down file; the machine-readable strategy is recorded in the history sidecar without changing applied migration bytes."
+    },
+    "0032_deploy_certificate_acme_account.up.sql": {
+      "rollback": "down-migration",
+      "correctionReason": "The immutable header names the shipped down file (using its historical 0031 filename); the machine-readable strategy is recorded in the history sidecar without changing applied migration bytes."
+    },
+    "0033_deploy_acme_account_credential.up.sql": {
+      "rollback": "down-migration",
+      "lock_timeout": "5s",
+      "correctionReason": "The immutable header names the shipped down file and omits lock_timeout; the machine-readable strategy and timeout are recorded in the history sidecar without changing applied migration bytes."
+    },
+    "0034_deploy_certificate_revocation.up.sql": {
+      "rollback": "down-migration",
+      "correctionReason": "The immutable header names the shipped down file; the machine-readable strategy is recorded in the history sidecar without changing applied migration bytes."
+    },
+    "0035_deploy_acme_account_ownership.up.sql": {
+      "rollback": "down-migration",
+      "correctionReason": "The immutable header names the shipped down file; the machine-readable strategy is recorded in the history sidecar without changing applied migration bytes."
+    },
+    "0036_deploy_ca_profile_custom_authority.up.sql": {
+      "rollback": "down-migration",
+      "correctionReason": "The immutable header names the shipped down file; the machine-readable strategy is recorded in the history sidecar without changing applied migration bytes."
     }
   }
 }

@@ -15,7 +15,7 @@
 --   revocation.
 --
 -- reversible: true
--- rollback: down-migration
+-- rollback: 0034_deploy_certificate_revocation.down.sql
 -- transactional: true
 -- lock: ACCESS EXCLUSIVE on deploy_certificate
 -- lock_timeout: 2s

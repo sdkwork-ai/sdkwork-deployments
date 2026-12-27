@@ -20,7 +20,7 @@
 --   NOT NULL would fail on every existing row for no benefit.
 --
 -- reversible: true
--- rollback: down-migration
+-- rollback: 0031_deploy_certificate_acme_account.down.sql
 -- transactional: true
 -- lock: ACCESS EXCLUSIVE on deploy_certificate
 -- lock_timeout: 2s

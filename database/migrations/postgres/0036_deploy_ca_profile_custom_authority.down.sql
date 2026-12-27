@@ -7,8 +7,6 @@
 --   Re-narrowing the profile set fails if any row already names a custom authority, so
 --   the accounts and certificates using one must be retired first. That is deliberate:
 --   silently rewriting their profile would misreport which CA issued them.
--- reversible: true
--- rollback: down-migration
 
 ALTER TABLE deploy_acme_account
     DROP CONSTRAINT IF EXISTS chk_deploy_acme_account_profile;
