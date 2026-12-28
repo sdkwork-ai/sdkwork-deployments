@@ -1153,12 +1153,13 @@ impl DeployRepository {
         // The state machine lives in `sdkwork-deploy-core::app_status`; every
         // writer routes through it so `ARCHIVED` is terminal and a backward move
         // is refused here rather than only in the console.
+        let app_internal_id = resolve_app_internal_id(&self.pool, tenant_id, app_id).await?;
         let current_status: Option<String> = sqlx::query_scalar(
             "SELECT app_status FROM deploy_app
-             WHERE tenant_id = $1 AND uuid = $2 AND deleted_at IS NULL",
+             WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL",
         )
         .bind(tenant_id)
-        .bind(app_id)
+        .bind(app_internal_id)
         .fetch_optional(&self.pool)
         .await
         .map_err(|error| store_error("read deploy_app status", error))?;
@@ -1183,7 +1184,7 @@ impl DeployRepository {
         };
         let sql = format!(
             "UPDATE deploy_app SET app_status = $3, updated_at = NOW(), version = version + 1{now_expr}
-             WHERE tenant_id = $1 AND uuid = $2 AND deleted_at IS NULL
+             WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL
                AND app_status <> $3
                AND CASE app_status
                  WHEN 'DRAFT' THEN $3 IN ('ACTIVE', 'PAUSED', 'ARCHIVED')
@@ -1193,7 +1194,6 @@ impl DeployRepository {
                END
              RETURNING uuid"
         );
-        let app_id = resolve_app_internal_id(&self.pool, tenant_id, app_id).await?;
         let mut transaction = self
             .pool
             .begin()
@@ -1201,7 +1201,7 @@ impl DeployRepository {
             .map_err(|error| store_error("begin deploy_app status update", error))?;
         let updated = sqlx::query(AssertSqlSafe(&*sql))
             .bind(tenant_id)
-            .bind(app_id)
+            .bind(app_internal_id)
             .bind(app_status)
             .fetch_optional(&mut *transaction)
             .await
@@ -1214,7 +1214,7 @@ impl DeployRepository {
             .transpose()
             .map_err(|error| store_error("read deploy_app status refresh uuid", error))?
             .ok_or_else(|| DeployServiceError::not_found("app not found"))?;
-        publish_app_cache_refresh(&mut *transaction, app_id, &uuid, tenant_id)
+        publish_app_cache_refresh(&mut *transaction, app_internal_id, &uuid, tenant_id)
             .await
             .map_err(|error| store_error("publish deploy_app status refresh", error))?;
         transaction
