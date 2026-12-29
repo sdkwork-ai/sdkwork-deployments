@@ -133,8 +133,10 @@ instead of an empty console:
 | `development` | `…=development` | nightly | 0.2.2-rc.1 | 5 min | 100% |
 | `staging` | `…=staging` | stable | 0.2.2 | 10 min | 100% |
 
-Files: `common/010_birdcoder_catalog_core.sql` (catalog, desktop card, six
-installers, six update rows) plus one profile file `011..014`. Rows use reserved
+Files: `oems/birdcoder/010_birdcoder_catalog_core.sql` (catalog, desktop card,
+six installers, six update rows) plus one `oems/birdcoder/011..014_*` profile
+file, declared under `oems.birdcoder` in `database/seeds/seed.manifest.json`
+(OEM-specific seed set). Rows use reserved
 ids (`910001200001` … `910001200306`) and upsert on conflict, so reseeding is
 idempotent. The seeds target the platform tenant `100001` (the same convention
 as the app store and Cloud Router seeds); change the tenant in the SQL when a

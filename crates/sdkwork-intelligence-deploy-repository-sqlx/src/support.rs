@@ -56,7 +56,12 @@ pub(crate) async fn publish_app_cache_refresh(
     uuid: &str,
     tenant_id: i64,
 ) -> Result<(), sqlx::Error> {
-    let notified: Vec<Option<String>> = sqlx::query_scalar(
+    // `pg_notify` returns PostgreSQL `void`, which sqlx cannot decode as a
+    // `TEXT` scalar; a `query_scalar::<Option<String>>` here fails every app
+    // status write with `Option<String> is not compatible with VOID`. The
+    // notification still executes once per selected row, so count rows instead
+    // of decoding the void column.
+    let notified = sqlx::query(
         "SELECT pg_notify('sdkwork_deploy_app_changed', json_build_object(\
             'deployApplicationId', $1, 'uuid', $2, 'tenantId', $3, 'version', version)::text) \
          FROM deploy_app WHERE id = $1 AND uuid = $2 AND tenant_id = $3 \
@@ -66,9 +71,8 @@ pub(crate) async fn publish_app_cache_refresh(
     .bind(uuid)
     .bind(tenant_id)
     .fetch_all(executor)
-    .await?
-    ;
-    if notified.as_slice() != [Some(String::new())] {
+    .await?;
+    if notified.len() != 1 {
         return Err(sqlx::Error::Protocol("deploy app refresh notification was not delivered".to_owned()));
     }
     Ok(())

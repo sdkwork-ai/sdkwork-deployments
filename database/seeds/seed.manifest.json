@@ -39,62 +39,145 @@
       "locales": {
         "zh-CN": [],
         "en-US": []
+      },
+      "oems": {
+        "birdcoder": {
+          "common": [],
+          "locales": {}
+        },
+        "aidaxuesheng": {
+          "common": [],
+          "locales": {}
+        }
       }
     },
     "standard": {
       "common": [
-        "common/010_birdcoder_catalog_core.sql",
-        "common/015_deploy_application_scaffold_categories.sql",
-        "common/014_birdcoder_catalog_production.sql"
+        "common/015_deploy_application_scaffold_categories.sql"
       ],
       "locales": {
         "zh-CN": [],
         "en-US": []
+      },
+      "oems": {
+        "birdcoder": {
+          "common": [
+            "oems/birdcoder/010_birdcoder_catalog_core.sql",
+            "oems/birdcoder/014_birdcoder_catalog_production.sql"
+          ],
+          "locales": {}
+        },
+        "aidaxuesheng": {
+          "common": [],
+          "locales": {}
+        }
       }
     },
     "test": {
       "common": [
-        "common/010_birdcoder_catalog_core.sql",
-        "common/015_deploy_application_scaffold_categories.sql",
-        "common/011_birdcoder_catalog_test.sql"
+        "common/015_deploy_application_scaffold_categories.sql"
       ],
       "locales": {
         "zh-CN": [],
         "en-US": []
+      },
+      "oems": {
+        "birdcoder": {
+          "common": [
+            "oems/birdcoder/010_birdcoder_catalog_core.sql",
+            "oems/birdcoder/011_birdcoder_catalog_test.sql"
+          ],
+          "locales": {}
+        },
+        "aidaxuesheng": {
+          "common": [],
+          "locales": {}
+        }
       }
     },
     "development": {
       "common": [
-        "common/010_birdcoder_catalog_core.sql",
-        "common/015_deploy_application_scaffold_categories.sql",
-        "common/012_birdcoder_catalog_development.sql"
+        "common/015_deploy_application_scaffold_categories.sql"
       ],
       "locales": {
         "zh-CN": [],
         "en-US": []
+      },
+      "oems": {
+        "birdcoder": {
+          "common": [
+            "oems/birdcoder/010_birdcoder_catalog_core.sql",
+            "oems/birdcoder/012_birdcoder_catalog_development.sql"
+          ],
+          "locales": {}
+        },
+        "aidaxuesheng": {
+          "common": [],
+          "locales": {}
+        }
       }
     },
     "staging": {
       "common": [
-        "common/010_birdcoder_catalog_core.sql",
-        "common/015_deploy_application_scaffold_categories.sql",
-        "common/013_birdcoder_catalog_staging.sql"
+        "common/015_deploy_application_scaffold_categories.sql"
       ],
       "locales": {
         "zh-CN": [],
         "en-US": []
+      },
+      "oems": {
+        "birdcoder": {
+          "common": [
+            "oems/birdcoder/010_birdcoder_catalog_core.sql",
+            "oems/birdcoder/013_birdcoder_catalog_staging.sql"
+          ],
+          "locales": {}
+        },
+        "aidaxuesheng": {
+          "common": [],
+          "locales": {}
+        }
       }
     },
     "production": {
       "common": [
-        "common/010_birdcoder_catalog_core.sql",
-        "common/015_deploy_application_scaffold_categories.sql",
-        "common/014_birdcoder_catalog_production.sql"
+        "common/015_deploy_application_scaffold_categories.sql"
       ],
       "locales": {
         "zh-CN": [],
         "en-US": []
+      },
+      "oems": {
+        "birdcoder": {
+          "common": [
+            "oems/birdcoder/010_birdcoder_catalog_core.sql",
+            "oems/birdcoder/014_birdcoder_catalog_production.sql"
+          ],
+          "locales": {}
+        },
+        "aidaxuesheng": {
+          "common": [],
+          "locales": {}
+        }
       }
+    }
+  },
+  "oems": {
+    "birdcoder": {
+      "version": "1.0.0",
+      "checksum": "sha256:71800770e381f6c785b7bb9c18cc80dfbb97db74ddf3d89028768513ac2952cc",
+      "files": [
+        "oems/birdcoder/010_birdcoder_catalog_core.sql",
+        "oems/birdcoder/011_birdcoder_catalog_test.sql",
+        "oems/birdcoder/012_birdcoder_catalog_development.sql",
+        "oems/birdcoder/013_birdcoder_catalog_staging.sql",
+        "oems/birdcoder/014_birdcoder_catalog_production.sql"
+      ]
+    },
+    "aidaxuesheng": {
+      "version": "1.0.0",
+      "checksum": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "files": []
     }
   }
 }
