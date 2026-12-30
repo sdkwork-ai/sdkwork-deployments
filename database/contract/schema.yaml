@@ -1,9 +1,9 @@
 schema_version: 1
 kind: sdkwork.database.schema
 database_role: authoritative-server
-module_id: deploy
+module_id: deployments
 contract_version: 1.0.0
-owner_team: deploy-platform
+owner_team: deployments-platform
 compliance_level: L2
 engines:
   - postgres
@@ -43,9 +43,6 @@ tables:
     lifecycle_status: active
     owner: deploy-platform
   - name: deploy_health_check
-    lifecycle_status: active
-    owner: deploy-platform
-  - name: deploy_health_result
     lifecycle_status: active
     owner: deploy-platform
   - name: deploy_audit_log

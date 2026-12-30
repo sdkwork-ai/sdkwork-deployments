@@ -75,12 +75,6 @@
       "lifecycle_status": "active"
     },
     {
-      "table_name": "deploy_health_result",
-      "owner": "deploy-platform",
-      "compliance_level": "L2",
-      "lifecycle_status": "active"
-    },
-    {
       "table_name": "deploy_audit_log",
       "owner": "deploy-platform",
       "compliance_level": "L2",
