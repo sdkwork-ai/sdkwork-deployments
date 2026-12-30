@@ -77,8 +77,9 @@ dimensions `traffic.*`) with tenant-scoped deduplication and rebuildable daily r
   rollups, statistics, console) is provider-neutral.
 - `package_storage_bytes` remains a flow fact; resident-byte reporting reads snapshots.
   The two must never be added together.
-- Drive gains one maintenance-friendly daily table (`dr_drive_app_storage_daily`) as the
-  on-demand query's materialization path for large tenants, populated by the existing
-  quota-recalculation job family.
+- Drive serves app-scoped storage summaries through the live `summarize_app_storage` query.
+  The planned materialized daily gauge `dr_drive_app_storage_daily` was retired by Drive
+  migration `0017_drive_retire_unwired_app_storage_daily` before any producer was wired; the
+  live query remains the authoritative app footprint path.
 - Follow-ups (tracked in PLAN-2026-0005): scheduled pull worker per provider, Drive internal
   API exposure for app storage summary, console CDN card.

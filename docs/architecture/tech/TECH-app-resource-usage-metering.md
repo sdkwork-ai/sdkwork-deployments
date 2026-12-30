@@ -222,11 +222,9 @@ Drive remains authoritative for bytes. Migration `0014_drive_app_storage_statist
      the hot leg of every summation;
    - `ix_dr_drive_node_space_status (tenant_id, space_id, lifecycle_status, node_type)` —
      per-space file/object walks.
-2. **`dr_drive_app_storage_daily`** — materialized gauge per
-   `(tenant_id, app_id, app_resource_type, app_resource_id, usage_date)` with
-   `used_bytes`, `object_count`, `file_count`, `captured_at`. Populated by the existing
-   quota-recalculation maintenance family; the real-time port query remains available for
-   fresh values and for tenants too small to materialize.
+2. The materialized daily gauge originally planned as `dr_drive_app_storage_daily` was
+   retired by Drive migration `0017_drive_retire_unwired_app_storage_daily`; no maintenance
+   producer was ever wired, so `summarize_app_storage` remains the authoritative live path.
 3. **Port/service surface** (`DriveQuotaStore::summarize_app_storage`,
    `summarize_space_storage`, `DriveQuotaService::get_app_storage_summary`): sums *active*
    storage objects in the app-bound spaces — identical object semantics to the tenant quota
