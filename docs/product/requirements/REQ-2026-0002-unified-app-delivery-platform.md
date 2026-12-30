@@ -104,7 +104,7 @@ RELEASE_SPEC.md, MIGRATION_SPEC.md
 4. `deploy_source_repository` shall bind a Git repository (URL, provider, default branch, clone
    policy) to an App. Repository credentials are stored only as opaque secret references; Deploy
    never persists tokens or private keys.
-5. `deploy_build_template` shall define the governed build recipe per platform target: toolchain
+5. `deploy_build_recipe` shall define the governed build recipe per platform target: toolchain
    contract (versions and environment), bounded command list, artifact output paths, and quality
    gates. Templates are validated and versioned; arbitrary shell escape is prohibited.
 6. `deploy_build` shall record one build execution per (App, platform target) with a strictly

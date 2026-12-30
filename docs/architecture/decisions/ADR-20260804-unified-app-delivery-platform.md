@@ -44,7 +44,7 @@ The existing model cannot express:
 4. `deploy_source_repository` binds Git repositories to an App with secret-reference credentials.
    Deploy never stores tokens or private keys; the build runner receives credentials through
    rotatable secret files injected by the executor host.
-5. `deploy_build_template` is the governed build recipe (toolchain contract, bounded commands,
+5. `deploy_build_recipe` is the governed build recipe (toolchain contract, bounded commands,
    artifact output paths, quality gates). `deploy_build` records each execution with a strictly
    monotonic `build_number` per (App, platform target), an immutable source snapshot, a bounded
    state machine, a Drive-backed log reference, and produced package references. Only the Deploy
