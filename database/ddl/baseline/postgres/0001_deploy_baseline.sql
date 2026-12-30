@@ -8578,16 +8578,6 @@ COMMENT ON COLUMN deploy_dns_zone_verification_file.hostname_key IS
 COMMENT ON COLUMN deploy_dns_zone_verification_file.hostname_ascii IS
     'Exact lower-case publication owner for DNS rows independent of deploy_domain.';
 
-CREATE TABLE IF NOT EXISTS deploy_domain_verification_file (
-    file_id BIGINT NOT NULL PRIMARY KEY,
-    tenant_id BIGINT NOT NULL,
-    hostname_id BIGINT NOT NULL,
-    token VARCHAR(64) NOT NULL,
-    owner_txt VARCHAR(253) NOT NULL,
-    expires_at TIMESTAMPTZ NOT NULL,
-    created_by BIGINT,
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
 
 -- folded migration: migrations/postgres/0042_deploy_app_kind_pad_docker.up.sql
 -- sdkwork:migration
@@ -8819,8 +8809,6 @@ CREATE INDEX IF NOT EXISTS idx_deploy_cdn_usage_pull_run_tenant_scope
     ON deploy_cdn_usage_pull_run (tenant_id, id);
 CREATE INDEX IF NOT EXISTS idx_deploy_app_update_release_tenant_scope
     ON deploy_app_update_release (tenant_id, id);
-CREATE INDEX IF NOT EXISTS idx_deploy_domain_verification_file_tenant_scope
-    ON deploy_domain_verification_file (tenant_id);
 
 -- folded migration: migrations/postgres/0044_deploy_baseline_reconcile.up.sql
 -- sdkwork:migration

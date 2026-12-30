@@ -10,9 +10,9 @@ Canonical lifecycle assets for SDKWork Deploy per `DATABASE_FRAMEWORK_SPEC.md`.
 
 This module is in **initialization state** for greenfield deployments:
 
-1. **Baseline** — `database/ddl/baseline/{engine}/0001_deploy_baseline.sql` contains the full DDL snapshot.
-2. **Migrations** — `database/migrations/{engine}/` is reserved for post-GA incremental schema changes only. It is intentionally empty at initialization.
-3. **Drift** — run `pnpm db:drift:check` before release.
+1. **Baseline**: `database/ddl/baseline/{engine}/0001_deploy_baseline.sql` contains the consolidated DDL snapshot for the deployment control plane.
+2. **Migrations**: `database/migrations/{engine}/` carries ordered incremental changes, including `0045_deploy_retire_domain_verification_file.up.sql`, which retires the unused legacy verification-file table in favor of `deploy_dns_zone_verification_file`.
+3. **Drift**: run `pnpm db:drift:check` before release.
 
 
 ## Identity provisioning state
