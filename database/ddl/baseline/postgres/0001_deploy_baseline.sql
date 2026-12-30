@@ -972,7 +972,7 @@ COMMENT ON COLUMN deploy_node_cluster.status IS '状态：0=启用，1=停用';
 CREATE INDEX IF NOT EXISTS idx_deploy_node_cluster_tenant_status
     ON deploy_node_cluster (tenant_id, status, updated_at DESC);
 
--- folded migration: migrations/postgres/0001_deploy_upload_session_ref.up.sql
+-- baseline legacy block: migrations/postgres/0001_deploy_upload_session_ref.up.sql
 -- deploy upload session references (Drive-backed artifact lifecycle)
 CREATE TABLE IF NOT EXISTS deploy_upload_session_ref (
     id BIGINT PRIMARY KEY NOT NULL,
@@ -1002,7 +1002,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS uk_deploy_upload_session_ref_idempotency
     ON deploy_upload_session_ref (tenant_id, idempotency_key)
     WHERE deleted_at IS NULL;
 
--- folded migration: migrations/postgres/0002_deploy_certificate_idempotency_key.up.sql
+-- baseline legacy block: migrations/postgres/0002_deploy_certificate_idempotency_key.up.sql
 ALTER TABLE deploy_certificate
     ADD COLUMN IF NOT EXISTS idempotency_key VARCHAR(128);
 
@@ -1010,7 +1010,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS uk_deploy_certificate_idempotency
     ON deploy_certificate (tenant_id, idempotency_key)
     WHERE idempotency_key IS NOT NULL;
 
--- folded migration: migrations/postgres/0003_deploy_artifact_release.up.sql
+-- baseline legacy block: migrations/postgres/0003_deploy_artifact_release.up.sql
 -- Immutable artifacts from completed package upload sessions
 CREATE TABLE IF NOT EXISTS deploy_artifact (
     id BIGINT PRIMARY KEY NOT NULL,
@@ -1934,7 +1934,7 @@ CREATE TABLE IF NOT EXISTS deploy_tls_target_observation (
 
 CREATE INDEX IF NOT EXISTS idx_deploy_tls_target_observation_rollout
     ON deploy_tls_target_observation (tenant_id, snapshot_id, state, node_target_id, id DESC);
--- folded migration: database/migrations/postgres/0007_deploy_app_delivery.up.sql
+-- baseline legacy block: database/migrations/postgres/0007_deploy_app_delivery.up.sql
 -- Tenant-owned application aggregate (REQ-2026-0002)
 CREATE TABLE IF NOT EXISTS deploy_app (
     id              BIGINT       NOT NULL,
@@ -2773,7 +2773,7 @@ CREATE INDEX IF NOT EXISTS idx_deploy_channel_rollout_channel_created
 -- Forward-reference FKs added after deploy_app_platform_target and deploy_package are defined.
 -- (See bottom of file for ALTER TABLE statements.)
 
--- folded migration: database/migrations/postgres/0008_deploy_usage_metering.up.sql
+-- baseline legacy block: database/migrations/postgres/0008_deploy_usage_metering.up.sql
 -- Append-only usage fact. The deduplication identity prevents double billing;
 -- Deploy emits facts, Commerce remains the pricing/billing authority.
 CREATE TABLE IF NOT EXISTS deploy_usage_event (
@@ -2880,7 +2880,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS uk_deploy_app_usage_daily_scope
 CREATE INDEX IF NOT EXISTS idx_deploy_app_usage_daily_period
     ON deploy_app_usage_daily (tenant_id, usage_date DESC);
 
--- folded migration: database/migrations/postgres/0009_app_database_profile.up.sql
+-- baseline legacy block: database/migrations/postgres/0009_app_database_profile.up.sql
 -- Database structure contract of an App (at most one active profile per app).
 CREATE TABLE IF NOT EXISTS deploy_tenant_usage_daily (
     id                 BIGINT PRIMARY KEY NOT NULL,
@@ -2985,7 +2985,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS uk_deploy_app_database_migration_version
 CREATE INDEX IF NOT EXISTS idx_deploy_app_database_migration_profile
     ON deploy_app_database_migration (profile_id, migration_version);
 
--- folded migration: database/migrations/postgres/0010_source_events_and_environments.up.sql
+-- baseline legacy block: database/migrations/postgres/0010_source_events_and_environments.up.sql
 -- Git webhook push events. Deduplicated per (repository, commit): one commit
 -- triggers builds at most once even when the webhook redelivers.
 CREATE TABLE IF NOT EXISTS deploy_source_event (
@@ -3417,7 +3417,7 @@ COMMENT ON TABLE deploy_application_scaffold_version IS '应用模板版本：�
 COMMENT ON COLUMN deploy_application_scaffold_version.artifact_uuid IS '打包产物 deploy_artifact.uuid；未打包为 NULL';
 
 
--- folded migration: database/migrations/postgres/0004_deploy_download_catalog.up.sql
+-- folded migration: migrations/postgres/0004_deploy_download_catalog.up.sql
 CREATE TABLE IF NOT EXISTS deploy_download_catalog (
     id                  BIGINT       NOT NULL,
     uuid                VARCHAR(36)  NOT NULL,
@@ -3597,7 +3597,7 @@ COMMENT ON COLUMN deploy_download_update.provider IS 'deployments = feed generat
 COMMENT ON COLUMN deploy_download_update.channel_id IS 'Release domain channel whose current release backs a deployments feed';
 COMMENT ON COLUMN deploy_download_update.rollout_percentage IS 'Staged rollout percentage applied to automatic update checks';
 
--- folded migration: database/migrations/postgres/0005_deploy_package_feed_metadata.up.sql
+-- folded migration: migrations/postgres/0005_deploy_package_feed_metadata.up.sql
 ALTER TABLE deploy_package
     ADD COLUMN IF NOT EXISTS checksum_sha512 VARCHAR(256);
 
