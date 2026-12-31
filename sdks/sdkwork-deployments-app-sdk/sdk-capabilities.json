@@ -1,0 +1,2117 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.sdk.capabilities",
+  "templateVersion": "1",
+  "sourceFingerprint": "sha256:0f60c8f63079a5706944008f2bfe9e66dc513bf86c37b3630f3a637d7c5ee2b7",
+  "generatedBy": "sdkwork-specs/tools/sync-sdk-docs.mjs",
+  "sdkFamily": "sdkwork-deployments-app-sdk",
+  "sdkName": "sdkwork-deployments-app-sdk",
+  "title": "SDKWork Deploy App API",
+  "sdkOwner": "sdkwork-deploy",
+  "apiAuthority": "sdkwork-deploy-app-api",
+  "apiPrefix": "/app/v3/api",
+  "surface": "app-api",
+  "protocol": "http-openapi",
+  "authModes": [
+    "anonymous",
+    "dual-token"
+  ],
+  "primaryClient": "SdkworkDeployAppClient",
+  "packageName": "@sdkwork/deployments-app-sdk",
+  "languages": [
+    {
+      "language": "typescript",
+      "packageName": "@sdkwork/deployments-app-sdk",
+      "transportPackageName": "sdkwork-deployments-app-sdk-generated-typescript",
+      "workspace": "sdkwork-deployments-app-sdk-typescript",
+      "generatedOutput": "sdkwork-deployments-app-sdk-typescript/generated/server-openapi",
+      "generatedReadme": "sdkwork-deployments-app-sdk-typescript/generated/server-openapi/README.md",
+      "install": "npm install @sdkwork/deployments-app-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "flutter",
+      "packageName": "sdkwork_deployments_app_sdk",
+      "transportPackageName": "sdkwork_deployments_app_sdk",
+      "workspace": "sdkwork-deployments-app-sdk-flutter",
+      "generatedOutput": "sdkwork-deployments-app-sdk-flutter/generated/server-openapi",
+      "generatedReadme": "sdkwork-deployments-app-sdk-flutter/generated/server-openapi/README.md",
+      "install": "flutter pub add sdkwork_deployments_app_sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    }
+  ],
+  "resources": [
+    {
+      "name": "app.apps",
+      "tag": "app",
+      "operations": [
+        {
+          "operationId": "apps.list",
+          "callPath": "app.apps.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/apps",
+          "auth": "dual-token",
+          "summary": "List the apps the caller may reach"
+        },
+        {
+          "operationId": "apps.create",
+          "callPath": "app.apps.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/apps",
+          "auth": "dual-token",
+          "summary": "Create a tenant app"
+        },
+        {
+          "operationId": "apps.uninstall",
+          "callPath": "app.apps.uninstall",
+          "action": "uninstall",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/apps/{appId}/uninstall",
+          "auth": "dual-token",
+          "summary": "Forward-only application uninstall"
+        },
+        {
+          "operationId": "apps.retrieve",
+          "callPath": "app.apps.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/apps/{appId}",
+          "auth": "dual-token",
+          "summary": "Retrieve a tenant app"
+        },
+        {
+          "operationId": "apps.update",
+          "callPath": "app.apps.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/app/v3/api/apps/{appId}",
+          "auth": "dual-token",
+          "summary": "Update a tenant app"
+        },
+        {
+          "operationId": "apps.activate",
+          "callPath": "app.apps.activate",
+          "action": "activate",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/apps/{appId}/activate",
+          "auth": "dual-token",
+          "summary": "激活应用"
+        },
+        {
+          "operationId": "apps.pause",
+          "callPath": "app.apps.pause",
+          "action": "pause",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/apps/{appId}/pause",
+          "auth": "dual-token",
+          "summary": "暂停应用"
+        }
+      ]
+    },
+    {
+      "name": "app.apps.capability",
+      "tag": "app",
+      "operations": [
+        {
+          "operationId": "apps.capability.retrieve",
+          "callPath": "app.apps.capability.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/apps/{appId}/capability",
+          "auth": "dual-token",
+          "summary": "Read an application's capability document"
+        },
+        {
+          "operationId": "apps.capability.update",
+          "callPath": "app.apps.capability.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/app/v3/api/apps/{appId}/capability",
+          "auth": "dual-token",
+          "summary": "Replace an application's capability document"
+        },
+        {
+          "operationId": "apps.capability.submit",
+          "callPath": "app.apps.capability.submit",
+          "action": "submit",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/apps/{appId}/capability/submit",
+          "auth": "dual-token",
+          "summary": "Submit the current capability document for review"
+        }
+      ]
+    },
+    {
+      "name": "app.apps.capability.reviews",
+      "tag": "app",
+      "operations": [
+        {
+          "operationId": "apps.capability.reviews.list",
+          "callPath": "app.apps.capability.reviews.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/apps/{appId}/capability/reviews",
+          "auth": "dual-token",
+          "summary": "List an application's capability reviews"
+        }
+      ]
+    },
+    {
+      "name": "app.apps.capability.reviews.decision",
+      "tag": "app",
+      "operations": [
+        {
+          "operationId": "apps.capability.reviews.decision.update",
+          "callPath": "app.apps.capability.reviews.decision.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/app/v3/api/apps/{appId}/capability/reviews/{reviewId}/decision",
+          "auth": "dual-token",
+          "summary": "Decide a pending capability review"
+        }
+      ]
+    },
+    {
+      "name": "app.apps.capability.revisions",
+      "tag": "app",
+      "operations": [
+        {
+          "operationId": "apps.capability.revisions.list",
+          "callPath": "app.apps.capability.revisions.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/apps/{appId}/capability/revisions",
+          "auth": "dual-token",
+          "summary": "List an application's capability revisions"
+        },
+        {
+          "operationId": "apps.capability.revisions.retrieve",
+          "callPath": "app.apps.capability.revisions.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/apps/{appId}/capability/revisions/{revisionId}",
+          "auth": "dual-token",
+          "summary": "Read one capability revision including its snapshot"
+        }
+      ]
+    },
+    {
+      "name": "app.apps.composition",
+      "tag": "app",
+      "operations": [
+        {
+          "operationId": "apps.composition.update",
+          "callPath": "app.apps.composition.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/app/v3/api/apps/{appId}/composition",
+          "auth": "dual-token",
+          "summary": "Replace and publish the complete live app composition"
+        }
+      ]
+    },
+    {
+      "name": "app.apps.domains",
+      "tag": "app",
+      "operations": [
+        {
+          "operationId": "apps.domains.list",
+          "callPath": "app.apps.domains.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/apps/{appId}/domains",
+          "auth": "dual-token",
+          "summary": "List an app's publishing domains"
+        }
+      ]
+    },
+    {
+      "name": "app.apps.readiness",
+      "tag": "app",
+      "operations": [
+        {
+          "operationId": "apps.readiness.retrieve",
+          "callPath": "app.apps.readiness.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/apps/{appId}/readiness",
+          "auth": "dual-token",
+          "summary": "Derived application factory readiness"
+        }
+      ]
+    },
+    {
+      "name": "app.apps.remix",
+      "tag": "app",
+      "operations": [
+        {
+          "operationId": "apps.remix.retrieve",
+          "callPath": "app.apps.remix.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/apps/{appId}/remix",
+          "auth": "dual-token",
+          "summary": "Retrieve the remix state and download instructions"
+        },
+        {
+          "operationId": "apps.remix.update",
+          "callPath": "app.apps.remix.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/app/v3/api/apps/{appId}/remix",
+          "auth": "dual-token",
+          "summary": "Enable or disable remix"
+        }
+      ]
+    },
+    {
+      "name": "app.apps.resourceLinks",
+      "tag": "app",
+      "operations": [
+        {
+          "operationId": "apps.resourceLinks.list",
+          "callPath": "app.apps.resourceLinks.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/apps/{appId}/resource_links",
+          "auth": "dual-token",
+          "summary": "List an application's account bindings"
+        },
+        {
+          "operationId": "apps.resourceLinks.update",
+          "callPath": "app.apps.resourceLinks.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/app/v3/api/apps/{appId}/resource_links",
+          "auth": "dual-token",
+          "summary": "Bind or replace an application's account binding"
+        },
+        {
+          "operationId": "apps.resourceLinks.delete",
+          "callPath": "app.apps.resourceLinks.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/app/v3/api/apps/{appId}/resource_links/{resourceLinkId}",
+          "auth": "dual-token",
+          "summary": "Retire an account binding"
+        }
+      ]
+    },
+    {
+      "name": "app.apps.source",
+      "tag": "app",
+      "operations": [
+        {
+          "operationId": "apps.source.retrieve",
+          "callPath": "app.apps.source.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/apps/{appId}/source",
+          "auth": "dual-token",
+          "summary": "Retrieve the application's remix source"
+        },
+        {
+          "operationId": "apps.source.update",
+          "callPath": "app.apps.source.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/app/v3/api/apps/{appId}/source",
+          "auth": "dual-token",
+          "summary": "Replace the application's remix source"
+        },
+        {
+          "operationId": "apps.source.delete",
+          "callPath": "app.apps.source.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/app/v3/api/apps/{appId}/source",
+          "auth": "dual-token",
+          "summary": "Retire the application's remix source"
+        },
+        {
+          "operationId": "apps.source.validate",
+          "callPath": "app.apps.source.validate",
+          "action": "validate",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/apps/{appId}/source/validate",
+          "auth": "dual-token",
+          "summary": "Validate the application's Git source repository"
+        }
+      ]
+    },
+    {
+      "name": "app.apps.sourceSpecs",
+      "tag": "app",
+      "operations": [
+        {
+          "operationId": "apps.sourceSpecs.list",
+          "callPath": "app.apps.sourceSpecs.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/apps/{appId}/source_specs",
+          "auth": "dual-token",
+          "summary": "List an app's source specs"
+        },
+        {
+          "operationId": "apps.sourceSpecs.create",
+          "callPath": "app.apps.sourceSpecs.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/apps/{appId}/source_specs",
+          "auth": "dual-token",
+          "summary": "Declare a source spec for an app"
+        },
+        {
+          "operationId": "apps.sourceSpecs.retrieve",
+          "callPath": "app.apps.sourceSpecs.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/apps/{appId}/source_specs/{specId}",
+          "auth": "dual-token",
+          "summary": "Retrieve a source spec"
+        },
+        {
+          "operationId": "apps.sourceSpecs.update",
+          "callPath": "app.apps.sourceSpecs.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/app/v3/api/apps/{appId}/source_specs/{specId}",
+          "auth": "dual-token",
+          "summary": "Update a source spec"
+        },
+        {
+          "operationId": "apps.sourceSpecs.delete",
+          "callPath": "app.apps.sourceSpecs.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/app/v3/api/apps/{appId}/source_specs/{specId}",
+          "auth": "dual-token",
+          "summary": "Delete a source spec"
+        }
+      ]
+    },
+    {
+      "name": "app.apps.sourceSpecs.source",
+      "tag": "app",
+      "operations": [
+        {
+          "operationId": "apps.sourceSpecs.source.update",
+          "callPath": "app.apps.sourceSpecs.source.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/app/v3/api/apps/{appId}/source_specs/{specId}/source",
+          "auth": "dual-token",
+          "summary": "Register the uploaded source behind a spec"
+        }
+      ]
+    },
+    {
+      "name": "app.marketplace.scaffolds",
+      "tag": "app",
+      "operations": [
+        {
+          "operationId": "marketplace.scaffolds.list",
+          "callPath": "app.marketplace.scaffolds.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/marketplace/scaffolds",
+          "auth": "dual-token",
+          "summary": "Browse the tenant application scaffold marketplace"
+        },
+        {
+          "operationId": "marketplace.scaffolds.retrieve",
+          "callPath": "app.marketplace.scaffolds.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/marketplace/scaffolds/{scaffoldUuid}",
+          "auth": "dual-token",
+          "summary": "Retrieve a marketplace application scaffold"
+        },
+        {
+          "operationId": "marketplace.scaffolds.install",
+          "callPath": "app.marketplace.scaffolds.install",
+          "action": "install",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/marketplace/scaffolds/{scaffoldUuid}/install",
+          "auth": "dual-token",
+          "summary": "Install a free, Git-backed template as a new application"
+        }
+      ]
+    },
+    {
+      "name": "app.platformTargets",
+      "tag": "app",
+      "operations": [
+        {
+          "operationId": "platformTargets.list",
+          "callPath": "app.platformTargets.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/apps/{appId}/platform_targets",
+          "auth": "dual-token",
+          "summary": "List platform targets of an app"
+        },
+        {
+          "operationId": "platformTargets.create",
+          "callPath": "app.platformTargets.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/apps/{appId}/platform_targets",
+          "auth": "dual-token",
+          "summary": "Create a platform target"
+        },
+        {
+          "operationId": "platformTargets.retrieve",
+          "callPath": "app.platformTargets.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/apps/{appId}/platform_targets/{platformTargetId}",
+          "auth": "dual-token",
+          "summary": "Retrieve a platform target"
+        }
+      ]
+    },
+    {
+      "name": "app.scaffolds",
+      "tag": "app",
+      "operations": [
+        {
+          "operationId": "scaffolds.list",
+          "callPath": "app.scaffolds.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/scaffolds",
+          "auth": "dual-token",
+          "summary": "List the caller's application scaffolds"
+        },
+        {
+          "operationId": "scaffolds.create",
+          "callPath": "app.scaffolds.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/scaffolds",
+          "auth": "dual-token",
+          "summary": "Publish an application as a scaffold listing"
+        },
+        {
+          "operationId": "scaffolds.retrieve",
+          "callPath": "app.scaffolds.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/scaffolds/{scaffoldUuid}",
+          "auth": "dual-token",
+          "summary": "Retrieve the caller's application scaffold"
+        },
+        {
+          "operationId": "scaffolds.update",
+          "callPath": "app.scaffolds.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/app/v3/api/scaffolds/{scaffoldUuid}",
+          "auth": "dual-token",
+          "summary": "Update the caller's application scaffold listing"
+        },
+        {
+          "operationId": "scaffolds.delete",
+          "callPath": "app.scaffolds.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/app/v3/api/scaffolds/{scaffoldUuid}",
+          "auth": "dual-token",
+          "summary": "Withdraw the caller's application scaffold"
+        },
+        {
+          "operationId": "scaffolds.submit",
+          "callPath": "app.scaffolds.submit",
+          "action": "submit",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/scaffolds/{scaffoldUuid}/submit",
+          "auth": "dual-token",
+          "summary": "Submit an application scaffold for review"
+        }
+      ]
+    },
+    {
+      "name": "app.scaffolds.categories",
+      "tag": "app",
+      "operations": [
+        {
+          "operationId": "scaffolds.categories.list",
+          "callPath": "app.scaffolds.categories.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/scaffold_categories",
+          "auth": "dual-token",
+          "summary": "List template categories"
+        }
+      ]
+    },
+    {
+      "name": "app.scaffolds.versions",
+      "tag": "app",
+      "operations": [
+        {
+          "operationId": "scaffolds.versions.list",
+          "callPath": "app.scaffolds.versions.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/scaffolds/{scaffoldUuid}/versions",
+          "auth": "dual-token",
+          "summary": "List versions of the caller's application scaffold"
+        },
+        {
+          "operationId": "scaffolds.versions.create",
+          "callPath": "app.scaffolds.versions.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/scaffolds/{scaffoldUuid}/versions",
+          "auth": "dual-token",
+          "summary": "Add a version to the caller's application scaffold"
+        }
+      ]
+    },
+    {
+      "name": "app.sourceRepositories",
+      "tag": "app",
+      "operations": [
+        {
+          "operationId": "sourceRepositories.list",
+          "callPath": "app.sourceRepositories.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/apps/{appId}/source_repositories",
+          "auth": "dual-token",
+          "summary": "List source repositories of an app"
+        },
+        {
+          "operationId": "sourceRepositories.create",
+          "callPath": "app.sourceRepositories.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/apps/{appId}/source_repositories",
+          "auth": "dual-token",
+          "summary": "Bind a Git source repository to an app"
+        },
+        {
+          "operationId": "sourceRepositories.retrieve",
+          "callPath": "app.sourceRepositories.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/apps/{appId}/source_repositories/{sourceRepositoryId}",
+          "auth": "dual-token",
+          "summary": "Retrieve a source repository"
+        }
+      ]
+    },
+    {
+      "name": "appDatabase.appDatabaseMigrations",
+      "tag": "appDatabase",
+      "operations": [
+        {
+          "operationId": "appDatabaseMigrations.list",
+          "callPath": "appDatabase.appDatabaseMigrations.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/apps/{appId}/database_profiles/{profileId}/migrations",
+          "auth": "dual-token",
+          "summary": "List versioned migration definitions of a database profile"
+        },
+        {
+          "operationId": "appDatabaseMigrations.create",
+          "callPath": "appDatabase.appDatabaseMigrations.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/apps/{appId}/database_profiles/{profileId}/migrations",
+          "auth": "dual-token",
+          "summary": "Add a versioned migration definition to a database profile"
+        },
+        {
+          "operationId": "appDatabaseMigrations.retrieve",
+          "callPath": "appDatabase.appDatabaseMigrations.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/apps/{appId}/database_profiles/{profileId}/migrations/{migrationId}",
+          "auth": "dual-token",
+          "summary": "Retrieve a versioned migration definition"
+        }
+      ]
+    },
+    {
+      "name": "appDatabase.appDatabaseProfiles",
+      "tag": "appDatabase",
+      "operations": [
+        {
+          "operationId": "appDatabaseProfiles.list",
+          "callPath": "appDatabase.appDatabaseProfiles.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/apps/{appId}/database_profiles",
+          "auth": "dual-token",
+          "summary": "List the database structure contracts of an app"
+        },
+        {
+          "operationId": "appDatabaseProfiles.create",
+          "callPath": "appDatabase.appDatabaseProfiles.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/apps/{appId}/database_profiles",
+          "auth": "dual-token",
+          "summary": "Declare the database structure contract of an app"
+        },
+        {
+          "operationId": "appDatabaseProfiles.retrieve",
+          "callPath": "appDatabase.appDatabaseProfiles.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/apps/{appId}/database_profiles/{profileId}",
+          "auth": "dual-token",
+          "summary": "Retrieve a database structure contract"
+        },
+        {
+          "operationId": "appDatabaseProfiles.update",
+          "callPath": "appDatabase.appDatabaseProfiles.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/app/v3/api/apps/{appId}/database_profiles/{profileId}",
+          "auth": "dual-token",
+          "summary": "Update a database structure contract"
+        }
+      ]
+    },
+    {
+      "name": "appEnvironment.appEnvironmentPromotions",
+      "tag": "appEnvironment",
+      "operations": [
+        {
+          "operationId": "appEnvironmentPromotions.list",
+          "callPath": "appEnvironment.appEnvironmentPromotions.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/apps/{appId}/environments/{environmentId}/promotions",
+          "auth": "dual-token",
+          "summary": "List the immutable promotion history of an environment"
+        },
+        {
+          "operationId": "appEnvironmentPromotions.create",
+          "callPath": "appEnvironment.appEnvironmentPromotions.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/apps/{appId}/environments/{environmentId}/promotions",
+          "auth": "dual-token",
+          "summary": "Promote a release into the environment"
+        }
+      ]
+    },
+    {
+      "name": "appEnvironment.appEnvironments",
+      "tag": "appEnvironment",
+      "operations": [
+        {
+          "operationId": "appEnvironments.list",
+          "callPath": "appEnvironment.appEnvironments.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/apps/{appId}/environments",
+          "auth": "dual-token",
+          "summary": "List the environments of an app"
+        },
+        {
+          "operationId": "appEnvironments.create",
+          "callPath": "appEnvironment.appEnvironments.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/apps/{appId}/environments",
+          "auth": "dual-token",
+          "summary": "Create an environment in the promotion chain"
+        },
+        {
+          "operationId": "appEnvironments.retrieve",
+          "callPath": "appEnvironment.appEnvironments.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/apps/{appId}/environments/{environmentId}",
+          "auth": "dual-token",
+          "summary": "Retrieve an environment"
+        },
+        {
+          "operationId": "appEnvironments.update",
+          "callPath": "appEnvironment.appEnvironments.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/app/v3/api/apps/{appId}/environments/{environmentId}",
+          "auth": "dual-token",
+          "summary": "Update an environment (name, approval requirement, status)"
+        }
+      ]
+    },
+    {
+      "name": "apps.updateTargets",
+      "tag": "apps",
+      "operations": [
+        {
+          "operationId": "updateTargets.list",
+          "callPath": "apps.updateTargets.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/apps/{appId}/update_targets",
+          "auth": "dual-token",
+          "summary": "List one application's update targets"
+        },
+        {
+          "operationId": "updateTargets.retrieve",
+          "callPath": "apps.updateTargets.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/apps/{appId}/update_targets/{platform}/{architecture}",
+          "auth": "dual-token",
+          "summary": "Read one update target"
+        },
+        {
+          "operationId": "updateTargets.update",
+          "callPath": "apps.updateTargets.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/app/v3/api/apps/{appId}/update_targets/{platform}/{architecture}",
+          "auth": "dual-token",
+          "summary": "Create the target when absent and patch the supplied fields otherwise"
+        },
+        {
+          "operationId": "updateTargets.delete",
+          "callPath": "apps.updateTargets.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/app/v3/api/apps/{appId}/update_targets/{platform}/{architecture}",
+          "auth": "dual-token",
+          "summary": "Delete one update target"
+        }
+      ]
+    },
+    {
+      "name": "apps.updateTargets.release",
+      "tag": "apps",
+      "operations": [
+        {
+          "operationId": "updateTargets.release.publish",
+          "callPath": "apps.updateTargets.release.publish",
+          "action": "publish",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/releases/publish",
+          "auth": "dual-token",
+          "summary": "Publish one version on the target's current or stated channel"
+        }
+      ]
+    },
+    {
+      "name": "apps.updateTargets.releases",
+      "tag": "apps",
+      "operations": [
+        {
+          "operationId": "updateTargets.releases.list",
+          "callPath": "apps.updateTargets.releases.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/releases",
+          "auth": "dual-token",
+          "summary": "List one target's release history, newest first"
+        },
+        {
+          "operationId": "updateTargets.releases.rollback",
+          "callPath": "apps.updateTargets.releases.rollback",
+          "action": "rollback",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/releases/{version}/rollback",
+          "auth": "dual-token",
+          "summary": "Roll one target back to an earlier published version"
+        }
+      ]
+    },
+    {
+      "name": "apps.updateTargets.rollout",
+      "tag": "apps",
+      "operations": [
+        {
+          "operationId": "updateTargets.rollout.publish",
+          "callPath": "apps.updateTargets.rollout.publish",
+          "action": "publish",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/rollout/publish",
+          "auth": "dual-token",
+          "summary": "Change rollout percentage or state without publishing a version"
+        }
+      ]
+    },
+    {
+      "name": "apps.updateTargets.summary",
+      "tag": "apps",
+      "operations": [
+        {
+          "operationId": "updateTargets.summary.retrieve",
+          "callPath": "apps.updateTargets.summary.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/apps/{appId}/update_targets/summary",
+          "auth": "dual-token",
+          "summary": "Per-platform update rollup rendered on the application list row"
+        }
+      ]
+    },
+    {
+      "name": "artifact.artifacts",
+      "tag": "artifact",
+      "operations": [
+        {
+          "operationId": "artifacts.list",
+          "callPath": "artifact.artifacts.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/artifacts",
+          "auth": "dual-token",
+          "summary": "获取租户制品列表"
+        },
+        {
+          "operationId": "artifacts.create",
+          "callPath": "artifact.artifacts.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/artifacts",
+          "auth": "dual-token",
+          "summary": "Register a Drive-backed deployment artifact"
+        },
+        {
+          "operationId": "artifacts.retrieve",
+          "callPath": "artifact.artifacts.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/artifacts/{artifactId}",
+          "auth": "dual-token",
+          "summary": "获取制品详情"
+        },
+        {
+          "operationId": "artifacts.delete",
+          "callPath": "artifact.artifacts.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/app/v3/api/artifacts/{artifactId}",
+          "auth": "dual-token",
+          "summary": "保留并下架制品"
+        }
+      ]
+    },
+    {
+      "name": "build.builds",
+      "tag": "build",
+      "operations": [
+        {
+          "operationId": "builds.list",
+          "callPath": "build.builds.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/apps/{appId}/builds",
+          "auth": "dual-token",
+          "summary": "List builds of an app"
+        },
+        {
+          "operationId": "builds.create",
+          "callPath": "build.builds.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/apps/{appId}/builds",
+          "auth": "dual-token",
+          "summary": "Trigger a governed build"
+        },
+        {
+          "operationId": "builds.retrieve",
+          "callPath": "build.builds.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/apps/{appId}/builds/{buildId}",
+          "auth": "dual-token",
+          "summary": "Retrieve a build"
+        },
+        {
+          "operationId": "builds.update",
+          "callPath": "build.builds.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/app/v3/api/apps/{appId}/builds/{buildId}/state",
+          "auth": "dual-token",
+          "summary": "Report a build state transition from the build runner"
+        }
+      ]
+    },
+    {
+      "name": "build.buildTemplates",
+      "tag": "build",
+      "operations": [
+        {
+          "operationId": "buildTemplates.list",
+          "callPath": "build.buildTemplates.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/build_templates",
+          "auth": "dual-token",
+          "summary": "List tenant build templates"
+        },
+        {
+          "operationId": "buildTemplates.create",
+          "callPath": "build.buildTemplates.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/build_templates",
+          "auth": "dual-token",
+          "summary": "Create a governed build template"
+        },
+        {
+          "operationId": "buildTemplates.retrieve",
+          "callPath": "build.buildTemplates.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/build_templates/{buildTemplateId}",
+          "auth": "dual-token",
+          "summary": "Retrieve a build template"
+        }
+      ]
+    },
+    {
+      "name": "cdnDomain.cdnDomains",
+      "tag": "cdnDomain",
+      "operations": [
+        {
+          "operationId": "cdnDomains.list",
+          "callPath": "cdnDomain.cdnDomains.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/apps/{appId}/cdn_domains",
+          "auth": "dual-token",
+          "summary": "List the CDN subdomain mappings of an app"
+        },
+        {
+          "operationId": "cdnDomains.create",
+          "callPath": "cdnDomain.cdnDomains.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/apps/{appId}/cdn_domains",
+          "auth": "dual-token",
+          "summary": "Bind a CDN subdomain to an app"
+        },
+        {
+          "operationId": "cdnDomains.update",
+          "callPath": "cdnDomain.cdnDomains.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/app/v3/api/apps/{appId}/cdn_domains/{cdnDomainId}",
+          "auth": "dual-token",
+          "summary": "Update a CDN subdomain mapping lifecycle"
+        }
+      ]
+    },
+    {
+      "name": "certificate.acmeAccountEnvironment",
+      "tag": "certificate",
+      "operations": [
+        {
+          "operationId": "acmeAccountEnvironment.retrieve",
+          "callPath": "certificate.acmeAccountEnvironment.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/acme_account_environment",
+          "auth": "dual-token",
+          "summary": "读取签发引擎实际生效的 CA 配置"
+        }
+      ]
+    },
+    {
+      "name": "certificate.acmeAccounts",
+      "tag": "certificate",
+      "operations": [
+        {
+          "operationId": "acmeAccounts.list",
+          "callPath": "certificate.acmeAccounts.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/acme_accounts",
+          "auth": "dual-token",
+          "summary": "列出租户的证书颁发机构账号"
+        },
+        {
+          "operationId": "acmeAccounts.create",
+          "callPath": "certificate.acmeAccounts.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/acme_accounts",
+          "auth": "dual-token",
+          "summary": "为租户登记一个证书颁发机构账号"
+        },
+        {
+          "operationId": "acmeAccounts.update",
+          "callPath": "certificate.acmeAccounts.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/app/v3/api/acme_accounts/{accountId}",
+          "auth": "dual-token",
+          "summary": "修改证书颁发机构账号的状态或联系邮箱"
+        }
+      ]
+    },
+    {
+      "name": "certificate.certificates",
+      "tag": "certificate",
+      "operations": [
+        {
+          "operationId": "certificates.list",
+          "callPath": "certificate.certificates.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/certificates",
+          "auth": "dual-token",
+          "summary": "获取证书列表"
+        },
+        {
+          "operationId": "certificates.create",
+          "callPath": "certificate.certificates.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/certificates",
+          "auth": "dual-token",
+          "summary": "申请证书"
+        },
+        {
+          "operationId": "certificates.retrieve",
+          "callPath": "certificate.certificates.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/certificates/{certificateId}",
+          "auth": "dual-token",
+          "summary": "获取证书详情"
+        },
+        {
+          "operationId": "certificates.update",
+          "callPath": "certificate.certificates.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/app/v3/api/certificates/{certificateId}",
+          "auth": "dual-token",
+          "summary": "修改托管证书的可编辑设置"
+        },
+        {
+          "operationId": "certificates.delete",
+          "callPath": "certificate.certificates.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/app/v3/api/certificates/{certificateId}",
+          "auth": "dual-token",
+          "summary": "撤销证书"
+        },
+        {
+          "operationId": "certificates.renew",
+          "callPath": "certificate.certificates.renew",
+          "action": "renew",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/certificates/{certificateId}/renew",
+          "auth": "dual-token",
+          "summary": "计划托管证书续期"
+        },
+        {
+          "operationId": "certificates.refresh",
+          "callPath": "certificate.certificates.refresh",
+          "action": "refresh",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/certificates/{certificateId}/refresh",
+          "auth": "dual-token",
+          "summary": "重新读取证书当前状态"
+        },
+        {
+          "operationId": "certificates.revoke",
+          "callPath": "certificate.certificates.revoke",
+          "action": "revoke",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/certificates/{certificateId}/revoke",
+          "auth": "dual-token",
+          "summary": "在颁发机构吊销证书"
+        }
+      ]
+    },
+    {
+      "name": "certificate.certificates.account",
+      "tag": "certificate",
+      "operations": [
+        {
+          "operationId": "certificates.account.update",
+          "callPath": "certificate.certificates.account.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/app/v3/api/certificates/{certificateId}/account",
+          "auth": "dual-token",
+          "summary": "将证书迁到另一个 CA 账号"
+        }
+      ]
+    },
+    {
+      "name": "certificate.certificates.activation",
+      "tag": "certificate",
+      "operations": [
+        {
+          "operationId": "certificates.activation.update",
+          "callPath": "certificate.certificates.activation.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/app/v3/api/certificates/{certificateId}/activation",
+          "auth": "dual-token",
+          "summary": "开启或关闭证书的域名解析"
+        }
+      ]
+    },
+    {
+      "name": "certificate.certificates.archive",
+      "tag": "certificate",
+      "operations": [
+        {
+          "operationId": "certificates.archive.retry",
+          "callPath": "certificate.certificates.archive.retry",
+          "action": "retry",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/certificates/{certificateId}/archive/retry",
+          "auth": "dual-token",
+          "summary": "重试将证书档案归档到 Drive"
+        }
+      ]
+    },
+    {
+      "name": "certificate.certificates.artifacts",
+      "tag": "certificate",
+      "operations": [
+        {
+          "operationId": "certificates.artifacts.retrieve",
+          "callPath": "certificate.certificates.artifacts.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/certificates/{certificateId}/artifact",
+          "auth": "dual-token",
+          "summary": "下载证书公开材料 ZIP"
+        }
+      ]
+    },
+    {
+      "name": "certificate.certificates.challenge",
+      "tag": "certificate",
+      "operations": [
+        {
+          "operationId": "certificates.challenge.verify",
+          "callPath": "certificate.certificates.challenge.verify",
+          "action": "verify",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/certificates/{certificateId}/challenge/verify",
+          "auth": "dual-token",
+          "summary": "放行人工 DNS-01 校验"
+        },
+        {
+          "operationId": "certificates.challenge.check",
+          "callPath": "certificate.certificates.challenge.check",
+          "action": "check",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/certificates/{certificateId}/challenge/check",
+          "auth": "dual-token",
+          "summary": "校验人工 DNS-01 记录是否生效（只读）"
+        }
+      ]
+    },
+    {
+      "name": "certificate.certificates.challenges",
+      "tag": "certificate",
+      "operations": [
+        {
+          "operationId": "certificates.challenges.list",
+          "callPath": "certificate.certificates.challenges.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/certificates/{certificateId}/challenges",
+          "auth": "dual-token",
+          "summary": "获取证书当前的 DNS-01 展示指令"
+        }
+      ]
+    },
+    {
+      "name": "certificate.certificates.renewals",
+      "tag": "certificate",
+      "operations": [
+        {
+          "operationId": "certificates.renewals.list",
+          "callPath": "certificate.certificates.renewals.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/certificates/{certificateId}/renewals",
+          "auth": "dual-token",
+          "summary": "获取证书续期历史"
+        }
+      ]
+    },
+    {
+      "name": "certificate.certificates.revoked",
+      "tag": "certificate",
+      "operations": [
+        {
+          "operationId": "certificates.revoked.list",
+          "callPath": "certificate.certificates.revoked.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/certificates/revoked",
+          "auth": "dual-token",
+          "summary": "列出已吊销的证书"
+        }
+      ]
+    },
+    {
+      "name": "deployment.deployments",
+      "tag": "deployment",
+      "operations": [
+        {
+          "operationId": "deployments.list",
+          "callPath": "deployment.deployments.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/apps/{appId}/deployments",
+          "auth": "dual-token",
+          "summary": "List deployments of an app"
+        },
+        {
+          "operationId": "deployments.create",
+          "callPath": "deployment.deployments.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/apps/{appId}/deployments",
+          "auth": "dual-token",
+          "summary": "Create a deployment against a typed target"
+        },
+        {
+          "operationId": "deployments.retrieve",
+          "callPath": "deployment.deployments.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/apps/{appId}/deployments/{deploymentId}",
+          "auth": "dual-token",
+          "summary": "Retrieve a deployment"
+        }
+      ]
+    },
+    {
+      "name": "deployment.deployments.vmDispatch",
+      "tag": "deployment",
+      "operations": [
+        {
+          "operationId": "deployments.vmDispatch.create",
+          "callPath": "deployment.deployments.vmDispatch.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/apps/{appId}/deployments/{deploymentId}/vm_dispatch",
+          "auth": "dual-token",
+          "summary": "Resolve and authorize one VM deployment target"
+        }
+      ]
+    },
+    {
+      "name": "deployment.deployments.vmObservations",
+      "tag": "deployment",
+      "operations": [
+        {
+          "operationId": "deployments.vmObservations.create",
+          "callPath": "deployment.deployments.vmObservations.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/apps/{appId}/deployments/{deploymentId}/vm_observations",
+          "auth": "dual-token",
+          "summary": "Record a fenced VM deployment execution observation"
+        }
+      ]
+    },
+    {
+      "name": "domain.cloudAccounts",
+      "tag": "domain",
+      "operations": [
+        {
+          "operationId": "cloudAccounts.list",
+          "callPath": "domain.cloudAccounts.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/cloud_accounts",
+          "auth": "dual-token",
+          "summary": "List cloud accounts usable for DNS automation"
+        },
+        {
+          "operationId": "cloudAccounts.create",
+          "callPath": "domain.cloudAccounts.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/cloud_accounts",
+          "auth": "dual-token",
+          "summary": "Register a cloud account for DNS automation"
+        }
+      ]
+    },
+    {
+      "name": "domain.domainZones",
+      "tag": "domain",
+      "operations": [
+        {
+          "operationId": "domainZones.list",
+          "callPath": "domain.domainZones.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/domain_zones",
+          "auth": "dual-token",
+          "summary": "List root domain zones"
+        },
+        {
+          "operationId": "domainZones.create",
+          "callPath": "domain.domainZones.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/domain_zones",
+          "auth": "dual-token",
+          "summary": "Define a root domain zone"
+        },
+        {
+          "operationId": "domainZones.retrieve",
+          "callPath": "domain.domainZones.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/domain_zones/{zoneId}",
+          "auth": "dual-token",
+          "summary": "Retrieve a root domain zone"
+        },
+        {
+          "operationId": "domainZones.update",
+          "callPath": "domain.domainZones.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/app/v3/api/domain_zones/{zoneId}",
+          "auth": "dual-token",
+          "summary": "Update a root domain zone"
+        },
+        {
+          "operationId": "domainZones.delete",
+          "callPath": "domain.domainZones.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/app/v3/api/domain_zones/{zoneId}",
+          "auth": "dual-token",
+          "summary": "Delete an empty root domain zone"
+        }
+      ]
+    },
+    {
+      "name": "domain.domainZones.dnsRecords",
+      "tag": "domain",
+      "operations": [
+        {
+          "operationId": "domainZones.dnsRecords.list",
+          "callPath": "domain.domainZones.dnsRecords.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/domain_zones/{zoneId}/dns_records",
+          "auth": "dual-token",
+          "summary": "List a Zone's synced DNS resolution records"
+        },
+        {
+          "operationId": "domainZones.dnsRecords.create",
+          "callPath": "domain.domainZones.dnsRecords.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/domain_zones/{zoneId}/dns_records",
+          "auth": "dual-token",
+          "summary": "Create a resolution record through the Zone's cloud account"
+        },
+        {
+          "operationId": "domainZones.dnsRecords.sync",
+          "callPath": "domain.domainZones.dnsRecords.sync",
+          "action": "sync",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/domain_zones/{zoneId}/dns_records/sync",
+          "auth": "dual-token",
+          "summary": "Sync a Zone's resolution records through its cloud account"
+        },
+        {
+          "operationId": "domainZones.dnsRecords.update",
+          "callPath": "domain.domainZones.dnsRecords.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/app/v3/api/domain_zones/{zoneId}/dns_records/{recordId}",
+          "auth": "dual-token",
+          "summary": "Replace a resolution record in place through the Zone's cloud account"
+        },
+        {
+          "operationId": "domainZones.dnsRecords.delete",
+          "callPath": "domain.domainZones.dnsRecords.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/app/v3/api/domain_zones/{zoneId}/dns_records/{recordId}",
+          "auth": "dual-token",
+          "summary": "Delete a resolution record through the Zone's cloud account"
+        },
+        {
+          "operationId": "domainZones.dnsRecords.verify",
+          "callPath": "domain.domainZones.dnsRecords.verify",
+          "action": "verify",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/domain_zones/{zoneId}/dns_records/{recordId}/verify",
+          "auth": "dual-token",
+          "summary": "Ask public DNS whether a stored resolution record answers"
+        }
+      ]
+    },
+    {
+      "name": "domain.domainZones.dnsRecords.status",
+      "tag": "domain",
+      "operations": [
+        {
+          "operationId": "domainZones.dnsRecords.status.update",
+          "callPath": "domain.domainZones.dnsRecords.status.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/app/v3/api/domain_zones/{zoneId}/dns_records/{recordId}/status",
+          "auth": "dual-token",
+          "summary": "Pause a resolution record or resume it"
+        }
+      ]
+    },
+    {
+      "name": "domain.domainZones.hostnameClaims",
+      "tag": "domain",
+      "operations": [
+        {
+          "operationId": "domainZones.hostnameClaims.ensure",
+          "callPath": "domain.domainZones.hostnameClaims.ensure",
+          "action": "ensure",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/domain_zones/{zoneId}/hostname_claims/ensure",
+          "auth": "dual-token",
+          "summary": "Ensure ownership of a set of hostnames"
+        }
+      ]
+    },
+    {
+      "name": "domain.domainZones.hostnames",
+      "tag": "domain",
+      "operations": [
+        {
+          "operationId": "domainZones.hostnames.list",
+          "callPath": "domain.domainZones.hostnames.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/domain_zones/{zoneId}/hostnames",
+          "auth": "dual-token",
+          "summary": "List hostnames in a root domain zone"
+        },
+        {
+          "operationId": "domainZones.hostnames.create",
+          "callPath": "domain.domainZones.hostnames.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/domain_zones/{zoneId}/hostnames",
+          "auth": "dual-token",
+          "summary": "Create a hostname in a root domain zone"
+        },
+        {
+          "operationId": "domainZones.hostnames.retrieve",
+          "callPath": "domain.domainZones.hostnames.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/domain_zones/{zoneId}/hostnames/{hostnameId}",
+          "auth": "dual-token",
+          "summary": "Retrieve a domain hostname"
+        },
+        {
+          "operationId": "domainZones.hostnames.update",
+          "callPath": "domain.domainZones.hostnames.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/app/v3/api/domain_zones/{zoneId}/hostnames/{hostnameId}",
+          "auth": "dual-token",
+          "summary": "Rename a domain hostname"
+        },
+        {
+          "operationId": "domainZones.hostnames.delete",
+          "callPath": "domain.domainZones.hostnames.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/app/v3/api/domain_zones/{zoneId}/hostnames/{hostnameId}",
+          "auth": "dual-token",
+          "summary": "Delete an unbound domain hostname"
+        },
+        {
+          "operationId": "domainZones.hostnames.verify",
+          "callPath": "domain.domainZones.hostnames.verify",
+          "action": "verify",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/domain_zones/{zoneId}/hostnames/{hostnameId}/verify",
+          "auth": "dual-token",
+          "summary": "Verify domain hostname ownership"
+        }
+      ]
+    },
+    {
+      "name": "domain.domainZones.verificationFiles",
+      "tag": "domain",
+      "operations": [
+        {
+          "operationId": "domainZones.verificationFiles.list",
+          "callPath": "domain.domainZones.verificationFiles.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/domain_zones/{zoneId}/verification_files",
+          "auth": "dual-token",
+          "summary": "List the Zone's domain-ownership verification files"
+        },
+        {
+          "operationId": "domainZones.verificationFiles.create",
+          "callPath": "domain.domainZones.verificationFiles.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/domain_zones/{zoneId}/verification_files",
+          "auth": "dual-token",
+          "summary": "Register (or replace) a verification file on the Zone"
+        },
+        {
+          "operationId": "domainZones.verificationFiles.delete",
+          "callPath": "domain.domainZones.verificationFiles.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/app/v3/api/domain_zones/{zoneId}/verification_files/{fileId}",
+          "auth": "dual-token",
+          "summary": "Delete one verification file from the Zone"
+        },
+        {
+          "operationId": "domainZones.verificationFiles.check",
+          "callPath": "domain.domainZones.verificationFiles.check",
+          "action": "check",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/domain_zones/{zoneId}/verification_files/{fileId}/check",
+          "auth": "dual-token",
+          "summary": "Self-check one verification file"
+        }
+      ]
+    },
+    {
+      "name": "downloads.downloadArtifact",
+      "tag": "downloads",
+      "operations": [
+        {
+          "operationId": "downloadArtifact.redirect",
+          "callPath": "downloads.downloadArtifact.redirect",
+          "action": "redirect",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/downloads/artifact/{itemUuid}",
+          "auth": "anonymous",
+          "summary": "Stable redirect to the installer's current download location"
+        }
+      ]
+    },
+    {
+      "name": "downloads.downloadCatalog.public",
+      "tag": "downloads",
+      "operations": [
+        {
+          "operationId": "downloadCatalog.public.retrieve",
+          "callPath": "downloads.downloadCatalog.public.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/downloads/catalog/{catalogKey}",
+          "auth": "anonymous",
+          "summary": "Published download catalog rendered by the download page"
+        }
+      ]
+    },
+    {
+      "name": "downloads.downloadConfig",
+      "tag": "downloads",
+      "operations": [
+        {
+          "operationId": "downloadConfig.retrieve",
+          "callPath": "downloads.downloadConfig.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/downloads/config",
+          "auth": "anonymous",
+          "summary": "Update configuration for one installer, read by desktop clients"
+        }
+      ]
+    },
+    {
+      "name": "downloads.downloadConfig.public",
+      "tag": "downloads",
+      "operations": [
+        {
+          "operationId": "downloadConfig.public.retrieve",
+          "callPath": "downloads.downloadConfig.public.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/downloads/config/{catalogKey}",
+          "auth": "anonymous",
+          "summary": "Published download configuration in the portal downloads.config.json structure"
+        }
+      ]
+    },
+    {
+      "name": "downloads.downloadFeed",
+      "tag": "downloads",
+      "operations": [
+        {
+          "operationId": "downloadFeed.retrieve",
+          "callPath": "downloads.downloadFeed.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/downloads/feed/{productKey}/{platform}/{architecture}/{channelFile}",
+          "auth": "anonymous",
+          "summary": "electron-updater channel file generated from the published release"
+        }
+      ]
+    },
+    {
+      "name": "downloads.downloadPublications",
+      "tag": "downloads",
+      "operations": [
+        {
+          "operationId": "downloadPublications.create",
+          "callPath": "downloads.downloadPublications.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/download_publications/{catalogKey}",
+          "auth": "dual-token",
+          "summary": "Create a complete download catalog snapshot and publish it"
+        }
+      ]
+    },
+    {
+      "name": "envVariable.apps.envVariables",
+      "tag": "envVariable",
+      "operations": [
+        {
+          "operationId": "apps.envVariables.list",
+          "callPath": "envVariable.apps.envVariables.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/apps/{appId}/env_variables",
+          "auth": "dual-token",
+          "summary": "获取环境变量列表"
+        },
+        {
+          "operationId": "apps.envVariables.create",
+          "callPath": "envVariable.apps.envVariables.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/apps/{appId}/env_variables",
+          "auth": "dual-token",
+          "summary": "创建环境变量"
+        }
+      ]
+    },
+    {
+      "name": "monitor.apps.healthChecks",
+      "tag": "monitor",
+      "operations": [
+        {
+          "operationId": "apps.healthChecks.list",
+          "callPath": "monitor.apps.healthChecks.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/apps/{appId}/health_checks",
+          "auth": "dual-token",
+          "summary": "获取健康检查配置"
+        },
+        {
+          "operationId": "apps.healthChecks.create",
+          "callPath": "monitor.apps.healthChecks.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/apps/{appId}/health_checks",
+          "auth": "dual-token",
+          "summary": "创建健康检查"
+        }
+      ]
+    },
+    {
+      "name": "package.packages",
+      "tag": "package",
+      "operations": [
+        {
+          "operationId": "packages.list",
+          "callPath": "package.packages.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/apps/{appId}/packages",
+          "auth": "dual-token",
+          "summary": "List deployment packages of an app"
+        },
+        {
+          "operationId": "packages.create",
+          "callPath": "package.packages.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/apps/{appId}/packages",
+          "auth": "dual-token",
+          "summary": "Register an immutable deployment package"
+        },
+        {
+          "operationId": "packages.retrieve",
+          "callPath": "package.packages.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/apps/{appId}/packages/{packageId}",
+          "auth": "dual-token",
+          "summary": "Retrieve a deployment package"
+        }
+      ]
+    },
+    {
+      "name": "release.channelDirectUploadPlans",
+      "tag": "release",
+      "operations": [
+        {
+          "operationId": "channelDirectUploadPlans.create",
+          "callPath": "release.channelDirectUploadPlans.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/apps/{appId}/channel_direct_upload_plans",
+          "auth": "dual-token",
+          "summary": "Plan a direct-mode miniprogram-ci upload"
+        }
+      ]
+    },
+    {
+      "name": "release.channelReleases",
+      "tag": "release",
+      "operations": [
+        {
+          "operationId": "channelReleases.list",
+          "callPath": "release.channelReleases.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/apps/{appId}/channel_releases",
+          "auth": "dual-token",
+          "summary": "List WeChat channel release records"
+        },
+        {
+          "operationId": "channelReleases.create",
+          "callPath": "release.channelReleases.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/apps/{appId}/channel_releases",
+          "auth": "dual-token",
+          "summary": "Create a draft WeChat channel release record"
+        },
+        {
+          "operationId": "channelReleases.retrieve",
+          "callPath": "release.channelReleases.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/apps/{appId}/channel_releases/{channelReleaseId}",
+          "auth": "dual-token",
+          "summary": "Retrieve one WeChat channel release record"
+        },
+        {
+          "operationId": "channelReleases.update",
+          "callPath": "release.channelReleases.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/app/v3/api/apps/{appId}/channel_releases/{channelReleaseId}",
+          "auth": "dual-token",
+          "summary": "Advance one WeChat channel release to a new observed state"
+        }
+      ]
+    },
+    {
+      "name": "release.channelReleases.publishCommands",
+      "tag": "release",
+      "operations": [
+        {
+          "operationId": "channelReleases.publishCommands.create",
+          "callPath": "release.channelReleases.publishCommands.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/apps/{appId}/channel_releases/{channelReleaseId}/publish_commands",
+          "auth": "dual-token",
+          "summary": "Run one WeChat channel publish step"
+        }
+      ]
+    },
+    {
+      "name": "release.channels",
+      "tag": "release",
+      "operations": [
+        {
+          "operationId": "channels.list",
+          "callPath": "release.channels.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/apps/{appId}/channels",
+          "auth": "dual-token",
+          "summary": "List release channels of an app"
+        },
+        {
+          "operationId": "channels.retrieve",
+          "callPath": "release.channels.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/apps/{appId}/channels/{channelId}",
+          "auth": "dual-token",
+          "summary": "Retrieve a release channel"
+        },
+        {
+          "operationId": "channels.create",
+          "callPath": "release.channels.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/apps/{appId}/channels/{channelId}/promotions",
+          "auth": "dual-token",
+          "summary": "Promote a release into a channel with immutable rollout history"
+        }
+      ]
+    },
+    {
+      "name": "release.channels.rollouts",
+      "tag": "release",
+      "operations": [
+        {
+          "operationId": "channels.rollouts.list",
+          "callPath": "release.channels.rollouts.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/apps/{appId}/channels/{channelId}/rollouts",
+          "auth": "dual-token",
+          "summary": "List immutable rollout history of a channel"
+        }
+      ]
+    },
+    {
+      "name": "release.releases",
+      "tag": "release",
+      "operations": [
+        {
+          "operationId": "releases.list",
+          "callPath": "release.releases.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/apps/{appId}/releases",
+          "auth": "dual-token",
+          "summary": "List app releases"
+        },
+        {
+          "operationId": "releases.create",
+          "callPath": "release.releases.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/apps/{appId}/releases",
+          "auth": "dual-token",
+          "summary": "Create an immutable semantic version release"
+        },
+        {
+          "operationId": "releases.retrieve",
+          "callPath": "release.releases.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/apps/{appId}/releases/{releaseId}",
+          "auth": "dual-token",
+          "summary": "Retrieve an app release"
+        }
+      ]
+    },
+    {
+      "name": "signing.signingIdentities",
+      "tag": "signing",
+      "operations": [
+        {
+          "operationId": "signingIdentities.list",
+          "callPath": "signing.signingIdentities.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/signing_identities",
+          "auth": "dual-token",
+          "summary": "List tenant signing identities"
+        },
+        {
+          "operationId": "signingIdentities.create",
+          "callPath": "signing.signingIdentities.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/signing_identities",
+          "auth": "dual-token",
+          "summary": "Create a signing identity (secret reference only)"
+        },
+        {
+          "operationId": "signingIdentities.retrieve",
+          "callPath": "signing.signingIdentities.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/signing_identities/{signingIdentityId}",
+          "auth": "dual-token",
+          "summary": "Retrieve a signing identity"
+        }
+      ]
+    },
+    {
+      "name": "storageSnapshot.storageSnapshots",
+      "tag": "storageSnapshot",
+      "operations": [
+        {
+          "operationId": "storageSnapshots.list",
+          "callPath": "storageSnapshot.storageSnapshots.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/apps/{appId}/storage_snapshots",
+          "auth": "dual-token",
+          "summary": "List daily resident-storage snapshots of an app"
+        }
+      ]
+    },
+    {
+      "name": "updates.updateConfig",
+      "tag": "updates",
+      "operations": [
+        {
+          "operationId": "updateConfig.retrieve",
+          "callPath": "updates.updateConfig.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/updates/config",
+          "auth": "anonymous",
+          "summary": "Public update configuration for one client identity"
+        }
+      ]
+    },
+    {
+      "name": "updates.updateDownload",
+      "tag": "updates",
+      "operations": [
+        {
+          "operationId": "updateDownload.redirect",
+          "callPath": "updates.updateDownload.redirect",
+          "action": "redirect",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/updates/download/{productKey}/{platform}/{architecture}/{channel}",
+          "auth": "anonymous",
+          "summary": "Stable redirect to the installer or store page for one update target"
+        }
+      ]
+    },
+    {
+      "name": "updates.updateFeed",
+      "tag": "updates",
+      "operations": [
+        {
+          "operationId": "updateFeed.retrieve",
+          "callPath": "updates.updateFeed.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/updates/feed/{productKey}/{platform}/{architecture}/{channelFile}",
+          "auth": "anonymous",
+          "summary": "electron-updater manifest for one application update target"
+        }
+      ]
+    },
+    {
+      "name": "uploadSession.uploadSessions",
+      "tag": "uploadSession",
+      "operations": [
+        {
+          "operationId": "uploadSessions.create",
+          "callPath": "uploadSession.uploadSessions.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/upload_sessions",
+          "auth": "dual-token",
+          "summary": "创建 Drive-backed 包上传会话"
+        },
+        {
+          "operationId": "uploadSessions.retrieve",
+          "callPath": "uploadSession.uploadSessions.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/upload_sessions/{uploadSessionId}",
+          "auth": "dual-token",
+          "summary": "获取上传会话"
+        },
+        {
+          "operationId": "uploadSessions.complete",
+          "callPath": "uploadSession.uploadSessions.complete",
+          "action": "complete",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/upload_sessions/{uploadSessionId}/complete",
+          "auth": "dual-token",
+          "summary": "完成上传会话"
+        },
+        {
+          "operationId": "uploadSessions.cancel",
+          "callPath": "uploadSession.uploadSessions.cancel",
+          "action": "cancel",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/upload_sessions/{uploadSessionId}/cancel",
+          "auth": "dual-token",
+          "summary": "取消上传会话"
+        }
+      ]
+    },
+    {
+      "name": "usage.usageEvents",
+      "tag": "usage",
+      "operations": [
+        {
+          "operationId": "usageEvents.list",
+          "callPath": "usage.usageEvents.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/usage_events",
+          "auth": "dual-token",
+          "summary": "List tenant usage metering events"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "workspace": "sdkwork-drive-app-sdk",
+      "role": "drive-uploader-capability",
+      "required": true,
+      "apiAuthority": "sdkwork-drive-app-api",
+      "apiPrefix": "/app/v3/api",
+      "packageByLanguage": {
+        "typescript": "@sdkwork/drive-app-sdk"
+      }
+    }
+  ],
+  "docs": {
+    "readme": "README.md",
+    "agents": "AGENTS.md",
+    "capabilities": "sdk-capabilities.json",
+    "skill": "skills/deployments-app-sdk-integration/SKILL.md",
+    "repoIndex": "sdks/README.md",
+    "generatedReadmes": [
+      "sdkwork-deployments-app-sdk-typescript/generated/server-openapi/README.md",
+      "sdkwork-deployments-app-sdk-flutter/generated/server-openapi/README.md"
+    ]
+  },
+  "regenerate": {
+    "generate": "node sdks/sdkwork-deployments-app-sdk/bin/generate-sdk.mjs",
+    "syncDocs": "node ../sdkwork-specs/tools/sync-sdk-docs.mjs --repo .",
+    "checkDocs": "node ../sdkwork-specs/tools/check-sdk-docs-standard.mjs --repo .",
+    "verify": [
+      "pnpm sdk:generate:app",
+      "pnpm --filter @sdkwork/deployments-app-sdk build",
+      "node ../sdkwork-specs/tools/check-sdk-standard.mjs --workspace .",
+      "node --test tests/contract/openapi-materialization.contract.test.mjs"
+    ]
+  },
+  "constraints": [
+    "no-raw-http-for-missing-methods",
+    "no-generated-output-edits",
+    "no-local-dto-forks",
+    "no-manual-auth-headers",
+    "no-tenant-selector-parameters",
+    "no-client-generated-trace-id",
+    "no-dependency-api-regeneration",
+    "no-backend-sdk-outside-backend-admin",
+    "no-hardcoded-credentials"
+  ]
+}

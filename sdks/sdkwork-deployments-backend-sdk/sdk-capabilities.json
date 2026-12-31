@@ -1,0 +1,815 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.sdk.capabilities",
+  "templateVersion": "1",
+  "sourceFingerprint": "sha256:48685bfc36348ee88a62109ef264df0b449ba92e64b230f0e2db2e3337c56675",
+  "generatedBy": "sdkwork-specs/tools/sync-sdk-docs.mjs",
+  "sdkFamily": "sdkwork-deployments-backend-sdk",
+  "sdkName": "sdkwork-deployments-backend-sdk",
+  "title": "SDKWork Deploy Backend API",
+  "sdkOwner": "sdkwork-deploy",
+  "apiAuthority": "sdkwork-deploy-backend-api",
+  "apiPrefix": "/backend/v3/api",
+  "surface": "backend-api",
+  "protocol": "http-openapi",
+  "authModes": [
+    "dual-token"
+  ],
+  "primaryClient": null,
+  "packageName": "@sdkwork/deployments-backend-sdk",
+  "languages": [
+    {
+      "language": "typescript",
+      "packageName": "@sdkwork/deployments-backend-sdk",
+      "transportPackageName": "sdkwork-deployments-backend-sdk-generated-typescript",
+      "workspace": "sdkwork-deployments-backend-sdk-typescript",
+      "generatedOutput": "sdkwork-deployments-backend-sdk-typescript/generated/server-openapi",
+      "generatedReadme": "sdkwork-deployments-backend-sdk-typescript/generated/server-openapi/README.md",
+      "install": "npm install @sdkwork/deployments-backend-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    }
+  ],
+  "resources": [
+    {
+      "name": "app.apps",
+      "tag": "app",
+      "operations": [
+        {
+          "operationId": "apps.list",
+          "callPath": "app.apps.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/apps",
+          "auth": "dual-token",
+          "summary": "获取应用台账列表"
+        },
+        {
+          "operationId": "apps.identityProvision",
+          "callPath": "app.apps.identityProvision",
+          "action": "identityProvision",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/apps/{appId}/identity_provision",
+          "auth": "dual-token",
+          "summary": "重试应用身份开通"
+        }
+      ]
+    },
+    {
+      "name": "app.apps.factoryReconciliation",
+      "tag": "app",
+      "operations": [
+        {
+          "operationId": "apps.factoryReconciliation.list",
+          "callPath": "app.apps.factoryReconciliation.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/apps/factory_reconciliation",
+          "auth": "dual-token",
+          "summary": "工厂跨模块引用对账"
+        }
+      ]
+    },
+    {
+      "name": "app.scaffolds",
+      "tag": "app",
+      "operations": [
+        {
+          "operationId": "scaffolds.list",
+          "callPath": "app.scaffolds.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/scaffolds",
+          "auth": "dual-token",
+          "summary": "获取应用脚手架列表（全状态）"
+        },
+        {
+          "operationId": "scaffolds.retrieve",
+          "callPath": "app.scaffolds.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/scaffolds/{scaffoldUuid}",
+          "auth": "dual-token",
+          "summary": "获取应用脚手架详情"
+        },
+        {
+          "operationId": "scaffolds.update",
+          "callPath": "app.scaffolds.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/backend/v3/api/scaffolds/{scaffoldUuid}",
+          "auth": "dual-token",
+          "summary": "审核或调整应用脚手架"
+        },
+        {
+          "operationId": "scaffolds.delete",
+          "callPath": "app.scaffolds.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/backend/v3/api/scaffolds/{scaffoldUuid}",
+          "auth": "dual-token",
+          "summary": "删除应用脚手架"
+        }
+      ]
+    },
+    {
+      "name": "app.scaffolds.categories",
+      "tag": "app",
+      "operations": [
+        {
+          "operationId": "scaffolds.categories.list",
+          "callPath": "app.scaffolds.categories.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/scaffold_categories",
+          "auth": "dual-token",
+          "summary": "获取脚手架分类列表"
+        },
+        {
+          "operationId": "scaffolds.categories.create",
+          "callPath": "app.scaffolds.categories.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/scaffold_categories",
+          "auth": "dual-token",
+          "summary": "创建脚手架分类"
+        },
+        {
+          "operationId": "scaffolds.categories.retrieve",
+          "callPath": "app.scaffolds.categories.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/scaffold_categories/{categoryUuid}",
+          "auth": "dual-token",
+          "summary": "获取脚手架分类详情"
+        },
+        {
+          "operationId": "scaffolds.categories.update",
+          "callPath": "app.scaffolds.categories.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/backend/v3/api/scaffold_categories/{categoryUuid}",
+          "auth": "dual-token",
+          "summary": "更新脚手架分类"
+        },
+        {
+          "operationId": "scaffolds.categories.delete",
+          "callPath": "app.scaffolds.categories.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/backend/v3/api/scaffold_categories/{categoryUuid}",
+          "auth": "dual-token",
+          "summary": "删除脚手架分类"
+        }
+      ]
+    },
+    {
+      "name": "app.scaffolds.versions",
+      "tag": "app",
+      "operations": [
+        {
+          "operationId": "scaffolds.versions.list",
+          "callPath": "app.scaffolds.versions.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/scaffolds/{scaffoldUuid}/versions",
+          "auth": "dual-token",
+          "summary": "获取应用脚手架版本列表"
+        },
+        {
+          "operationId": "scaffolds.versions.retrieve",
+          "callPath": "app.scaffolds.versions.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/scaffolds/{scaffoldUuid}/versions/{versionUuid}",
+          "auth": "dual-token",
+          "summary": "获取应用脚手架版本详情"
+        }
+      ]
+    },
+    {
+      "name": "audit.auditLogs",
+      "tag": "audit",
+      "operations": [
+        {
+          "operationId": "auditLogs.list",
+          "callPath": "audit.auditLogs.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/audit_logs",
+          "auth": "dual-token",
+          "summary": "获取审计日志列表"
+        }
+      ]
+    },
+    {
+      "name": "buildQueue",
+      "tag": "buildQueue",
+      "operations": [
+        {
+          "operationId": "list",
+          "callPath": "buildQueue.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/build_queue",
+          "auth": "dual-token",
+          "summary": "List queued builds waiting for or claimed by runners"
+        }
+      ]
+    },
+    {
+      "name": "cluster.clusters",
+      "tag": "cluster",
+      "operations": [
+        {
+          "operationId": "clusters.list",
+          "callPath": "cluster.clusters.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/node_clusters",
+          "auth": "dual-token",
+          "summary": "获取节点集群列表"
+        },
+        {
+          "operationId": "clusters.create",
+          "callPath": "cluster.clusters.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/node_clusters",
+          "auth": "dual-token",
+          "summary": "创建节点集群"
+        },
+        {
+          "operationId": "clusters.update",
+          "callPath": "cluster.clusters.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/backend/v3/api/node_clusters/{clusterId}",
+          "auth": "dual-token",
+          "summary": "更新节点集群"
+        }
+      ]
+    },
+    {
+      "name": "downloads.downloadCard",
+      "tag": "downloads",
+      "operations": [
+        {
+          "operationId": "downloadCard.update",
+          "callPath": "downloads.downloadCard.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/backend/v3/api/downloads/catalogs/{catalogKey}/cards/{cardKey}",
+          "auth": "dual-token",
+          "summary": "Create or patch one card of a download catalog"
+        },
+        {
+          "operationId": "downloadCard.delete",
+          "callPath": "downloads.downloadCard.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/backend/v3/api/downloads/catalogs/{catalogKey}/cards/{cardKey}",
+          "auth": "dual-token",
+          "summary": "Delete one card and its installers"
+        }
+      ]
+    },
+    {
+      "name": "downloads.downloadCatalog",
+      "tag": "downloads",
+      "operations": [
+        {
+          "operationId": "downloadCatalog.list",
+          "callPath": "downloads.downloadCatalog.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/downloads/catalogs",
+          "auth": "dual-token",
+          "summary": "List download catalogs"
+        },
+        {
+          "operationId": "downloadCatalog.retrieve",
+          "callPath": "downloads.downloadCatalog.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/downloads/catalogs/{catalogKey}",
+          "auth": "dual-token",
+          "summary": "Read one download catalog with cards, installers and update configurations"
+        },
+        {
+          "operationId": "downloadCatalog.update",
+          "callPath": "downloads.downloadCatalog.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/backend/v3/api/downloads/catalogs/{catalogKey}",
+          "auth": "dual-token",
+          "summary": "Create or patch a download catalog"
+        },
+        {
+          "operationId": "downloadCatalog.publish",
+          "callPath": "downloads.downloadCatalog.publish",
+          "action": "publish",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/downloads/catalogs/{catalogKey}/publish",
+          "auth": "dual-token",
+          "summary": "Publish a download catalog and bump its revision"
+        }
+      ]
+    },
+    {
+      "name": "downloads.downloadItem",
+      "tag": "downloads",
+      "operations": [
+        {
+          "operationId": "downloadItem.update",
+          "callPath": "downloads.downloadItem.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/backend/v3/api/downloads/catalogs/{catalogKey}/cards/{cardKey}/items/{itemKey}",
+          "auth": "dual-token",
+          "summary": "Create or patch one installer of a card"
+        },
+        {
+          "operationId": "downloadItem.delete",
+          "callPath": "downloads.downloadItem.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/backend/v3/api/downloads/catalogs/{catalogKey}/cards/{cardKey}/items/{itemKey}",
+          "auth": "dual-token",
+          "summary": "Delete one installer and its update configuration"
+        }
+      ]
+    },
+    {
+      "name": "downloads.downloadUpdate",
+      "tag": "downloads",
+      "operations": [
+        {
+          "operationId": "downloadUpdate.update",
+          "callPath": "downloads.downloadUpdate.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/backend/v3/api/downloads/catalogs/{catalogKey}/cards/{cardKey}/items/{itemKey}/update",
+          "auth": "dual-token",
+          "summary": "Create or replace one installer's update configuration"
+        }
+      ]
+    },
+    {
+      "name": "entitlement.entitlements",
+      "tag": "entitlement",
+      "operations": [
+        {
+          "operationId": "entitlements.list",
+          "callPath": "entitlement.entitlements.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/entitlements",
+          "auth": "dual-token",
+          "summary": "List Commerce-backed entitlement projections"
+        }
+      ]
+    },
+    {
+      "name": "nginx.configs",
+      "tag": "nginx",
+      "operations": [
+        {
+          "operationId": "configs.list",
+          "callPath": "nginx.configs.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/nginx/configs",
+          "auth": "dual-token",
+          "summary": "获取 Nginx 配置列表"
+        },
+        {
+          "operationId": "configs.create",
+          "callPath": "nginx.configs.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/nginx/configs",
+          "auth": "dual-token",
+          "summary": "创建 Nginx 配置"
+        },
+        {
+          "operationId": "configs.retrieve",
+          "callPath": "nginx.configs.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/nginx/configs/{configId}",
+          "auth": "dual-token",
+          "summary": "获取 Nginx 配置详情"
+        },
+        {
+          "operationId": "configs.update",
+          "callPath": "nginx.configs.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/backend/v3/api/nginx/configs/{configId}",
+          "auth": "dual-token",
+          "summary": "更新 Nginx 配置"
+        },
+        {
+          "operationId": "configs.validate",
+          "callPath": "nginx.configs.validate",
+          "action": "validate",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/nginx/configs/{configId}/validate",
+          "auth": "dual-token",
+          "summary": "校验 Nginx 配置"
+        },
+        {
+          "operationId": "configs.deploy",
+          "callPath": "nginx.configs.deploy",
+          "action": "deploy",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/nginx/configs/{configId}/deploy",
+          "auth": "dual-token",
+          "summary": "部署 Nginx 配置"
+        }
+      ]
+    },
+    {
+      "name": "nginx.runtime",
+      "tag": "nginx",
+      "operations": [
+        {
+          "operationId": "runtime.reload",
+          "callPath": "nginx.runtime.reload",
+          "action": "reload",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/nginx/reload",
+          "auth": "dual-token",
+          "summary": "热加载 Nginx"
+        },
+        {
+          "operationId": "runtime.retrieve",
+          "callPath": "nginx.runtime.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/nginx/status",
+          "auth": "dual-token",
+          "summary": "获取 Nginx 状态"
+        }
+      ]
+    },
+    {
+      "name": "retention",
+      "tag": "retention",
+      "operations": [
+        {
+          "operationId": "run",
+          "callPath": "retention.run",
+          "action": "run",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/retention/run",
+          "auth": "dual-token",
+          "summary": "Apply platform retention policies"
+        }
+      ]
+    },
+    {
+      "name": "runners",
+      "tag": "runners",
+      "operations": [
+        {
+          "operationId": "list",
+          "callPath": "runners.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/runners",
+          "auth": "dual-token",
+          "summary": "List runner liveness and workload health"
+        }
+      ]
+    },
+    {
+      "name": "server.servers",
+      "tag": "server",
+      "operations": [
+        {
+          "operationId": "servers.list",
+          "callPath": "server.servers.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/servers",
+          "auth": "dual-token",
+          "summary": "获取服务器节点列表"
+        },
+        {
+          "operationId": "servers.create",
+          "callPath": "server.servers.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/servers",
+          "auth": "dual-token",
+          "summary": "注册服务器节点"
+        },
+        {
+          "operationId": "servers.update",
+          "callPath": "server.servers.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/backend/v3/api/servers/{serverId}",
+          "auth": "dual-token",
+          "summary": "更新服务器节点"
+        }
+      ]
+    },
+    {
+      "name": "signingHealth.signingIdentityHealth",
+      "tag": "signingHealth",
+      "operations": [
+        {
+          "operationId": "signingIdentityHealth.list",
+          "callPath": "signingHealth.signingIdentityHealth.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/signing_identity_health",
+          "auth": "dual-token",
+          "summary": "List signing identity expiry health"
+        }
+      ]
+    },
+    {
+      "name": "sourceEvents",
+      "tag": "sourceEvents",
+      "operations": [
+        {
+          "operationId": "list",
+          "callPath": "sourceEvents.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/source_events",
+          "auth": "dual-token",
+          "summary": "List ingested Git webhook events"
+        },
+        {
+          "operationId": "create",
+          "callPath": "sourceEvents.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/source_events",
+          "auth": "dual-token",
+          "summary": "Ingest a Git webhook push event and trigger builds"
+        }
+      ]
+    },
+    {
+      "name": "tls.tlsAccounts",
+      "tag": "tls",
+      "operations": [
+        {
+          "operationId": "tlsAccounts.list",
+          "callPath": "tls.tlsAccounts.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/tls/accounts",
+          "auth": "dual-token",
+          "summary": "List ACME accounts of the tenant"
+        },
+        {
+          "operationId": "tlsAccounts.create",
+          "callPath": "tls.tlsAccounts.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/tls/accounts",
+          "auth": "dual-token",
+          "summary": "Create an ACME account binding"
+        }
+      ]
+    },
+    {
+      "name": "tls.tlsOrders",
+      "tag": "tls",
+      "operations": [
+        {
+          "operationId": "tlsOrders.create",
+          "callPath": "tls.tlsOrders.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/tls/orders",
+          "auth": "dual-token",
+          "summary": "Request a certificate order for a certificate"
+        },
+        {
+          "operationId": "tlsOrders.advance",
+          "callPath": "tls.tlsOrders.advance",
+          "action": "advance",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/tls/orders/{orderId}/advance",
+          "auth": "dual-token",
+          "summary": "Advance a certificate order one canonical state machine step"
+        },
+        {
+          "operationId": "tlsOrders.fail",
+          "callPath": "tls.tlsOrders.fail",
+          "action": "fail",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/tls/orders/{orderId}/fail",
+          "auth": "dual-token",
+          "summary": "Fail a certificate order with a stable error code"
+        },
+        {
+          "operationId": "tlsOrders.challengeResult",
+          "callPath": "tls.tlsOrders.challengeResult",
+          "action": "challengeResult",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/tls/orders/{orderId}/challenge_result",
+          "auth": "dual-token",
+          "summary": "Record a challenge validation result"
+        },
+        {
+          "operationId": "tlsOrders.create",
+          "callPath": "tls.tlsOrders.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/tls/orders/{orderId}/versions",
+          "auth": "dual-token",
+          "summary": "Store the issued certificate version and complete the order"
+        },
+        {
+          "operationId": "tlsOrders.list",
+          "callPath": "tls.tlsOrders.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/tls/orders/{orderId}/challenges",
+          "auth": "dual-token",
+          "summary": "List challenges of a certificate order"
+        },
+        {
+          "operationId": "tlsOrders.list",
+          "callPath": "tls.tlsOrders.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/certificates/{certificateId}/orders",
+          "auth": "dual-token",
+          "summary": "List certificate orders of a certificate"
+        }
+      ]
+    },
+    {
+      "name": "updateTargets.apps.updateTarget",
+      "tag": "updateTargets",
+      "operations": [
+        {
+          "operationId": "apps.updateTarget.list",
+          "callPath": "updateTargets.apps.updateTarget.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/apps/{appId}/update_targets",
+          "auth": "dual-token",
+          "summary": "List one application's update targets"
+        },
+        {
+          "operationId": "apps.updateTarget.retrieve",
+          "callPath": "updateTargets.apps.updateTarget.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/apps/{appId}/update_targets/{platform}/{architecture}",
+          "auth": "dual-token",
+          "summary": "Read one update target"
+        },
+        {
+          "operationId": "apps.updateTarget.update",
+          "callPath": "updateTargets.apps.updateTarget.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/backend/v3/api/apps/{appId}/update_targets/{platform}/{architecture}",
+          "auth": "dual-token",
+          "summary": "Create the target when absent and patch the supplied fields otherwise"
+        },
+        {
+          "operationId": "apps.updateTarget.delete",
+          "callPath": "updateTargets.apps.updateTarget.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/backend/v3/api/apps/{appId}/update_targets/{platform}/{architecture}",
+          "auth": "dual-token",
+          "summary": "Delete one update target"
+        }
+      ]
+    },
+    {
+      "name": "updateTargets.apps.updateTarget.releases",
+      "tag": "updateTargets",
+      "operations": [
+        {
+          "operationId": "apps.updateTarget.releases.list",
+          "callPath": "updateTargets.apps.updateTarget.releases.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/releases",
+          "auth": "dual-token",
+          "summary": "List one target's release history, newest first"
+        },
+        {
+          "operationId": "apps.updateTarget.releases.publish",
+          "callPath": "updateTargets.apps.updateTarget.releases.publish",
+          "action": "publish",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/releases/publish",
+          "auth": "dual-token",
+          "summary": "Publish one version on the target's current or stated channel"
+        },
+        {
+          "operationId": "apps.updateTarget.releases.rollback",
+          "callPath": "updateTargets.apps.updateTarget.releases.rollback",
+          "action": "rollback",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/releases/{version}/rollback",
+          "auth": "dual-token",
+          "summary": "Roll one target back to an earlier published version"
+        }
+      ]
+    },
+    {
+      "name": "updateTargets.apps.updateTargetsRollout",
+      "tag": "updateTargets",
+      "operations": [
+        {
+          "operationId": "apps.updateTargetsRollout.publish",
+          "callPath": "updateTargets.apps.updateTargetsRollout.publish",
+          "action": "publish",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/apps/{appId}/update_targets/{platform}/{architecture}/rollout/publish",
+          "auth": "dual-token",
+          "summary": "Change rollout percentage or state without publishing a version"
+        }
+      ]
+    },
+    {
+      "name": "updateTargets.apps.updateTargetsSummary",
+      "tag": "updateTargets",
+      "operations": [
+        {
+          "operationId": "apps.updateTargetsSummary.retrieve",
+          "callPath": "updateTargets.apps.updateTargetsSummary.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/apps/{appId}/update_targets/summary",
+          "auth": "dual-token",
+          "summary": "Per-platform update rollup rendered on the application list row"
+        }
+      ]
+    },
+    {
+      "name": "usage",
+      "tag": "usage",
+      "operations": [
+        {
+          "operationId": "create",
+          "callPath": "usage.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/usage/ingest",
+          "auth": "dual-token",
+          "summary": "Ingest Web Server traffic usage events (per-domain / per-server-IP)"
+        },
+        {
+          "operationId": "create",
+          "callPath": "usage.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/usage/reconcile",
+          "auth": "dual-token",
+          "summary": "Rebuild the daily usage aggregate from retained usage facts"
+        }
+      ]
+    }
+  ],
+  "dependencies": [],
+  "docs": {
+    "readme": "README.md",
+    "agents": "AGENTS.md",
+    "capabilities": "sdk-capabilities.json",
+    "skill": "skills/deployments-backend-sdk-integration/SKILL.md",
+    "repoIndex": "sdks/README.md",
+    "generatedReadmes": [
+      "sdkwork-deployments-backend-sdk-typescript/generated/server-openapi/README.md"
+    ]
+  },
+  "regenerate": {
+    "generate": "node sdks/sdkwork-deployments-backend-sdk/bin/generate-sdk.mjs",
+    "syncDocs": "node ../sdkwork-specs/tools/sync-sdk-docs.mjs --repo .",
+    "checkDocs": "node ../sdkwork-specs/tools/check-sdk-docs-standard.mjs --repo .",
+    "verify": [
+      "pnpm sdk:generate:backend",
+      "pnpm --filter @sdkwork/deployments-backend-sdk build",
+      "node ../sdkwork-specs/tools/check-sdk-standard.mjs --workspace .",
+      "node --test tests/contract/openapi-materialization.contract.test.mjs"
+    ]
+  },
+  "constraints": [
+    "no-raw-http-for-missing-methods",
+    "no-generated-output-edits",
+    "no-local-dto-forks",
+    "no-manual-auth-headers",
+    "no-tenant-selector-parameters",
+    "no-client-generated-trace-id",
+    "no-dependency-api-regeneration",
+    "no-backend-sdk-outside-backend-admin",
+    "no-hardcoded-credentials"
+  ]
+}
