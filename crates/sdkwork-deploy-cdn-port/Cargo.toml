@@ -13,6 +13,9 @@ name = "sdkwork_deploy_cdn_port"
 path = "src/lib.rs"
 
 [dependencies]
+sdkwork-open-tencentcloud = { path = "../../../sdkwork-open-libs/crates/sdkwork-open-tencentcloud" }
+sdkwork-open-aliyun = { path = "../../../sdkwork-open-libs/crates/sdkwork-open-aliyun" }
+sdkwork-open-core = { path = "../../../sdkwork-open-libs/crates/sdkwork-open-core" }
 async-trait.workspace = true
 base64.workspace = true
 chrono.workspace = true

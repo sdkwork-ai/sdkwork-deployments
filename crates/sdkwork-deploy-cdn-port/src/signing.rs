@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 //! HMAC-SHA1 / HMAC-SHA256 primitives for provider request signing.
 //!
 //! Implemented locally over `sha2` (SHA-256) and a compact SHA-1 so the port

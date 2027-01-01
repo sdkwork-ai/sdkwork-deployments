@@ -15,6 +15,7 @@
 pub mod aliyun;
 pub mod cloudflare;
 pub mod memory;
+#[cfg(test)]
 mod signing;
 pub mod tencent;
 
