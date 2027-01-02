@@ -33,6 +33,7 @@ sdkwork-intelligence-deploy-repository-sqlx.workspace = true
 sdkwork-intelligence-deploy-service.workspace = true
 sdkwork-utils-rust.workspace = true
 sdkwork-webserver-acme-service.workspace = true
+sdkwork-open-acme = { path = "../../../sdkwork-open-libs/crates/sdkwork-open-acme" }
 # The in-process sibling ports (Drive/KB) are built on the host PgPool.
 sqlx.workspace = true
 serde_json.workspace = true

@@ -449,9 +449,9 @@ pub fn certificate_issuance_from_env(
     };
     let directory_url = std::env::var("SDKWORK_DEPLOY_ACME_DIRECTORY_URL").unwrap_or_else(|_| {
         if use_production {
-            "https://acme-v02.api.letsencrypt.org/directory".to_owned()
+            sdkwork_open_acme::caa::LETS_ENCRYPT_PRODUCTION_DIRECTORY.to_owned()
         } else {
-            "https://acme-staging-v02.api.letsencrypt.org/directory".to_owned()
+            sdkwork_open_acme::caa::LETS_ENCRYPT_STAGING_DIRECTORY.to_owned()
         }
     });
     // The authority rejects a contact whose domain has no dot, and it rejects it at

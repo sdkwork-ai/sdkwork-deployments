@@ -3042,9 +3042,11 @@ fn parse_optional_id(value: Option<&str>) -> DeployServiceResult<Option<i64>> {
 /// Returns the expected directory, or an error naming the unsupported profile.
 fn expected_directory_for_profile(profile: &str) -> DeployServiceResult<Option<&'static str>> {
     match profile {
-        "LETS_ENCRYPT_PRODUCTION" => Ok(Some("https://acme-v02.api.letsencrypt.org/directory")),
+        "LETS_ENCRYPT_PRODUCTION" => Ok(Some(
+            sdkwork_open_acme::caa::LETS_ENCRYPT_PRODUCTION_DIRECTORY,
+        )),
         "LETS_ENCRYPT_STAGING" => Ok(Some(
-            "https://acme-staging-v02.api.letsencrypt.org/directory",
+            sdkwork_open_acme::caa::LETS_ENCRYPT_STAGING_DIRECTORY,
         )),
         // Any other profile names a custom authority: an internal PKI, an enterprise CA, a
         // controlled test CA. Its directory is whatever the operator registered, so there
