@@ -16,6 +16,7 @@ path = "src/lib.rs"
 sdkwork-open-tencentcloud = { path = "../../../sdkwork-open-libs/crates/sdkwork-open-tencentcloud" }
 sdkwork-open-aliyun = { path = "../../../sdkwork-open-libs/crates/sdkwork-open-aliyun" }
 sdkwork-open-core = { path = "../../../sdkwork-open-libs/crates/sdkwork-open-core" }
+sdkwork-open-cloudflare = { path = "../../../sdkwork-open-libs/crates/sdkwork-open-cloudflare" }
 async-trait.workspace = true
 base64.workspace = true
 chrono.workspace = true

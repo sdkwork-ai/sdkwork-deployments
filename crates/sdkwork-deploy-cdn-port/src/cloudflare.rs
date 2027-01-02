@@ -17,7 +17,10 @@
 //! GraphQL API exposes (`httpRequests1mGroups` has no hostname dimension).
 
 use async_trait::async_trait;
-use serde_json::{json, Value};
+use serde_json::Value;
+use sdkwork_open_cloudflare::{
+    CLOUDFLARE_GRAPHQL_URL, cdn_usage_request, graphql_error_message, parse_cdn_usage_groups,
+};
 
 use sdkwork_deploy_contract::{
     usage::{
@@ -39,7 +42,7 @@ impl Default for CloudflareCdnPullAdapter {
     fn default() -> Self {
         Self {
             client: reqwest::Client::new(),
-            endpoint: "https://api.cloudflare.com/client/v4/graphql".to_owned(),
+            endpoint: CLOUDFLARE_GRAPHQL_URL.to_owned(),
         }
     }
 }
@@ -71,16 +74,7 @@ impl CdnUsagePullPort for CloudflareCdnPullAdapter {
                     "cloudflare cdn pull requires provider_domain_ref (zone id)",
                 )
             })?;
-        let query = build_hostname_query(zone_id, &target.hostname, window);
-        let body = json!({
-            "query": query,
-            "variables": {
-                "zoneTag": zone_id,
-                "start": window.start,
-                "end": window.end,
-                "host": target.hostname,
-            }
-        });
+        let body = cdn_usage_request(zone_id, &target.hostname, &window.start, &window.end);
         let response = self
             .client
             .post(&self.endpoint)
@@ -97,20 +91,19 @@ impl CdnUsagePullPort for CloudflareCdnPullAdapter {
             .map_err(|error| provider_error(format!("body read failed: {error}")))?;
         let parsed: Value = serde_json::from_str(&text)
             .map_err(|error| provider_error(format!("invalid JSON (status {status}): {error}")))?;
-        if let Some(errors) = parsed.get("errors").and_then(Value::as_array) {
-            let first = errors
-                .first()
-                .and_then(|error| error.get("message"))
-                .and_then(Value::as_str)
-                .unwrap_or("unknown graphql error");
-            return Err(provider_error(first.to_owned()));
+        if let Some(error) = graphql_error_message(&parsed) {
+            return Err(provider_error(error));
         }
         if !status.is_success() {
             return Err(provider_error(format!("unexpected status {status}")));
         }
-        let groups = parse_groups(&parsed);
+        let groups = parse_cdn_usage_groups(&parsed);
         let mut items = Vec::new();
-        for (timeslot, egress, requests, cache_hit) in groups {
+        for group in groups {
+            let timeslot = group.timeslot;
+            let egress = group.egress_bytes;
+            let requests = group.requests;
+            let cache_hit = group.cache_hit_bytes;
             for (dimension, unit, quantity) in [
                 (USAGE_DIMENSION_CDN_EGRESS_BYTES, "BYTE", egress),
                 (USAGE_DIMENSION_CDN_REQUESTS, "REQUEST", requests),
@@ -136,69 +129,6 @@ impl CdnUsagePullPort for CloudflareCdnPullAdapter {
     }
 }
 
-/// The per-hostname timeseries query. Variables keep host/zone/window out of
-/// the document text; the filter keys follow the documented
-/// `datetime_geq`/`datetime_lt`/`clientRequestHTTPHost` spellings.
-pub(crate) fn build_hostname_query(zone_id: &str, hostname: &str, window: &PullWindow) -> String {
-    let _ = (zone_id, hostname, window);
-    "query PullCdnUsage($zoneTag: string, $start: Time, $end: Time, $host: string) {\n\
-     viewer {\n\
-     zones(filter: { zoneTag: $zoneTag }) {\n\
-     httpRequestsAdaptiveGroups(\n\
-     filter: { datetime_geq: $start, datetime_lt: $end, clientRequestHTTPHost: $host },\n\
-     limit: 10000\n\
-     ) {\n\
-     count\n\
-     dimensions { datetime cacheStatus }\n\
-     sum { edgeResponseBytes }\n\
-     }\n\
-     }\n\
-     }\n\
-     }"
-    .to_owned()
-}
-
-/// Aggregates adaptive groups into per-timeslot (egress, requests,
-/// cache-hit bytes). Malformed rows are skipped; `cacheStatus=hit` rows sum
-/// into cache-hit bytes.
-pub(crate) fn parse_groups(root: &Value) -> Vec<(String, i64, i64, i64)> {
-    let Some(groups) = root
-        .pointer("/data/viewer/zones/0/httpRequestsAdaptiveGroups")
-        .and_then(Value::as_array)
-    else {
-        return Vec::new();
-    };
-    let mut by_time: std::collections::BTreeMap<String, (i64, i64, i64)> =
-        std::collections::BTreeMap::new();
-    for group in groups {
-        let Some(timeslot) = group
-            .pointer("/dimensions/datetime")
-            .and_then(Value::as_str)
-        else {
-            continue;
-        };
-        let egress = group
-            .pointer("/sum/edgeResponseBytes")
-            .and_then(Value::as_i64)
-            .unwrap_or(0);
-        let requests = group.get("count").and_then(Value::as_i64).unwrap_or(0);
-        let is_hit = group
-            .pointer("/dimensions/cacheStatus")
-            .and_then(Value::as_str)
-            == Some("hit");
-        let entry = by_time.entry(timeslot.to_owned()).or_insert((0, 0, 0));
-        entry.0 += egress.max(0);
-        entry.1 += requests.max(0);
-        if is_hit {
-            entry.2 += egress.max(0);
-        }
-    }
-    by_time
-        .into_iter()
-        .map(|(timeslot, (egress, requests, cache_hit))| (timeslot, egress, requests, cache_hit))
-        .collect()
-}
-
 fn provider_error(detail: String) -> DeployServiceError {
     DeployServiceError::Internal(format!("cloudflare cdn graphql failed: {detail}"))
 }
@@ -208,13 +138,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn query_names_hostname_filter_and_cache_dimension() {
+    fn request_names_hostname_filter_and_cache_dimension() {
         let window = PullWindow::new("2026-11-26T00:00:00Z", "2026-11-26T01:00:00Z");
-        let query = build_hostname_query("zone123", "cdn.example.com", &window);
+        let body = cdn_usage_request("zone123", "cdn.example.com", &window.start, &window.end);
+        let query = body["query"].as_str().expect("query");
         assert!(query.contains("httpRequestsAdaptiveGroups"), "{query}");
         assert!(query.contains("clientRequestHTTPHost: $host"), "{query}");
         assert!(query.contains("edgeResponseBytes"), "{query}");
         assert!(query.contains("cacheStatus"), "{query}");
+        assert_eq!(body["variables"]["zoneTag"], serde_json::json!("zone123"));
     }
 
     #[test]
@@ -226,11 +158,20 @@ mod tests {
                 {"count": 2, "dimensions": {"datetime": "2026-11-26T01:00:00Z", "cacheStatus": "miss"}, "sum": {"edgeResponseBytes": 250}}
             ]}]}}
         });
+        let groups = parse_cdn_usage_groups(&root);
         assert_eq!(
-            parse_groups(&root),
+            groups
+                .iter()
+                .map(|group| (
+                    group.timeslot.as_str(),
+                    group.egress_bytes,
+                    group.requests,
+                    group.cache_hit_bytes
+                ))
+                .collect::<Vec<_>>(),
             [
-                ("2026-11-26T00:00:00Z".to_owned(), 1500, 15, 1000),
-                ("2026-11-26T01:00:00Z".to_owned(), 250, 2, 0)
+                ("2026-11-26T00:00:00Z", 1500, 15, 1000),
+                ("2026-11-26T01:00:00Z", 250, 2, 0)
             ]
         );
     }

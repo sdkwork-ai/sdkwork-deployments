@@ -4256,6 +4256,7 @@ dependencies = [
  "sdkwork-deploy-cloud-account-port",
  "sdkwork-deploy-contract",
  "sdkwork-open-aliyun",
+ "sdkwork-open-cloudflare",
  "sdkwork-open-core",
  "sdkwork-open-tencentcloud",
  "serde",
@@ -5271,6 +5272,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "sdkwork-open-cloudflare"
+version = "0.4.0"
+dependencies = [
+ "percent-encoding",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "sdkwork-open-core"
 version = "0.4.0"
 dependencies = [
@@ -5708,6 +5718,8 @@ dependencies = [
  "rustls",
  "rustls-pki-types",
  "sdkwork-deploy-core",
+ "sdkwork-open-aliyun",
+ "sdkwork-open-cloudflare",
  "sdkwork-utils-rust",
  "serde",
  "serde_json",
