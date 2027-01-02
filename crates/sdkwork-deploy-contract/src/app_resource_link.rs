@@ -28,7 +28,7 @@
 //! # One vocabulary, from the CHECK constraint up
 //!
 //! [`AppResourceKind`] serializes to exactly the values the column CHECK accepts
-//! (`official_account`, `mini_program`), so a value never has
+//! (`official_account`, `mini_program`, `sdkwork_im`), so a value never has
 //! to be translated between the DTO, the SQL parameter and the SDK. The console's
 //! legacy document spells its account kinds differently (`official-account`); the
 //! translation lives in the backfill, once, instead of at every call site.
@@ -56,15 +56,20 @@ pub enum AppResourceKind {
     OfficialAccount,
     /// A WeChat (or compatible) mini program.
     MiniProgram,
+    /// One SDKWork IM Cloud application association (`resource_ref` is the
+    /// IM Cloud `application_id`; `metadata` may carry `appKey`,
+    /// `imEnvironment` and `baseUrl` for direct client connection).
+    SdkworkIm,
 }
 
 impl AppResourceKind {
-    pub const ALL: [Self; 2] = [Self::OfficialAccount, Self::MiniProgram];
+    pub const ALL: [Self; 3] = [Self::OfficialAccount, Self::MiniProgram, Self::SdkworkIm];
 
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::OfficialAccount => "official_account",
             Self::MiniProgram => "mini_program",
+            Self::SdkworkIm => "sdkwork_im",
         }
     }
 
@@ -131,8 +136,8 @@ pub struct AppResourceLinkResponse {
     /// Which kind of account is bound.
     #[serde(rename = "resourceKind")]
     pub resource_kind: AppResourceKind,
-    /// The provider-side identifier: the WeChat AppID for a channel account, the
-    /// merchant account number for a payment account.
+    /// The provider-side identifier: the WeChat AppID for a channel account,
+    /// the IM Cloud `application_id` for `sdkwork_im`.
     #[serde(rename = "resourceRef")]
     pub resource_ref: String,
     /// The provider the account belongs to (`wechat`, `alipay`, `stripe`, …).
@@ -465,12 +470,49 @@ mod normalize_tests {
     fn kind_values_are_the_column_values() {
         assert_eq!(
             AppResourceKind::all_values(),
-            vec!["official_account", "mini_program"]
+            vec!["official_account", "mini_program", "sdkwork_im"]
         );
         for kind in AppResourceKind::ALL {
             assert_eq!(AppResourceKind::parse(kind.as_str()), Some(kind));
+            assert!(kind.is_single_instance());
         }
         assert_eq!(AppResourceKind::parse("official-account"), None);
+    }
+
+    #[test]
+    fn an_im_cloud_application_binds_as_a_single_instance_per_environment() {
+        let normalized = request(
+            AppResourceKind::SdkworkIm,
+            "im-app-123",
+            Some("sdkwork-im"),
+            false,
+        )
+        .normalize()
+        .expect("an IM Cloud application binding normalizes");
+        assert_eq!(normalized.resource_kind, AppResourceKind::SdkworkIm);
+        assert_eq!(normalized.resource_ref, "im-app-123");
+        assert_eq!(normalized.natural_key(), "production|sdkwork_im");
+
+        let replacement = request(
+            AppResourceKind::SdkworkIm,
+            "im-app-456",
+            Some("sdkwork-im"),
+            false,
+        )
+        .normalize()
+        .expect("replacing the IM Cloud application normalizes");
+        assert_eq!(normalized.natural_key(), replacement.natural_key());
+
+        let mut with_login_policy = request(
+            AppResourceKind::SdkworkIm,
+            "im-app-123",
+            Some("sdkwork-im"),
+            false,
+        );
+        with_login_policy.metadata = json!({
+            "loginAuthorization": { "enabled": true }
+        });
+        assert!(with_login_policy.normalize().is_err());
     }
 
     #[test]

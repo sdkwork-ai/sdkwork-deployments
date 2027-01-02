@@ -11217,6 +11217,7 @@ components:
       enum:
       - official_account
       - mini_program
+      - sdkwork_im
     AppResourceLinkStatus:
       type: string
       enum:

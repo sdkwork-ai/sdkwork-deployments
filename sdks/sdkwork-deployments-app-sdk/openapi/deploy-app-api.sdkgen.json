@@ -18553,7 +18553,8 @@
         "description": "Which kind of account a binding records. Spelled exactly like `chk_deploy_application_resource_link_kind`, so the value needs no translation between this contract, the SQL parameter and the SDK.",
         "enum": [
           "official_account",
-          "mini_program"
+          "mini_program",
+          "sdkwork_im"
         ]
       },
       "AppResourceLinkStatus": {
@@ -21656,7 +21657,7 @@
       },
       "AppKind": {
         "type": "string",
-        "description": "The endpoint kind an application is registered as. One application is one endpoint: H5, PC, mini-program, Flutter, iOS, Android, HarmonyOS, desktop, and API are separate applications, not variants of one application. `STATIC_WEB` and `SPA_WEB` are the legacy rendering-model kinds; `H5_WEB` and `PC_WEB` are the endpoint-accurate web kinds.",
+        "description": "The endpoint kind an application is registered as. One application is one endpoint: H5, PC, mini-program, Flutter, iOS, Android, HarmonyOS, PAD tablet, desktop, Docker container service, and API are separate applications, not variants of one application. `STATIC_WEB` and `SPA_WEB` are the legacy rendering-model kinds; `H5_WEB` and `PC_WEB` are the endpoint-accurate web kinds.",
         "enum": [
           "STATIC_WEB",
           "SPA_WEB",

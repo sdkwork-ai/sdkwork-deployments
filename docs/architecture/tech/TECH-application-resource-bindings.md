@@ -31,6 +31,7 @@ authority for account selection; it is the build/release identity.
 | --- | --- | --- | --- |
 | Which official account an app environment represents | `deploy_application_resource_link` (`resource_kind = 'official_account'`) | app-api, runtime resolution, console | platform target, legacy document |
 | Which mini program an app environment represents | `deploy_application_resource_link` (`resource_kind = 'mini_program'`) | app-api, runtime resolution, console | platform target, legacy document |
+| Which SDKWork IM Cloud application an app environment connects to | `deploy_application_resource_link` (`resource_kind = 'sdkwork_im'`) | app-api, runtime resolution, console | platform target, legacy document |
 | Which payment accounts an app environment can settle through, and which one is the default per provider | `deploy_application_resource_link` (`resource_kind = 'payment_account'`) | app-api, payment routing, console | platform target, legacy document |
 | Which platform targets an app delivers to, and the platform-side identifier of each delivery unit | `deploy_app_platform_target` (`platform`, `target_key`, `app_id_value`, …) | build/package/release/channel APIs, build runner | resource link |
 | The cross-system anchor (`linkedApplications`) and the pre-migration binding document | `deploy_app.metadata.integrations` | console (anchor), migration/reconciliation (bindings) | account-binding writers |
@@ -90,8 +91,8 @@ Therefore:
 | `id` | The binding's public identifier (uuid string); the API's `id`. |
 | `tenant_id`, `organization_id`, `app_id` | Ownership and the application the binding hangs off. |
 | `env_key` | `development \| test \| staging \| demo \| production` — enforced by `chk_deploy_application_resource_link_environment`, identical to every other environment-scoped deploy table. |
-| `resource_kind` | `official_account \| mini_program \| payment_account`. |
-| `resource_ref` | The provider-side identity: WeChat AppID for a channel account, merchant account number for a payment account. Non-blank, ≤ 128 characters. |
+| `resource_kind` | `official_account \| mini_program \| sdkwork_im`. |
+| `resource_ref` | The provider-side identity: WeChat AppID for a channel account, IM Cloud `application_id` for `sdkwork_im`. Non-blank, ≤ 128 characters. |
 | `provider_code` | `wechat`, `alipay`, `stripe`, … Required for `payment_account` (the default is unique per provider), optional for a channel account. |
 | `is_default` | Payment only, at most one per `(app, env_key, provider_code)`. Always `FALSE` for the single-instance kinds. |
 | `binding_status` | `ACTIVE \| DISABLED`. A disabled binding keeps its row and its audit trail. |
@@ -100,7 +101,7 @@ Therefore:
 Uniqueness:
 
 - `uk_deploy_application_resource_link_ref` — one row per `(app, env_key, kind, resource_ref)`.
-- `uk_deploy_application_resource_link_single` — one `official_account`/`mini_program` per environment.
+- `uk_deploy_application_resource_link_single` — one `official_account`/`mini_program`/`sdkwork_im` per environment.
 - `uk_deploy_application_resource_link_default` — one default payment account per
   `(app, env_key, COALESCE(provider_code, ''))`. The `COALESCE` closes the NULL hole in the baseline
   definition: PostgreSQL treats NULLs as distinct in a unique index, so `(app, env, NULL)` could appear
