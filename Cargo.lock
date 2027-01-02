@@ -900,15 +900,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "block-padding"
-version = "0.4.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "710f1dd022ef4e93f8a438b4ba958de7f64308434fa6a87104481645cc30068b"
-dependencies = [
- "hybrid-array",
-]
-
-[[package]]
 name = "blowfish"
 version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -994,15 +985,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "26b52a9543ae338f279b96b0b9fed9c8093744685043739079ce85cd58f289a6"
 dependencies = [
  "cipher 0.4.4",
-]
-
-[[package]]
-name = "cbc"
-version = "0.2.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ce2dc9ee5f88d11e0beb842c88b33c8a5cf0d1329c4b19494af42b07dbfe8896"
-dependencies = [
- "cipher 0.5.2",
 ]
 
 [[package]]
@@ -2406,7 +2388,7 @@ version = "0.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "879f10e63c20629ecabbb64a8010319738c66a5cd0c29b02d63d272b03751d01"
 dependencies = [
- "block-padding 0.3.3",
+ "block-padding",
  "generic-array",
 ]
 
@@ -2416,7 +2398,6 @@ version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4250ce6452e92010fdf7268ccc5d14faa80bb12fc741938534c58f16804e03c7"
 dependencies = [
- "block-padding 0.4.2",
  "hybrid-array",
 ]
 
@@ -4807,7 +4788,7 @@ dependencies = [
  "async-trait",
  "axum",
  "base64 0.22.1",
- "cbc 0.1.2",
+ "cbc",
  "chrono",
  "hmac 0.12.1",
  "password-hash",
@@ -4907,6 +4888,7 @@ dependencies = [
  "sdkwork-deploy-identity-provisioning-port",
  "sdkwork-deploy-runtime-compiler",
  "sdkwork-deploy-web-port",
+ "sdkwork-open-github",
  "sdkwork-utils-rust",
  "sdkwork-webserver-acme-service",
  "serde_json",
@@ -4952,12 +4934,10 @@ dependencies = [
 name = "sdkwork-intelligence-knowledgebase-service"
 version = "0.1.0"
 dependencies = [
- "aes 0.9.3",
  "aes-gcm 0.11.1",
  "ammonia",
  "async-trait",
  "base64 0.23.1",
- "cbc 0.2.1",
  "cloudrouter-open-sdk",
  "futures",
  "getrandom 0.4.3",
@@ -4976,10 +4956,11 @@ dependencies = [
  "sdkwork-open-github",
  "sdkwork-utils-rust",
  "sdkwork-web-core",
+ "sdkwork-wechat-official-account",
+ "sdkwork-wechat-protocol",
  "serde",
  "serde_json",
  "serde_yaml",
- "sha1 0.11.0",
  "sha2 0.11.0",
  "thiserror 2.0.18",
  "time",
@@ -5155,7 +5136,11 @@ dependencies = [
 name = "sdkwork-open-acme"
 version = "0.4.0"
 dependencies = [
+ "base64 0.22.1",
+ "instant-acme",
+ "thiserror 2.0.18",
  "url",
+ "x509-parser 0.17.0",
 ]
 
 [[package]]
@@ -5762,7 +5747,6 @@ dependencies = [
  "hyper",
  "hyper-rustls",
  "hyper-util",
- "instant-acme",
  "percent-encoding",
  "rand 0.10.2",
  "rcgen",
@@ -5986,7 +5970,7 @@ dependencies = [
  "aes 0.8.4",
  "async-trait",
  "base64 0.22.1",
- "cbc 0.1.2",
+ "cbc",
  "hex",
  "rand 0.8.6",
  "sdkwork-open-core",
