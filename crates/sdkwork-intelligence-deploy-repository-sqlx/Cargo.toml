@@ -23,6 +23,7 @@ sdkwork-deploy-runtime-compiler.workspace = true
 sdkwork-deploy-web-port.workspace = true
 sdkwork-database-id.workspace = true
 sdkwork-intelligence-deploy-service.workspace = true
+sdkwork-open-acme = { path = "../../../sdkwork-open-libs/crates/sdkwork-open-acme" }
 sdkwork-utils-rust.workspace = true
 tracing.workspace = true
 
@@ -34,7 +35,6 @@ sdkwork-database-drift.workspace = true
 sdkwork-database-lifecycle.workspace = true
 sdkwork-database-spi.workspace = true
 sdkwork-database-sqlx.workspace = true
-sdkwork-open-acme = { path = "../../../sdkwork-open-libs/crates/sdkwork-open-acme" }
 sdkwork-deploy-certificate-material.workspace = true
 sdkwork-deploy-cdn-port.workspace = true
 sdkwork-deploy-cloud-account-port.workspace = true
