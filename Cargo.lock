@@ -3599,7 +3599,7 @@ dependencies = [
  "pem",
  "rustls-pki-types",
  "time",
- "x509-parser",
+ "x509-parser 0.18.1",
  "yasna",
 ]
 
@@ -4311,7 +4311,7 @@ dependencies = [
  "rcgen",
  "sha2 0.10.9",
  "thiserror 2.0.18",
- "x509-parser",
+ "x509-parser 0.18.1",
  "zeroize",
 ]
 
@@ -4690,11 +4690,7 @@ dependencies = [
 name = "sdkwork-drive-storage-contract"
 version = "0.1.0"
 dependencies = [
- "anyhow",
- "async-trait",
- "sdkwork-drive-config",
- "serde",
- "tokio",
+ "sdkwork-open-storage-contract",
 ]
 
 [[package]]
@@ -4713,20 +4709,7 @@ dependencies = [
 name = "sdkwork-drive-storage-s3"
 version = "0.1.0"
 dependencies = [
- "async-trait",
- "aws-config",
- "aws-credential-types",
- "aws-sdk-s3",
- "aws-smithy-http-client",
- "aws-smithy-runtime-api",
- "aws-smithy-types",
- "aws-smithy-xml 0.62.1",
- "aws-types",
- "futures-util",
- "md-5 0.11.0",
- "sdkwork-drive-storage-contract",
- "sdkwork-open-storage",
- "tokio",
+ "sdkwork-open-storage-s3",
 ]
 
 [[package]]
@@ -4766,6 +4749,7 @@ dependencies = [
  "rand_core 0.6.4",
  "rsa",
  "sdkwork-database-id",
+ "sdkwork-database-lifecycle",
  "sdkwork-iam-context-service",
  "sdkwork-iam-module-registry",
  "sdkwork-utils-rust",
@@ -4988,6 +4972,8 @@ dependencies = [
  "sdkwork-knowledgebase-agent-provider",
  "sdkwork-knowledgebase-contract",
  "sdkwork-knowledgebase-observability",
+ "sdkwork-open-core",
+ "sdkwork-open-github",
  "sdkwork-utils-rust",
  "sdkwork-web-core",
  "serde",
@@ -5140,10 +5126,12 @@ dependencies = [
  "sdkwork-open-core",
  "sdkwork-open-github",
  "sdkwork-open-google",
+ "sdkwork-open-huawei",
  "sdkwork-open-livekit",
  "sdkwork-open-mailgun",
  "sdkwork-open-messaging",
  "sdkwork-open-meta",
+ "sdkwork-open-model",
  "sdkwork-open-payment",
  "sdkwork-open-paypal",
  "sdkwork-open-postmark",
@@ -5307,9 +5295,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "sdkwork-open-dnspod"
+version = "0.4.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "sdkwork-open-github"
 version = "0.4.0"
 dependencies = [
+ "percent-encoding",
  "sdkwork-open-core",
  "serde",
  "serde_json",
@@ -5329,6 +5326,15 @@ dependencies = [
  "sha2 0.10.9",
  "tokio",
  "url",
+]
+
+[[package]]
+name = "sdkwork-open-huawei"
+version = "0.4.0"
+dependencies = [
+ "percent-encoding",
+ "sdkwork-open-core",
+ "serde_json",
 ]
 
 [[package]]
@@ -5378,6 +5384,10 @@ dependencies = [
  "sha2 0.10.9",
  "url",
 ]
+
+[[package]]
+name = "sdkwork-open-model"
+version = "0.4.0"
 
 [[package]]
 name = "sdkwork-open-payment"
@@ -5463,6 +5473,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "sdkwork-open-storage-contract"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "serde",
+ "tokio",
+]
+
+[[package]]
+name = "sdkwork-open-storage-s3"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "aws-config",
+ "aws-credential-types",
+ "aws-sdk-s3",
+ "aws-smithy-http-client",
+ "aws-smithy-runtime-api",
+ "aws-smithy-types",
+ "aws-smithy-xml 0.62.1",
+ "aws-types",
+ "futures-util",
+ "md-5 0.11.0",
+ "sdkwork-open-storage",
+ "sdkwork-open-storage-contract",
+ "tokio",
+]
+
+[[package]]
 name = "sdkwork-open-stripe"
 version = "0.4.0"
 dependencies = [
@@ -5502,12 +5541,15 @@ version = "0.4.0"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
+ "chrono",
  "hex",
  "hmac 0.12.1",
  "sdkwork-open-core",
  "sdkwork-open-rtc",
+ "serde",
  "serde_json",
  "sha2 0.10.9",
+ "url",
 ]
 
 [[package]]
@@ -5741,7 +5783,7 @@ dependencies = [
  "tokio",
  "tracing",
  "url",
- "x509-parser",
+ "x509-parser 0.18.1",
 ]
 
 [[package]]
@@ -5934,6 +5976,7 @@ dependencies = [
  "sha2 0.10.9",
  "thiserror 2.0.18",
  "url",
+ "x509-parser 0.17.0",
 ]
 
 [[package]]
@@ -7681,6 +7724,23 @@ name = "writeable"
 version = "0.6.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1ffae5123b2d3fc086436f8834ae3ab053a283cfac8fe0a0b8eaae044768a4c4"
+
+[[package]]
+name = "x509-parser"
+version = "0.17.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4569f339c0c402346d4a75a9e39cf8dad310e287eef1ff56d4c68e5067f53460"
+dependencies = [
+ "asn1-rs",
+ "data-encoding",
+ "der-parser",
+ "lazy_static",
+ "nom 7.1.3",
+ "oid-registry",
+ "rusticata-macros",
+ "thiserror 2.0.18",
+ "time",
+]
 
 [[package]]
 name = "x509-parser"

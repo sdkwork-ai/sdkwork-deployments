@@ -2,7 +2,12 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
+
+import type {
+  CreateDomainDnsRecordRequest,
+  UpdateDomainDnsRecordRequest,
+} from "@sdkwork/deployments-app-sdk";
 
 // 解析线路 (recordLine) is the Aliyun-shaped "resolution line" field: the
 // strip must carry it through form state, the create body, and the update
@@ -65,14 +70,28 @@ describe("dns record line field on the console strip", () => {
   });
 
   it("mirrors the generated wire contract", () => {
-    const updateType = read(
-      "../../sdks/sdkwork-deployments-app-sdk/sdkwork-deployments-app-sdk-typescript/generated/server-openapi/src/types/update-domain-dns-record-request.ts",
-    );
-    expect(updateType).toMatch(/recordLine\?: string/);
-    const createType = read(
-      "../../sdks/sdkwork-deployments-app-sdk/sdkwork-deployments-app-sdk-typescript/generated/server-openapi/src/types/create-domain-dns-record-request.ts",
-    );
-    expect(createType).toMatch(/recordLine\?: string/);
+    // The composed SDK re-exports the generated request DTOs. Pin recordLine on
+    // that public surface: optionality is proved by omitting it from a valid
+    // request, and the type assertion pins it to string | undefined.
+    expectTypeOf<UpdateDomainDnsRecordRequest["recordLine"]>().toEqualTypeOf<
+      string | undefined
+    >();
+    expectTypeOf<CreateDomainDnsRecordRequest["recordLine"]>().toEqualTypeOf<
+      string | undefined
+    >();
+
+    const updateWithoutLine: UpdateDomainDnsRecordRequest = {
+      recordType: "A",
+      host: "@",
+      recordValue: "203.0.113.10",
+    };
+    const createWithoutLine: CreateDomainDnsRecordRequest = {
+      recordType: "A",
+      host: "@",
+      recordValue: "203.0.113.10",
+    };
+    expect(updateWithoutLine.recordLine).toBeUndefined();
+    expect(createWithoutLine.recordLine).toBeUndefined();
   });
 });
 
