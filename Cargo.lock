@@ -4231,7 +4231,6 @@ name = "sdkwork-deploy-cdn-port"
 version = "0.1.0"
 dependencies = [
  "async-trait",
- "base64 0.22.1",
  "chrono",
  "reqwest",
  "sdkwork-deploy-cloud-account-port",
@@ -4242,7 +4241,6 @@ dependencies = [
  "sdkwork-open-tencentcloud",
  "serde",
  "serde_json",
- "sha2 0.10.9",
  "tokio",
 ]
 
