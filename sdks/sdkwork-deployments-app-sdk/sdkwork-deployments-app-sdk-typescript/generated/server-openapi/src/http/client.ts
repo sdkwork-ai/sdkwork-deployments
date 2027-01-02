@@ -477,8 +477,11 @@ export class HttpClient extends BaseHttpClient {
       }),
       // Per-request retry overrides (e.g. disabling 5xx retries for
       // idempotent-terminal operations like turn execution) flow through
-      // options.retry; the default keeps maxRetries: 3.
-      { maxRetries: 3, ...options.retry }
+      // options.retry. The transport defaults are method-aware: POST/PATCH
+      // are not retried after a 5xx or network failure unless explicitly
+      // opted in, so a failed command is never replayed behind the caller.
+      { ...options.retry },
+      method
     );
     if (binaryResponse) {
       return new Blob([payload as unknown as BlobPart]) as T;

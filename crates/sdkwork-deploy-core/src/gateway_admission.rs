@@ -12,5 +12,9 @@ pub struct GatewayAdmission {
 
 #[async_trait::async_trait]
 pub trait GatewayAdmissionSource: Send + Sync {
-    async fn admission_snapshot(&self, tenant: &str, app: &str) -> Result<Option<GatewayAdmission>, String>;
+    async fn admission_snapshot(
+        &self,
+        tenant: &str,
+        app: &str,
+    ) -> Result<Option<GatewayAdmission>, String>;
 }

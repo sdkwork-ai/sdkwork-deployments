@@ -73,7 +73,9 @@ pub(crate) async fn publish_app_cache_refresh(
     .fetch_all(executor)
     .await?;
     if notified.len() != 1 {
-        return Err(sqlx::Error::Protocol("deploy app refresh notification was not delivered".to_owned()));
+        return Err(sqlx::Error::Protocol(
+            "deploy app refresh notification was not delivered".to_owned(),
+        ));
     }
     Ok(())
 }

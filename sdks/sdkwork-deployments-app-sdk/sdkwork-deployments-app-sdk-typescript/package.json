@@ -1,6 +1,6 @@
 {
   "name": "@sdkwork/deployments-app-sdk",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "description": "SDKWork Deploy App API composed consumer facade.",
   "type": "module",
   "private": false,

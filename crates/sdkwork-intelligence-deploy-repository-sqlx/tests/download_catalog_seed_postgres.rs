@@ -14,12 +14,10 @@ use sqlx::{AssertSqlSafe, PgPool};
 
 const CORE: &str =
     include_str!("../../../database/seeds/oems/birdcoder/010_birdcoder_catalog_core.sql");
-const TEST_PROFILE: &str = include_str!(
-    "../../../database/seeds/oems/birdcoder/011_birdcoder_catalog_test.sql"
-);
-const PRODUCTION_PROFILE: &str = include_str!(
-    "../../../database/seeds/oems/birdcoder/014_birdcoder_catalog_production.sql"
-);
+const TEST_PROFILE: &str =
+    include_str!("../../../database/seeds/oems/birdcoder/011_birdcoder_catalog_test.sql");
+const PRODUCTION_PROFILE: &str =
+    include_str!("../../../database/seeds/oems/birdcoder/014_birdcoder_catalog_production.sql");
 
 async fn apply_seed(pool: &PgPool, script: &str) {
     sqlx::raw_sql(AssertSqlSafe(script.to_owned()))

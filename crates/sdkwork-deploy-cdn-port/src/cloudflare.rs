@@ -17,10 +17,10 @@
 //! GraphQL API exposes (`httpRequests1mGroups` has no hostname dimension).
 
 use async_trait::async_trait;
-use serde_json::Value;
 use sdkwork_open_cloudflare::{
-    CLOUDFLARE_GRAPHQL_URL, cdn_usage_request, graphql_error_message, parse_cdn_usage_groups,
+    cdn_usage_request, graphql_error_message, parse_cdn_usage_groups, CLOUDFLARE_GRAPHQL_URL,
 };
+use serde_json::Value;
 
 use sdkwork_deploy_contract::{
     usage::{

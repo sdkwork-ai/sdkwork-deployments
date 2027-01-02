@@ -121,15 +121,23 @@ const GENERATED_SLUG_PREFIX: &str = "app";
 /// A caller-supplied slug is always authoritative and never rewritten.
 fn resolve_app_slug(requested: Option<&str>, name: &str, app_uuid: &str) -> String {
     let explicit = requested.map(str::trim).filter(|slug| !slug.is_empty());
-    let candidate =
-        explicit.map(str::to_owned).unwrap_or_else(|| sdkwork_utils_rust::slugify(name));
+    let candidate = explicit
+        .map(str::to_owned)
+        .unwrap_or_else(|| sdkwork_utils_rust::slugify(name));
     if !candidate.is_empty() {
         return candidate;
     }
     // Deterministic per app, so a retried `apps.create` derives the same slug
     // instead of losing its own row to a fresh random suffix.
-    let uuid_tail: String = app_uuid.chars().filter(char::is_ascii_alphanumeric).take(8).collect();
-    format!("{GENERATED_SLUG_PREFIX}-{uuid_tail}").chars().take(MAX_SLUG_LEN).collect()
+    let uuid_tail: String = app_uuid
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .take(8)
+        .collect();
+    format!("{GENERATED_SLUG_PREFIX}-{uuid_tail}")
+        .chars()
+        .take(MAX_SLUG_LEN)
+        .collect()
 }
 
 fn map_app_row(row: &PgRow) -> Result<AppResponse, DeployServiceError> {
@@ -195,7 +203,10 @@ fn map_app_row(row: &PgRow) -> Result<AppResponse, DeployServiceError> {
         slug,
         app_kind: row.try_get("app_kind").unwrap_or_default(),
         app_status: row.try_get("app_status").unwrap_or_default(),
-        app_surface: row.try_get::<Option<String>, _>("app_surface").ok().flatten(),
+        app_surface: row
+            .try_get::<Option<String>, _>("app_surface")
+            .ok()
+            .flatten(),
         uninstall_status: row
             .try_get("uninstall_status")
             .unwrap_or_else(|_| "not_started".to_owned()),
@@ -214,14 +225,19 @@ fn map_app_row(row: &PgRow) -> Result<AppResponse, DeployServiceError> {
         ownership_scope: owner_type,
         owner_user_id: optional_int64_string(row, "user_id"),
         owner_id,
-        tenant_id: row.try_get::<i64, _>("tenant_id").unwrap_or_default().to_string(),
+        tenant_id: row
+            .try_get::<i64, _>("tenant_id")
+            .unwrap_or_default()
+            .to_string(),
         organization_id: organization_id.to_string(),
         created_by: optional_int64_string(row, "created_by"),
         updated_by: optional_int64_string(row, "updated_by"),
         activated_at: optional_datetime(row, "activated_at")?,
         paused_at: optional_datetime(row, "paused_at")?,
         archived_at: optional_datetime(row, "archived_at")?,
-        nginx_config_overridden: row.try_get::<bool, _>("nginx_config_overridden").unwrap_or(false),
+        nginx_config_overridden: row
+            .try_get::<bool, _>("nginx_config_overridden")
+            .unwrap_or(false),
         created_at,
         updated_at,
         version: row.try_get::<i64, _>("version").unwrap_or(1).to_string(),
@@ -241,8 +257,11 @@ impl DeployRepository {
         let app_uuid = new_uuid();
         let slug = resolve_app_slug(request.slug.as_deref(), &request.name, &app_uuid);
         let app_kind = request.app_kind.as_str();
-        let default_environment =
-            request.default_environment.as_deref().unwrap_or("production").to_owned();
+        let default_environment = request
+            .default_environment
+            .as_deref()
+            .unwrap_or("production")
+            .to_owned();
 
         // Resolve the ownership level and its pointers as one decision: the DDL's
         // `chk_deploy_app_ownership_alignment` accepts them only as one of the
@@ -306,7 +325,10 @@ impl DeployRepository {
 
         // `metadata` is `JSONB NOT NULL DEFAULT '{}'` — same NULL-override trap
         // as `type` above, so an absent payload must fall back to `{}`.
-        let metadata = request.metadata.clone().unwrap_or_else(|| serde_json::json!({}));
+        let metadata = request
+            .metadata
+            .clone()
+            .unwrap_or_else(|| serde_json::json!({}));
         // `runtimeConfig` is the application's public runtime document
         // (application name/icon, filing information and other per-app runtime
         // settings). It is validated as a bounded JSON object here, at the
@@ -488,11 +510,16 @@ impl DeployRepository {
         // Absent maps to the empty string, which the predicate reads as "every
         // level reachable inside the verified organization scope". That keeps
         // the facet optional without widening the scope.
-        let ownership_scope =
-            query.resolved_ownership_scope()?.map(AppOwnerType::as_str).unwrap_or("");
+        let ownership_scope = query
+            .resolved_ownership_scope()?
+            .map(AppOwnerType::as_str)
+            .unwrap_or("");
         let organization_filter = query.organization_filter()?;
-        let app_kinds: Vec<String> =
-            query.app_kind_values().into_iter().map(str::to_owned).collect();
+        let app_kinds: Vec<String> = query
+            .app_kind_values()
+            .into_iter()
+            .map(str::to_owned)
+            .collect();
         let keyword = query
             .keyword
             .as_deref()
@@ -543,8 +570,16 @@ impl DeployRepository {
         .await
         .map_err(|error| store_error("list deploy_app", error))?;
 
-        let items = rows.iter().map(map_app_row).collect::<Result<Vec<_>, _>>()?;
-        Ok(AppPage { items, total, page, page_size })
+        let items = rows
+            .iter()
+            .map(map_app_row)
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(AppPage {
+            items,
+            total,
+            page,
+            page_size,
+        })
     }
 
     /// The operator ledger: the same facets as [`Self::list_apps_repo`], with
@@ -564,11 +599,16 @@ impl DeployRepository {
         query: &ListAppsQuery,
     ) -> DeployServiceResult<AppPage> {
         let (page, page_size, offset) = pagination(query.page, query.page_size);
-        let ownership_scope =
-            query.resolved_ownership_scope()?.map(AppOwnerType::as_str).unwrap_or("");
+        let ownership_scope = query
+            .resolved_ownership_scope()?
+            .map(AppOwnerType::as_str)
+            .unwrap_or("");
         let organization_filter = query.organization_filter()?;
-        let app_kinds: Vec<String> =
-            query.app_kind_values().into_iter().map(str::to_owned).collect();
+        let app_kinds: Vec<String> = query
+            .app_kind_values()
+            .into_iter()
+            .map(str::to_owned)
+            .collect();
         let keyword = query
             .keyword
             .as_deref()
@@ -616,8 +656,16 @@ impl DeployRepository {
         .await
         .map_err(|error| store_error("list deploy_app", error))?;
 
-        let items = rows.iter().map(map_app_row).collect::<Result<Vec<_>, _>>()?;
-        Ok(AppPage { items, total, page, page_size })
+        let items = rows
+            .iter()
+            .map(map_app_row)
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(AppPage {
+            items,
+            total,
+            page,
+            page_size,
+        })
     }
 
     /// The facet clause shared by the tenant and operator ledgers.
@@ -715,13 +763,15 @@ impl DeployRepository {
         app_id: &str,
     ) -> DeployServiceResult<Option<sdkwork_deploy_core::GatewayAdmission>> {
         let row = self.gateway_admission_snapshot(tenant_id, app_id).await?;
-        Ok(row.map(|(status, uuid, version)| sdkwork_deploy_core::GatewayAdmission {
-            tenant_id: tenant_id.to_owned(),
-            app_id: app_id.to_owned(),
-            status,
-            uuid,
-            version,
-        }))
+        Ok(row.map(
+            |(status, uuid, version)| sdkwork_deploy_core::GatewayAdmission {
+                tenant_id: tenant_id.to_owned(),
+                app_id: app_id.to_owned(),
+                status,
+                uuid,
+                version,
+            },
+        ))
     }
 
     // -- IAM identity provisioning (migration 0008) ---------------------------
@@ -811,7 +861,10 @@ impl DeployRepository {
         Ok(AppIdentityProvisioningTarget {
             deploy_application_id: internal_id.to_string(),
             instance_key: app_uuid,
-            tenant_id: row.try_get::<i64, _>("tenant_id").unwrap_or_default().to_string(),
+            tenant_id: row
+                .try_get::<i64, _>("tenant_id")
+                .unwrap_or_default()
+                .to_string(),
             organization_id: organization_id.to_string(),
             display_name: row.try_get("name").unwrap_or_default(),
             environment: row.try_get("default_environment").unwrap_or_default(),
@@ -889,7 +942,10 @@ impl DeployRepository {
                     DeployServiceError::conflict(reason.message(&current_status, requested))
                 })?;
         }
-        let app_status = request.app_status.map(|status| status.as_str()).unwrap_or_default();
+        let app_status = request
+            .app_status
+            .map(|status| status.as_str())
+            .unwrap_or_default();
         // Default-domain overrides. `Some(inner)` means the field was on the
         // wire: `Some(None)` is the declared `null` and clears the override,
         // while `None` (absent) leaves the column untouched — hence the two
@@ -1236,9 +1292,14 @@ impl DeployRepository {
         let app_internal_id = resolve_app_internal_id(&self.pool, tenant_id, app_id).await?;
         let target_id = next_id(self.id_generator())?;
         let target_uuid = new_uuid();
-        let tech_stack = request.tech_stack.map(|stack| stack.as_str()).unwrap_or("OTHER");
-        let allowed_channels =
-            request.allowed_channels.clone().unwrap_or_else(|| vec!["stable".to_owned()]);
+        let tech_stack = request
+            .tech_stack
+            .map(|stack| stack.as_str())
+            .unwrap_or("OTHER");
+        let allowed_channels = request
+            .allowed_channels
+            .clone()
+            .unwrap_or_else(|| vec!["stable".to_owned()]);
         let allowed_channels_json = serde_json::to_value(&allowed_channels).map_err(|error| {
             DeployServiceError::Internal(format!("serialize allowed channels: {error}"))
         })?;
@@ -1281,7 +1342,8 @@ impl DeployRepository {
         let inserted_uuid: String = row.try_get("uuid").map_err(|error| {
             DeployServiceError::Internal(format!("read platform target uuid: {error}"))
         })?;
-        self.retrieve_platform_target_repo(tenant_id, app_id, &inserted_uuid).await
+        self.retrieve_platform_target_repo(tenant_id, app_id, &inserted_uuid)
+            .await
     }
 
     pub(super) async fn list_platform_targets_repo(
@@ -1307,9 +1369,17 @@ impl DeployRepository {
         .await
         .map_err(|error| store_error("list deploy_app_platform_target", error))?;
 
-        let items = rows.iter().map(map_platform_target_row).collect::<Result<Vec<_>, _>>()?;
+        let items = rows
+            .iter()
+            .map(map_platform_target_row)
+            .collect::<Result<Vec<_>, _>>()?;
         let total = items.len() as i64;
-        Ok(PlatformTargetPage { items, total, page: 1, page_size: total.max(1) as i32 })
+        Ok(PlatformTargetPage {
+            items,
+            total,
+            page: 1,
+            page_size: total.max(1) as i32,
+        })
     }
 
     pub(super) async fn retrieve_platform_target_repo(
@@ -1354,8 +1424,14 @@ impl DeployRepository {
         let app_internal_id = resolve_app_internal_id(&self.pool, tenant_id, app_id).await?;
         let repo_id = next_id(self.id_generator())?;
         let repo_uuid = new_uuid();
-        let default_branch = request.default_branch.clone().unwrap_or_else(|| "main".to_owned());
-        let clone_mode = request.clone_mode.clone().unwrap_or_else(|| "SHALLOW".to_owned());
+        let default_branch = request
+            .default_branch
+            .clone()
+            .unwrap_or_else(|| "main".to_owned());
+        let clone_mode = request
+            .clone_mode
+            .clone()
+            .unwrap_or_else(|| "SHALLOW".to_owned());
 
         let result = sqlx::query(
             "INSERT INTO deploy_source_repository
@@ -1392,7 +1468,8 @@ impl DeployRepository {
         let inserted_uuid: String = row.try_get("uuid").map_err(|error| {
             DeployServiceError::Internal(format!("read source repository uuid: {error}"))
         })?;
-        self.retrieve_source_repository_repo(tenant_id, app_id, &inserted_uuid).await
+        self.retrieve_source_repository_repo(tenant_id, app_id, &inserted_uuid)
+            .await
     }
 
     pub(super) async fn list_source_repositories_repo(
@@ -1416,9 +1493,17 @@ impl DeployRepository {
         .await
         .map_err(|error| store_error("list deploy_source_repository", error))?;
 
-        let items = rows.iter().map(map_source_repository_row).collect::<Result<Vec<_>, _>>()?;
+        let items = rows
+            .iter()
+            .map(map_source_repository_row)
+            .collect::<Result<Vec<_>, _>>()?;
         let total = items.len() as i64;
-        Ok(SourceRepositoryPage { items, total, page: 1, page_size: total.max(1) as i32 })
+        Ok(SourceRepositoryPage {
+            items,
+            total,
+            page: 1,
+            page_size: total.max(1) as i32,
+        })
     }
 
     pub(super) async fn retrieve_source_repository_repo(
@@ -1459,7 +1544,10 @@ impl DeployRepository {
     ) -> DeployServiceResult<BuildTemplateResponse> {
         let template_id = next_id(self.id_generator())?;
         let template_uuid = new_uuid();
-        let toolchain = request.toolchain.clone().unwrap_or_else(|| serde_json::json!({}));
+        let toolchain = request
+            .toolchain
+            .clone()
+            .unwrap_or_else(|| serde_json::json!({}));
         let commands = request.commands.clone().unwrap_or_default();
         let commands_json = serde_json::to_value(&commands).map_err(|error| {
             DeployServiceError::Internal(format!("serialize template commands: {error}"))
@@ -1468,7 +1556,10 @@ impl DeployRepository {
         let artifact_json = serde_json::to_value(&artifact_outputs).map_err(|error| {
             DeployServiceError::Internal(format!("serialize template outputs: {error}"))
         })?;
-        let quality_gates = request.quality_gates.clone().unwrap_or_else(|| serde_json::json!({}));
+        let quality_gates = request
+            .quality_gates
+            .clone()
+            .unwrap_or_else(|| serde_json::json!({}));
 
         let result = sqlx::query(
             "INSERT INTO deploy_build_recipe
@@ -1512,7 +1603,8 @@ impl DeployRepository {
         let inserted_uuid: String = row.try_get("uuid").map_err(|error| {
             DeployServiceError::Internal(format!("read build template uuid: {error}"))
         })?;
-        self.retrieve_build_template_repo(tenant_id, &inserted_uuid).await
+        self.retrieve_build_template_repo(tenant_id, &inserted_uuid)
+            .await
     }
 
     pub(super) async fn list_build_templates_repo(
@@ -1547,8 +1639,16 @@ impl DeployRepository {
         .await
         .map_err(|error| store_error("list deploy_build_recipe", error))?;
 
-        let items = rows.iter().map(map_build_template_row).collect::<Result<Vec<_>, _>>()?;
-        Ok(BuildTemplatePage { items, total, page, page_size })
+        let items = rows
+            .iter()
+            .map(map_build_template_row)
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(BuildTemplatePage {
+            items,
+            total,
+            page,
+            page_size,
+        })
     }
 
     pub(super) async fn retrieve_build_template_repo(
@@ -1632,7 +1732,8 @@ impl DeployRepository {
         let inserted_uuid: String = result.try_get("uuid").map_err(|error| {
             DeployServiceError::Internal(format!("read signing identity uuid: {error}"))
         })?;
-        self.retrieve_signing_identity_repo(tenant_id, &inserted_uuid).await
+        self.retrieve_signing_identity_repo(tenant_id, &inserted_uuid)
+            .await
     }
 
     pub(super) async fn list_signing_identities_repo(
@@ -1668,8 +1769,16 @@ impl DeployRepository {
         .await
         .map_err(|error| store_error("list deploy_signing_identity", error))?;
 
-        let items = rows.iter().map(map_signing_identity_row).collect::<Result<Vec<_>, _>>()?;
-        Ok(SigningIdentityPage { items, total, page, page_size })
+        let items = rows
+            .iter()
+            .map(map_signing_identity_row)
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(SigningIdentityPage {
+            items,
+            total,
+            page,
+            page_size,
+        })
     }
 
     pub(super) async fn retrieve_signing_identity_repo(
@@ -1750,7 +1859,9 @@ fn map_build_template_row(row: &PgRow) -> Result<BuildTemplateResponse, DeploySe
     let created_at = required_datetime(row, "created_at")?;
     let updated_at = required_datetime(row, "updated_at")?;
     let json_value = |column: &str| -> Option<serde_json::Value> {
-        row.try_get::<Option<serde_json::Value>, _>(column).ok().flatten()
+        row.try_get::<Option<serde_json::Value>, _>(column)
+            .ok()
+            .flatten()
     };
     Ok(BuildTemplateResponse {
         id: row.try_get("uuid").unwrap_or_default(),
@@ -1816,7 +1927,10 @@ mod tests {
         // Mirrors the shared conformance fixture
         // (`sdkwork-utils/specs/conformance/fixtures.json` → `string.slugify[0]`),
         // so the app slug keeps matching every other SDKWork slug field.
-        assert_eq!(resolve_app_slug(None, "Hello, SDKWork!", UUID), "hello-sdk-work");
+        assert_eq!(
+            resolve_app_slug(None, "Hello, SDKWork!", UUID),
+            "hello-sdk-work"
+        );
     }
 
     #[test]
@@ -1840,13 +1954,19 @@ mod tests {
     fn generated_slug_is_stable_for_the_same_app() {
         // Determinism matters: a retried `apps.create` must derive the same slug,
         // otherwise each retry would reserve a fresh one.
-        assert_eq!(resolve_app_slug(None, "放大", UUID), resolve_app_slug(None, "放大", UUID));
+        assert_eq!(
+            resolve_app_slug(None, "放大", UUID),
+            resolve_app_slug(None, "放大", UUID)
+        );
         assert!(resolve_app_slug(None, "放大", UUID).starts_with(GENERATED_SLUG_PREFIX));
     }
 
     #[test]
     fn distinct_apps_get_distinct_generated_slugs() {
         let other = "9f8e7d6c-5b4a-3928-1706-0f1e2d3c4b5a";
-        assert_ne!(resolve_app_slug(None, "放大", UUID), resolve_app_slug(None, "放大", other));
+        assert_ne!(
+            resolve_app_slug(None, "放大", UUID),
+            resolve_app_slug(None, "放大", other)
+        );
     }
 }

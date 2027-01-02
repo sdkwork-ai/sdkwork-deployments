@@ -67,12 +67,12 @@ pub use factory_readiness::{
     FactoryStageVerdict, READINESS_STATUS_BLOCKED, READINESS_STATUS_EXTERNAL,
     READINESS_STATUS_NOT_APPLICABLE, READINESS_STATUS_PENDING, READINESS_STATUS_READY,
 };
+pub use gateway_admission::{GatewayAdmission, GatewayAdmissionSource};
 pub use mini_program_projection::{
     plan_mini_program_projection, plan_mini_program_projection_with_ceilings, project_config_json,
     MiniProgramProjectionError, MiniProgramProjectionPlan, ProjectedEntry, ProjectionEntry,
     DEPLOY_PACKAGE_MANIFEST, MINI_PROGRAM_APP_JSON, PROJECT_CONFIG_FILE,
 };
-pub use gateway_admission::{GatewayAdmission, GatewayAdmissionSource};
 pub use package_manifest::{
     canonical_manifest_sha256, validate_package_manifest, validate_sha256_hex,
     PackageManifestValidation, PACKAGE_MANIFEST_KIND, PACKAGE_MANIFEST_SCHEMA_VERSION,
