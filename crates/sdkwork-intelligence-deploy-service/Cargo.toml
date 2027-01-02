@@ -29,6 +29,7 @@ sdkwork-deploy-runtime-compiler.workspace = true
 sdkwork-deploy-web-port.workspace = true
 sdkwork-database-id.workspace = true
 sdkwork-utils-rust.workspace = true
+sdkwork-open-github = { path = "../../../sdkwork-open-libs/crates/sdkwork-open-github" }
 sdkwork-webserver-acme-service.workspace = true
 chrono.workspace = true
 idna.workspace = true

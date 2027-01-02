@@ -14,6 +14,8 @@ use sdkwork_deploy_contract::{
     UsageReconciliationResponse,
 };
 
+use sdkwork_open_github::{verify_webhook_signature, GitHubPushEvent, GitHubWebhookError};
+
 use crate::certificate_material::{seal_issued_material, DeclaredCertificateEvidence};
 use crate::repository::InsertAuditLogCommand;
 use crate::DeployService;
@@ -588,52 +590,41 @@ impl DeployBackendApi for DeployService {
                 "missing X-Hub-Signature-256 header",
             ));
         };
-        let expected = signature
-            .strip_prefix("sha256=")
-            .ok_or_else(|| DeployServiceError::forbidden("X-Hub-Signature-256 must use sha256="))?;
-        let actual = sdkwork_utils_rust::hmac_sha256(payload, secret.as_bytes());
-        if !sdkwork_utils_rust::secure_compare(expected, &actual) {
-            return Err(DeployServiceError::forbidden(
-                "webhook signature mismatch; payload rejected",
-            ));
-        }
-
-        // Parse the GitHub push payload subset.
-        let parsed: serde_json::Value = serde_json::from_slice(payload).map_err(|error| {
-            DeployServiceError::validation(format!("invalid webhook payload: {error}"))
+        verify_webhook_signature(&secret, payload, signature).map_err(|error| match error {
+            GitHubWebhookError::MissingSha256Prefix => {
+                DeployServiceError::forbidden("X-Hub-Signature-256 must use sha256=")
+            }
+            _ => DeployServiceError::forbidden("webhook signature mismatch; payload rejected"),
         })?;
-        let source_ref = parsed
-            .get("ref")
-            .and_then(serde_json::Value::as_str)
-            .ok_or_else(|| DeployServiceError::validation("payload is missing ref"))?;
-        let clone_url = parsed
-            .pointer("/repository/clone_url")
-            .or_else(|| parsed.pointer("/repository/html_url"))
-            .and_then(serde_json::Value::as_str)
-            .ok_or_else(|| DeployServiceError::validation("payload is missing repository url"))?;
-        let source_commit = parsed
-            .pointer("/head_commit/id")
-            .and_then(serde_json::Value::as_str)
-            .ok_or_else(|| DeployServiceError::validation("payload is missing head_commit.id"))?;
-        if source_commit.len() < 7
-            || source_commit.len() > 64
-            || !source_commit.bytes().all(|byte| byte.is_ascii_hexdigit())
-        {
-            return Err(DeployServiceError::validation(
-                "head_commit.id must be a hex commit SHA",
-            ));
-        }
-        let commit_message = parsed
-            .pointer("/head_commit/message")
-            .and_then(serde_json::Value::as_str)
-            .map(|value| value.chars().take(2000).collect::<String>());
-        let sender = parsed
-            .pointer("/pusher/name")
-            .and_then(serde_json::Value::as_str)
-            .map(|value| value.chars().take(512).collect::<String>());
 
+        // Parse the GitHub push payload subset (protocol handled by open-libs).
+        let push = GitHubPushEvent::parse(payload).map_err(|error| match error {
+            GitHubWebhookError::InvalidJson(error) => {
+                DeployServiceError::validation(format!("invalid webhook payload: {error}"))
+            }
+            GitHubWebhookError::MissingField(field) => {
+                DeployServiceError::validation(format!("payload is missing {field}"))
+            }
+            GitHubWebhookError::InvalidCommitSha => {
+                DeployServiceError::validation("head_commit.id must be a hex commit SHA")
+            }
+            other => DeployServiceError::validation(format!("invalid webhook payload: {other}")),
+        })?;
+        let GitHubPushEvent {
+            git_ref: source_ref,
+            repository_clone_url: clone_url,
+            head_commit_id: source_commit,
+            head_commit_message,
+            pusher_name,
+        } = push;
+        let commit_message = head_commit_message
+            .as_deref()
+            .map(|value| value.chars().take(2000).collect::<String>());
+        let sender = pusher_name
+            .as_deref()
+            .map(|value| value.chars().take(512).collect::<String>());
         // Match the repository, then ingest (deduplicated per commit).
-        let Some(matched) = self.repository.match_repository_by_url(clone_url).await? else {
+        let Some(matched) = self.repository.match_repository_by_url(&clone_url).await? else {
             return Err(DeployServiceError::not_found(
                 "no bound source repository matches the webhook payload",
             ));
@@ -644,8 +635,8 @@ impl DeployBackendApi for DeployService {
             .ingest_source_event(
                 &matched,
                 "PUSH",
-                source_ref,
-                source_commit,
+                &source_ref,
+                &source_commit,
                 commit_message.as_deref(),
                 sender.as_deref(),
                 &payload_sha256,
