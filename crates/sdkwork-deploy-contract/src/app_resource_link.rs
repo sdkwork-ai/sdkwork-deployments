@@ -342,6 +342,7 @@ impl UpsertAppResourceLinkRequest {
             ));
         }
         validate_official_account_login_authorization(self.resource_kind, &metadata)?;
+        validate_sdkwork_im_binding(self.resource_kind, &metadata)?;
 
         Ok(NormalizedAppResourceLink {
             environment: self.environment.as_str(),
@@ -353,6 +354,63 @@ impl UpsertAppResourceLinkRequest {
             metadata,
         })
     }
+}
+
+/// Validates the optional direct-connection facts stored beside an
+/// `sdkwork_im` binding.
+///
+/// `resourceRef` names the IM Cloud application id. `metadata` may carry the
+/// display `appKey`, the target IM Cloud `imEnvironment`
+/// (`development|test|production`) and the IM Cloud `baseUrl`; invalid values
+/// are refused at the binding boundary instead of failing when a client tries
+/// to connect.
+fn validate_sdkwork_im_binding(
+    kind: AppResourceKind,
+    metadata: &Value,
+) -> DeployServiceResult<()> {
+    if kind != AppResourceKind::SdkworkIm {
+        return Ok(());
+    }
+    if let Some(environment) = metadata.get("imEnvironment") {
+        if !environment.is_null() {
+            let valid = environment
+                .as_str()
+                .is_some_and(|value| matches!(value, "development" | "test" | "production"));
+            if !valid {
+                return Err(DeployServiceError::validation(
+                    "imEnvironment must be `development`, `test` or `production`",
+                ));
+            }
+        }
+    }
+    if let Some(app_key) = metadata.get("appKey") {
+        if !app_key.is_null() {
+            let valid = app_key
+                .as_str()
+                .is_some_and(|value| !value.trim().is_empty() && value.chars().count() <= 128);
+            if !valid {
+                return Err(DeployServiceError::validation(
+                    "appKey must be a non-empty string of at most 128 characters",
+                ));
+            }
+        }
+    }
+    if let Some(base_url) = metadata.get("baseUrl") {
+        if !base_url.is_null() {
+            let valid = base_url.as_str().is_some_and(|value| {
+                let trimmed = value.trim();
+                !trimmed.is_empty()
+                    && trimmed.chars().count() <= 2048
+                    && (trimmed.starts_with("http://") || trimmed.starts_with("https://"))
+            });
+            if !valid {
+                return Err(DeployServiceError::validation(
+                    "baseUrl must be an http(s) URL of at most 2048 characters",
+                ));
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Validates the optional official-account login policy stored beside a
@@ -513,6 +571,25 @@ mod normalize_tests {
             "loginAuthorization": { "enabled": true }
         });
         assert!(with_login_policy.normalize().is_err());
+
+        let mut with_connection_facts = request(
+            AppResourceKind::SdkworkIm,
+            "im-app-123",
+            Some("sdkwork-im"),
+            false,
+        );
+        with_connection_facts.metadata = json!({
+            "appKey": "customer-chat",
+            "imEnvironment": "production",
+            "baseUrl": "https://im.example.com"
+        });
+        assert!(with_connection_facts.normalize().is_ok());
+
+        with_connection_facts.metadata = json!({ "imEnvironment": "prod" });
+        assert!(with_connection_facts.normalize().is_err());
+
+        with_connection_facts.metadata = json!({ "baseUrl": "ftp://im.example.com" });
+        assert!(with_connection_facts.normalize().is_err());
     }
 
     #[test]

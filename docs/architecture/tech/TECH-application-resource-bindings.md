@@ -96,7 +96,7 @@ Therefore:
 | `provider_code` | `wechat`, `alipay`, `stripe`, … Required for `payment_account` (the default is unique per provider), optional for a channel account. |
 | `is_default` | Payment only, at most one per `(app, env_key, provider_code)`. Always `FALSE` for the single-instance kinds. |
 | `binding_status` | `ACTIVE \| DISABLED`. A disabled binding keeps its row and its audit trail. |
-| `metadata` | Display snapshot and provider facts (account name, mode, settlement currency) plus, for migrated rows, the provenance (`source`, `sourceSchema`, `sourceAccountId`). |
+| `metadata` | Display snapshot and provider facts (account name, mode, settlement currency); for `sdkwork_im`, optional `appKey`, `imEnvironment` (`development\|test\|production`) and `baseUrl`; plus, for migrated rows, the provenance (`source`, `sourceSchema`, `sourceAccountId`). |
 
 Uniqueness:
 
@@ -133,6 +133,9 @@ smuggled into a backfill.
 
 - **The write is a `PUT` and an explicit upsert** (API_SPEC §15.4: "upsert behavior MUST be explicit
   and must not be hidden behind a normal create operation"). The request addresses one binding:
+  - a `sdkwork_im` binding is single-instance per `(app, environment)` and assigns the IM Cloud
+    application the deployed environment connects to:
+    `{ "environment": "production", "resourceKind": "sdkwork_im", "resourceRef": "<im_cloud_application_id>", "providerCode": "sdkwork-im", "metadata": { "appKey": "<im_app_key>", "imEnvironment": "production", "baseUrl": "https://<im-cloud-origin>" } }`;
   - a single-instance kind is addressed by `(environment, resourceKind)`, so switching an environment's
     official account is one call and cannot leave the environment with two;
   - a payment account is addressed by `(environment, resourceKind, resourceRef)`, so binding another
